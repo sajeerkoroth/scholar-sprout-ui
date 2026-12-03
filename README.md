@@ -11,7 +11,7 @@ npm test             # unit tests (Vitest)
 npx ng build         # production build in dist/
 ```
 
-Run the API next to it (`../scholar-sprout`, `./mvnw spring-boot:run`).
+Run the API next to it (`../scholar-sprout-api`, `./mvnw spring-boot:run`).
 
 **Testing on a tablet over home Wi-Fi:** PKCE needs the browser's Web Crypto API, which works only on `localhost` or HTTPS. So for a tablet, run `npm start -- --ssl` and open `https://<your-mac-ip>:4200` (accept the certificate warning once). Add that address as a redirect URI and web origin on the `scholarsprout-web` client in the dev realm.
 
@@ -29,7 +29,7 @@ The access token is attached only to calls to `/api/v1`.
 Types come from the API's OpenAPI spec, never written by hand. After the API spec changes:
 
 ```bash
-npm run api:types    # reads ../scholar-sprout/openapi/scholarsprout-api.yaml
+npm run api:types    # reads ../scholar-sprout-api/openapi/scholarsprout-api.yaml
 ```
 
 Commit the regenerated `src/app/core/api/schema.ts` with the screens that use it.
