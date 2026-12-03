@@ -1,0 +1,13 @@
+/* ScholarSprout palette (see the Screens tab of the design doc). */
+:root {
+  --ss-blue: #3b5bdb;   /* Stride Blue */
+  --ss-sun: #ffb703;    /* Bright Sun */
+  --ss-coral: #e76f51;  /* Coral */
+  --ss-green: #237a3b;  /* Leaf Green */
+  --ss-teal: #0b7a7c;   /* Lagoon Teal */
+  --ss-ink: #1b1f3b;    /* Night Ink */
+  --ss-slate: #5c6380;  /* Slate */
+  --ss-cream: #fff9ee;  /* Cream */
+}
+html, body { margin: 0; background: var(--ss-cream); color: var(--ss-ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }

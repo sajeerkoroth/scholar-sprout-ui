@@ -1,0 +1,28 @@
+<main class="card">
+  <h1>ScholarSprout</h1>
+  <p class="tag">Walking skeleton (M0)</p>
+
+  @if (!isAuthenticated()) {
+    <p>Sign in to check that login and the API work together.</p>
+    <button type="button" (click)="login()">Sign in</button>
+  } @else {
+    <div class="actions">
+      <button type="button" (click)="callApi()" [disabled]="loading()">
+        {{ loading() ? 'Calling…' : 'Call /api/v1/me' }}
+      </button>
+      <button type="button" class="secondary" (click)="logout()">Sign out</button>
+    </div>
+
+    @if (me(); as me) {
+      <dl>
+        <dt>Name</dt><dd>{{ me.name ?? '—' }}</dd>
+        <dt>Username</dt><dd>{{ me.username ?? '—' }}</dd>
+        <dt>Roles</dt><dd>{{ me.roles.length ? me.roles.join(', ') : 'none' }}</dd>
+        <dt>Subject</dt><dd class="mono">{{ me.sub }}</dd>
+      </dl>
+    }
+    @if (error(); as error) {
+      <p class="error" role="alert">{{ error }}</p>
+    }
+  }
+</main>
