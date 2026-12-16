@@ -21,6 +21,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/content-packs/{tag}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import a released content pack and make it the active curriculum (ADMIN only)
+         * @description Loads manifest.json and content.json for the tag (from GitHub releases in production, a local
+         *     folder in development), checks the sha256, and writes the content schema in one transaction.
+         *     Importing the same tag again changes nothing. Learner data is never touched.
+         */
+        post: operations["importContentPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -31,6 +53,23 @@ export interface components {
             name?: string | null;
             username?: string | null;
             roles: ("STUDENT" | "PARENT" | "ADMIN" | "TEACHER" | "SCHOOL_ADMIN")[];
+        };
+        ContentPack: {
+            tag: string;
+            version: string;
+            /** @description sha256 of content.json, as in the pack manifest */
+            sha256: string;
+            /** Format: date-time */
+            importedAt?: string;
+            active: boolean;
+            /** @description True when this exact pack was imported earlier, so nothing changed */
+            alreadyImported: boolean;
+            counts: components["schemas"]["ContentPackCounts"];
+        };
+        ContentPackCounts: {
+            skills: number;
+            items: number;
+            wordlists: number;
         };
     };
     responses: never;
@@ -61,6 +100,64 @@ export interface operations {
             };
             /** @description Missing, expired or wrong-audience token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    importContentPack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example content-v0.1.0 */
+                tag: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pack is imported and active */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPack"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No pack with this tag */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This tag was imported before with different content */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The pack is corrupt (checksum or format), nothing was changed */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
