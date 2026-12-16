@@ -118,6 +118,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/{sha256}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An image used by items, addressed by the sha256 of its bytes
+         * @description Public (an <img> cannot send a token) and immutable: the address is the checksum, so the bytes never
+         *     change and clients may cache them for a year. Served with a sandboxing Content-Security-Policy.
+         */
+        get: operations["getMedia"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Static items in the active content pack, for preview (ADMIN only) */
+        get: operations["listItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One static item of the active content pack, as a child would see it plus its answers (ADMIN only) */
+        get: operations["getItemPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -145,6 +200,8 @@ export interface components {
             skills: number;
             items: number;
             wordlists: number;
+            /** @description Images the pack's media release provides */
+            media?: number;
         };
         ChildLink: {
             /** @description Keycloak subject id of the parent */
@@ -171,6 +228,43 @@ export interface components {
             grade: number;
             /** @description Last grade, when the skill spans several */
             gradeTo?: number | null;
+        };
+        ItemSummary: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            skillCode: string;
+            /** @enum {string} */
+            type: "MCQ" | "NUMBER" | "FILL_BLANK" | "DICTATION";
+            difficulty: number;
+            hasMedia: boolean;
+        };
+        ItemPreview: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            skillCode: string;
+            /** @enum {string} */
+            type: "MCQ" | "NUMBER" | "FILL_BLANK" | "DICTATION";
+            difficulty: number;
+            stem: components["schemas"]["ItemStem"];
+            /** @description The type-specific body exactly as released (options, answers, error tags) */
+            body: {
+                [key: string]: unknown;
+            };
+            hint: string;
+            explanation: string;
+        };
+        ItemStem: {
+            text: string;
+            media?: components["schemas"]["MediaRef"];
+        };
+        MediaRef: {
+            /** @description Relative URL of the image, /api/v1/media/{sha256} */
+            url: string;
+            /** @description Alt text from the media repo */
+            alt: string;
+            mime: string;
         };
     };
     responses: never;
@@ -424,6 +518,114 @@ export interface operations {
             };
             /** @description Caller is not an ADMIN */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sha256: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The image bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/svg+xml": string;
+                    "image/webp": string;
+                    "image/png": string;
+                };
+            };
+            /** @description No image with this checksum */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items, ordered by skill then id */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemSummary"][];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getItemPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item, with its image resolved to a URL and alt text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPreview"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such item in the active pack */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

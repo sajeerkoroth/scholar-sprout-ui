@@ -2,18 +2,21 @@ import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@ang
 import { toSignal } from '@angular/core/rxjs-interop';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { map } from 'rxjs';
+import { ContentService, ItemPreview, ItemSummary } from '../../core/api/content.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
 import { Me, MeService } from '../../core/api/me.service';
+import { ItemPreviewView } from '../items/item-preview';
 import { SkillList } from '../skills/skill-list';
 
 /**
  * Home: after sign-in, a child sees their skills (their grade and below);
- * a parent picks one of their children to see that child's skills.
+ * a parent picks one of their children to see that child's skills;
+ * an admin picks an item of the active content pack to preview it.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList],
+  imports: [SkillList, ItemPreviewView],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -21,6 +24,7 @@ export class Home {
   private readonly oidc = inject(OidcSecurityService);
   private readonly meService = inject(MeService);
   private readonly family = inject(FamilyService);
+  private readonly content = inject(ContentService);
 
   protected readonly isAuthenticated = toSignal(
     this.oidc.isAuthenticated$.pipe(map((r) => r.isAuthenticated)),
@@ -30,6 +34,8 @@ export class Home {
   protected readonly catalog = signal<SkillCatalog | null>(null);
   protected readonly children = signal<ChildSummary[] | null>(null);
   protected readonly selectedChild = signal<string | null>(null);
+  protected readonly items = signal<ItemSummary[] | null>(null);
+  protected readonly preview = signal<ItemPreview | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
 
@@ -69,6 +75,11 @@ export class Home {
             next: (kids) => this.done(() => this.children.set(kids)),
             error: (e) => this.fail(e),
           });
+        } else if (me.roles.includes('ADMIN')) {
+          this.content.listItems().subscribe({
+            next: (items) => this.done(() => this.items.set(items)),
+            error: (e) => this.fail(e),
+          });
         } else {
           this.loading.set(false);
         }
@@ -83,6 +94,15 @@ export class Home {
     this.loading.set(true);
     this.family.getChildSkills(child.id).subscribe({
       next: (c) => this.done(() => this.catalog.set(c)),
+      error: (e) => this.fail(e),
+    });
+  }
+
+  showItem(item: ItemSummary) {
+    this.preview.set(null);
+    this.loading.set(true);
+    this.content.getItemPreview(item.id).subscribe({
+      next: (p) => this.done(() => this.preview.set(p)),
       error: (e) => this.fail(e),
     });
   }

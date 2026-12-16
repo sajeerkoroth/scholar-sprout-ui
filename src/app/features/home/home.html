@@ -27,6 +27,25 @@
       }
     }
 
+    @if (items(); as items) {
+      <h2>Items in the active content pack</h2>
+      @if (items.length) {
+        <div class="items" role="group" aria-label="Items">
+          @for (it of items; track it.id) {
+            <button type="button" [class.selected]="preview()?.id === it.id"
+                    [attr.aria-pressed]="preview()?.id === it.id" (click)="showItem(it)">
+              {{ it.skillCode }} · {{ it.type }}{{ it.hasMedia ? ' · image' : '' }}
+            </button>
+          }
+        </div>
+      } @else {
+        <p>No static items. Import a content pack first.</p>
+      }
+    }
+    @if (preview(); as p) {
+      <app-item-preview [item]="p" />
+    }
+
     @if (loading()) {
       <p class="muted">Loading…</p>
     }
