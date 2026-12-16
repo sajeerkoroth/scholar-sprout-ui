@@ -66,7 +66,8 @@
                 <app-answer-number [unit]="it.unit" [disabled]="phase() !== 'question'" [(value)]="value" />
               }
               @case ('DICTATION') {
-                <app-answer-dictation [canSpeak]="speech.available()" [disabled]="phase() !== 'question'"
+                <app-answer-dictation [canSpeak]="speech.available()" [typing]="band.allowTyping()"
+                                      [disabled]="phase() !== 'question'"
                                       [(value)]="value" (listen)="readAloud()" />
               }
             }
