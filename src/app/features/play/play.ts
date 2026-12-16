@@ -110,7 +110,7 @@ export class Play implements OnInit, OnDestroy {
         },
         error: (e) => {
           this.hintLoading.set(false);
-          this.fail(e, () => this.phase.set('question'));
+          this.fail(e, () => (e.status === 409 ? this.reload() : this.phase.set('question')));
         },
       }),
     );
