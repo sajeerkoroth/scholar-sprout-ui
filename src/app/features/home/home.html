@@ -1,25 +1,37 @@
 <main class="card">
   <h1>ScholarSprout</h1>
-  <p class="tag">Walking skeleton (M0)</p>
 
   @if (!isAuthenticated()) {
-    <p>Sign in to check that login and the API work together.</p>
+    <p>Sign in to start learning.</p>
     <button type="button" (click)="login()">Sign in</button>
   } @else {
     <div class="actions">
-      <button type="button" (click)="callApi()" [disabled]="loading()">
-        {{ loading() ? 'Calling…' : 'Call /api/v1/me' }}
-      </button>
+      @if (me(); as me) {
+        <p class="hello">Hello, {{ me.name ?? me.username ?? 'there' }}!</p>
+      }
       <button type="button" class="secondary" (click)="logout()">Sign out</button>
     </div>
 
-    @if (me(); as me) {
-      <dl>
-        <dt>Name</dt><dd>{{ me.name ?? '—' }}</dd>
-        <dt>Username</dt><dd>{{ me.username ?? '—' }}</dd>
-        <dt>Roles</dt><dd>{{ me.roles.length ? me.roles.join(', ') : 'none' }}</dd>
-        <dt>Subject</dt><dd class="mono">{{ me.sub }}</dd>
-      </dl>
+    @if (children(); as kids) {
+      @if (kids.length) {
+        <div class="kids" role="group" aria-label="Your children">
+          @for (kid of kids; track kid.id) {
+            <button type="button" [class.selected]="selectedChild() === kid.id"
+                    [attr.aria-pressed]="selectedChild() === kid.id" (click)="showChild(kid)">
+              {{ gradeLabel(kid.grade) }} child
+            </button>
+          }
+        </div>
+      } @else {
+        <p>No children are linked to your account yet.</p>
+      }
+    }
+
+    @if (loading()) {
+      <p class="muted">Loading…</p>
+    }
+    @if (catalog(); as catalog) {
+      <app-skill-list [catalog]="catalog" />
     }
     @if (error(); as error) {
       <p class="error" role="alert">{{ error }}</p>
