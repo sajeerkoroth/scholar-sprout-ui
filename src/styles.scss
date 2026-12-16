@@ -11,3 +11,14 @@
 }
 html, body { margin: 0; background: var(--ss-cream); color: var(--ss-ink);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+
+/* Practice controls (S7–S9). --ss-tap is the tap-target size: 64px suits Junior; #18 sets 48px for Explorer. */
+:root { --ss-tap: 64px; }
+.tap { min-block-size: var(--ss-tap); min-inline-size: var(--ss-tap); padding: 0.5rem 1rem; border-radius: 1rem;
+  border: 3px solid var(--ss-blue); background: #fff; color: var(--ss-ink); font: inherit; font-weight: 600;
+  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.tap.on { background: var(--ss-blue); color: #fff; }
+.tap.primary { background: var(--ss-blue); color: #fff; font-size: 1.4rem; }
+.tap.ghost { border-color: transparent; background: transparent; }
+.tap:disabled { opacity: 0.45; cursor: default; }
+.tap:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }

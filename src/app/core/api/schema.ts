@@ -21,6 +21,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in child's points today and this week (STUDENT only)
+         * @description Summed from the server's points ledger; clients never send points. Days and weeks are on Asia/Qatar
+         *     time, from the server clock; the week starts on Sunday. today never exceeds dailyCap. thisWeek is
+         *     not cut at weeklyCap in M3: the weekly cap only limits what is paid (M5).
+         */
+        get: operations["getMyPoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/content-packs/{tag}/import": {
         parameters: {
             query?: never;
@@ -118,6 +140,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/children/{childSub}/focus-skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childSub: string;
+            };
+            cookie?: never;
+        };
+        /** The child's Daily Mix focus skills (ADMIN only); an empty list means the default mix */
+        get: operations["getFocusSkills"];
+        /**
+         * Set the child's Daily Mix focus skills (ADMIN only); an empty list clears them
+         * @description Replaces the whole list. While it is not empty, the child's Daily Mix uses only these skills (docs#16).
+         *     Each code must exist, be active (not retired), be at or below the child's grade and be playable (a
+         *     generator or static items in the active pack). Repeated codes count once.
+         */
+        put: operations["setFocusSkills"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/{sha256}": {
         parameters: {
             query?: never;
@@ -173,6 +220,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a practice session on one skill, or the Daily Mix (STUDENT only)
+         * @description kind SKILL (the default): one skill the child may see (grade at or below theirs) that has a generator or
+         *     static items in the active content pack. The session is open-ended. The response carries the first item.
+         *
+         *     kind DAILY_MIX (docs#16): no skillCode. The Mix uses the child's focus skills when an ADMIN set them
+         *     (those still active, in grade and playable; if none of them still is, the default below), otherwise every
+         *     active, playable skill at or below the child's grade. Items take turns between the skills (sorted by code); a static item of the active pack
+         *     comes before the skill's generator. Its length is counted in items, not time: 15 for Grades 0–3
+         *     (Junior, about 10 minutes) and 30 for Grade 4 and up (Explorer, about 15–20 minutes), fewer only when
+         *     the skills have fewer items than that. The Mix is complete when that many items are answered (right or
+         *     wrong): the answer that completes it also writes the 30-point Daily Mix bonus, once per Asia/Qatar day
+         *     per child and within the daily cap. Finishing earlier ends it with no bonus.
+         *     Adaptive difficulty (docs#14): each item is served at the child's working level for the skill (1–5,
+         *     level 1 for a new skill), which carries over from session to session. Two correct answers in a row
+         *     move the level up one; one wrong answer holds it; two wrong answers in a row move it down one and the
+         *     next item opens with its hint shown. An unserved static item of the session at the level is preferred,
+         *     otherwise a generated item at the level.
+         */
+        post: operations["startSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The item to answer now (STUDENT only, own sessions only)
+         * @description Returns the current item while it is unanswered (asking again does not restart its timer), otherwise
+         *     serves a new one. If the current item can no longer be built (its content or generator changed), its
+         *     slot is skipped and a new item is served. Items never carry answers, correct flags or error tags.
+         */
+        get: operations["getNextItem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the current item (STUDENT only, own sessions only)
+         * @description The server grades the raw response, assigns the error tag and times the answer from its own clock
+         *     (served to received). One answer per item. Idempotent on attemptId: sending the same attemptId again
+         *     returns the stored result and changes nothing.
+         *     pointsAwarded is computed by the server (docs#15): 3 for a correct answer without the hint, 1 for a
+         *     correct answer after the hint (asked for, or shown when the item opened), 0 when wrong. It is 0 for an
+         *     answer under 2 seconds (server-timed), and 0 while the child's 3-wrong-in-a-row lock on this skill is
+         *     on (it lifts on the first item where the hint is used). An award that would pass the daily cap (200 on
+         *     the Asia/Qatar day) is cut to what is left. A retried attemptId returns the stored award, never a new one.
+         *     pointsAwarded is the answer's own points only; a Daily Mix bonus this answer earns shows in the summary.
+         */
+        post: operations["submitAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/hint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The hint for the current item; its attempt is then recorded as hint used (STUDENT only, own sessions only) */
+        post: operations["getHint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessions/{sessionId}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** End the session (STUDENT only, own sessions only); finishing again returns the same summary */
+        post: operations["finishSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -213,6 +379,16 @@ export interface components {
             /** Format: uuid */
             id: string;
             grade: number;
+        };
+        Points: {
+            /** @description Points earned on the current Asia/Qatar day */
+            today: number;
+            /** @description Points earned since Sunday 00:00 Asia/Qatar, today included */
+            thisWeek: number;
+            /** @description Most points a day can earn (200) */
+            dailyCap: number;
+            /** @description Points that fill the weekly reward bar (1000); money and payout come in M5 */
+            weeklyCap: number;
         };
         SkillCatalog: {
             /** @description The child's grade the catalog was built for */
@@ -266,9 +442,143 @@ export interface components {
             alt: string;
             mime: string;
         };
+        SessionStart: {
+            kind?: components["schemas"]["SessionKind"];
+            /**
+             * @description Required for kind SKILL; not allowed for DAILY_MIX
+             * @example M.MUL.FACTS.6-9
+             */
+            skillCode?: string;
+        };
+        /**
+         * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16)
+         * @default SKILL
+         * @enum {string}
+         */
+        SessionKind: "SKILL" | "DAILY_MIX";
+        FocusSkills: {
+            /**
+             * @example [
+             *       "M.MUL.FACTS.6-9"
+             *     ]
+             */
+            skillCodes: string[];
+        };
+        PracticeSession: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SessionKind"];
+            /** @description The skill (kind SKILL); absent on a Daily Mix, whose items each carry their skillCode */
+            skillCode?: string;
+            /** @description Daily Mix only, the skill codes it mixes */
+            skills?: string[];
+            /** @description Daily Mix only, the answers that complete it */
+            itemCount?: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "FINISHED";
+            /** Format: date-time */
+            startedAt: string;
+            /** @description The first item; absent only when the skill has nothing left to serve */
+            item?: components["schemas"]["ServedItem"] | null;
+        };
+        /**
+         * @description An item as the child sees it. Never carries answers, correct flags, accepted answers or error tags.
+         *     Single exception, until server-made audio exists (DECISIONS, M3 practice): `speak`, set only on items
+         *     where hearing the word is the task (dictation, spoken spelling prompts), holds that word for the
+         *     browser's speech. No other field carries an answer, and other items have no `speak`.
+         */
+        ServedItem: {
+            /** @description Position in the session; the attempt names it so a late answer cannot hit the next item */
+            slot: number;
+            /** @enum {string} */
+            type: "MCQ" | "NUMBER" | "DICTATION";
+            skillCode: string;
+            difficulty: number;
+            stem: components["schemas"]["ItemStem"];
+            /**
+             * @description Dictation and spoken spelling prompts only: the word for the browser's speech to read aloud.
+             *     The single field that may carry an answer (DECISIONS, M3 practice). Absent on every other item.
+             */
+            speak?: string | null;
+            /** @description MCQ only, in display order */
+            options?: components["schemas"]["ServedOption"][];
+            /** @description NUMBER only, when the answer has a unit */
+            unit?: string | null;
+            /**
+             * @description Present only when the item opens with its hint shown, after two wrong answers in a row (docs#14).
+             *     Its attempt is then recorded as hint used. Absent otherwise; the child can still ask for the hint.
+             */
+            hint?: string | null;
+        };
+        ServedOption: {
+            /** @description Send this as the attempt's response */
+            id: string;
+            text: string;
+        };
+        AttemptRequest: {
+            /**
+             * Format: uuid
+             * @description Made by the client once per answer; a retry sends the same id (offline batches reuse it, M7)
+             */
+            attemptId: string;
+            slot: number;
+            /** @description The raw answer as given; an option id for MCQ. The server normalises it. */
+            response: string;
+        };
+        AttemptResult: {
+            /** Format: uuid */
+            attemptId: string;
+            slot: number;
+            correct: boolean;
+            /** @description The mistake the server matched on a wrong answer (UNCLASSIFIED when none); null when correct */
+            errorTag?: string | null;
+            hintUsed: boolean;
+            /** @description Points this answer earned, after every guardrail and the daily cap (see submitAttempt) */
+            pointsAwarded: number;
+            feedback: components["schemas"]["Feedback"];
+        };
+        Feedback: {
+            hint: string;
+            /** @description Shown after the answer; explains the right answer */
+            explanation: string;
+            /** @description The right answer as text, shown only after the child has answered */
+            correctAnswer?: string;
+        };
+        Hint: {
+            slot: number;
+            hint: string;
+        };
+        SessionSummary: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SessionKind"];
+            /** @description The skill (kind SKILL); absent on a Daily Mix */
+            skillCode?: string;
+            /** @description Daily Mix only, the answers that complete it */
+            itemCount?: number;
+            /** @description Daily Mix only, true when itemCount answers were given */
+            complete?: boolean;
+            /**
+             * @description The Daily Mix bonus this session earned (30, cut by the daily cap); 0 for SKILL sessions, an
+             *     incomplete Mix, or a Mix completed after the day's bonus was already earned
+             */
+            bonusPoints: number;
+            /** @enum {string} */
+            status: "ACTIVE" | "FINISHED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt?: string | null;
+            attempts: number;
+            correct: number;
+            /** @description Sum of the points the session's answers earned */
+            pointsAwarded: number;
+        };
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        SessionId: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;
@@ -295,6 +605,40 @@ export interface operations {
             };
             /** @description Missing, expired or wrong-audience token */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyPoints: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The child's points (zero before any are earned) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Points"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -525,6 +869,103 @@ export interface operations {
             };
         };
     };
+    getFocusSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childSub: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The focus skills, sorted by code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSkills"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this sub */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setFocusSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childSub: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FocusSkills"];
+            };
+        };
+        responses: {
+            /** @description The focus skills now set, sorted by code */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FocusSkills"];
+                };
+            };
+            /** @description Missing list, or a code that is unknown, retired, above the child's grade or not playable */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this sub */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getMedia: {
         parameters: {
             query?: never;
@@ -625,6 +1066,279 @@ export interface operations {
                 content?: never;
             };
             /** @description No such item in the active pack */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SessionStart"];
+            };
+        };
+        responses: {
+            /** @description The new session and its first item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeSession"];
+                };
+            };
+            /** @description Missing skill code (kind SKILL), or a skill code sent with kind DAILY_MIX */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description No child profile, or the skill is unknown, retired, above the child's grade or has no playable items
+             *     (kind SKILL), or the child has no playable skill at all (kind DAILY_MIX)
+             */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getNextItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The item to answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServedItem"];
+                };
+            };
+            /**
+             * @description No more items for this session: a skill with static items only has run out, or a Daily Mix has all
+             *     its items answered
+             */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session for this child */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session is finished */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submitAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttemptRequest"];
+            };
+        };
+        responses: {
+            /** @description The graded attempt */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttemptResult"];
+                };
+            };
+            /** @description Missing fields, or an MCQ response that is not one of the served option ids */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session for this child */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The session is finished, the slot is not the current unanswered item, the attemptId was
+             *     already used for a different session or slot, or the item is no longer available (its content
+             *     changed; ask for the next item)
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getHint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hint"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session for this child */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The session is finished, has no unanswered item, or the item is no longer available */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    finishSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finished session's summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionSummary"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session for this child */
             404: {
                 headers: {
                     [name: string]: unknown;
