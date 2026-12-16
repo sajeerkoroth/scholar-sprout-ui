@@ -39,6 +39,7 @@ class FakeSpeech {
   readonly speaking = signal(false);
   spoken: string[] = [];
   speak(t: string) { this.spoken.push(t); }
+  prime() {}
   stop() {}
 }
 
@@ -86,9 +87,11 @@ describe('Play (S7–S9)', () => {
     a1.flush(result(0, true, 3));
     f.detectChanges();
     expect(el().textContent).toContain('+3 points');
-    // The next item is fetched while the child sees the feedback.
-    http.expectOne(`${API}/${SID}/next`).flush(num);
+    // The next item is fetched only on Next: /next starts the server's answer timer.
+    http.expectNone(`${API}/${SID}/next`);
     tap('Next');
+    http.expectOne(`${API}/${SID}/next`).flush(num);
+    f.detectChanges();
 
     // NUMBER: keypad, image with alt text; a wrong answer shows the clue, then the explanation.
     expect(el().querySelector('img')?.getAttribute('alt')).toBe('6 rows of 7 dots');
@@ -101,11 +104,12 @@ describe('Play (S7–S9)', () => {
     f.detectChanges();
     expect(el().textContent).toContain('Count one row.');
     expect(el().textContent).not.toContain('6 × 7 = 42.');
-    http.expectOne(`${API}/${SID}/next`).flush(dict);
     tap('Why?');
     expect(el().textContent).toContain('6 × 7 = 42.');
     expect(el().textContent).toContain('The answer is 42');
     tap('Next');
+    http.expectOne(`${API}/${SID}/next`).flush(dict);
+    f.detectChanges();
 
     // DICTATION: the word is read aloud and never appears as text, not even after a wrong answer.
     expect(speech.spoken).toContain('rain');
@@ -122,8 +126,8 @@ describe('Play (S7–S9)', () => {
     expect(speech.spoken).toContain('Rain has ai in the middle.');
 
     // 204: the Mix is done, so the player finishes it and shows the server's totals.
-    http.expectOne(`${API}/${SID}/next`).flush(null, { status: 204, statusText: 'No Content' });
     tap('Next');
+    http.expectOne(`${API}/${SID}/next`).flush(null, { status: 204, statusText: 'No Content' });
     http.expectOne(`${API}/${SID}/finish`).flush({
       id: SID, kind: 'DAILY_MIX', itemCount: 3, complete: true, bonusPoints: 30, status: 'FINISHED',
       startedAt: mix.startedAt, finishedAt: '2026-12-17T05:10:00Z', attempts: 3, correct: 1, pointsAwarded: 3,
@@ -158,7 +162,6 @@ describe('Play (S7–S9)', () => {
     const again = http.expectOne(`${API}/${SID}/attempts`);
     expect(again.request.body.attemptId).toBe(id);
     again.flush(result(0, true, 1));
-    http.expectOne(`${API}/${SID}/next`).flush(num);
   });
 
   it('shows a clear message, not the word, when speech is unavailable', async () => {

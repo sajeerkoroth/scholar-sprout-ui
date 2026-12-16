@@ -1,6 +1,17 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, OnDestroy, OnInit, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  HostListener,
+  inject,
+  input,
+  OnDestroy,
+  OnInit,
+  signal,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Observable, ReplaySubject, Subscription, tap } from 'rxjs';
 import {
   AttemptResult,
   PracticeService,
@@ -55,22 +66,36 @@ export class Play implements OnInit, OnDestroy {
   protected readonly dots = computed(() => {
     const total = this.session()?.itemCount ?? this.answered() + 1;
     const done = this.answered();
-    return Array.from({ length: total }, (_, i) => (i < done ? 'done' : i === done ? 'now' : 'todo'));
+    return Array.from({ length: total }, (_, i) =>
+      i < done ? 'done' : i === done ? 'now' : 'todo',
+    );
   });
-  protected readonly canCheck = computed(() => this.phase() === 'question' && this.value().trim().length > 0);
+  protected readonly canCheck = computed(
+    () => this.phase() === 'question' && this.value().trim().length > 0,
+  );
 
   private attemptId = crypto.randomUUID();
-  private upcoming: Observable<ServedItem | null> | null = null;
-  private subs = new Subscription();
+  private readonly destroyRef = inject(DestroyRef);
   /** What "Try again" repeats after an error. */
   private retryAction: () => void = () => this.start();
+
+  /** No API resumes a session yet: a reload would start a new one, so the browser asks first. */
+  @HostListener('window:beforeunload', ['$event'])
+  protected warnBeforeLeaving(e: BeforeUnloadEvent) {
+    if (this.session() && this.phase() !== 'summary') e.preventDefault();
+  }
+
+  /** iOS Safari plays speech only after a first call inside a tap; later auto read-aloud then works. */
+  @HostListener('pointerdown')
+  protected unlockSpeech() {
+    this.speech.prime();
+  }
 
   ngOnInit() {
     this.start();
   }
 
   ngOnDestroy() {
-    this.subs.unsubscribe();
     this.speech.stop();
   }
 
@@ -82,15 +107,16 @@ export class Play implements OnInit, OnDestroy {
     this.phase.set('loading');
     const code = this.code();
     const body: SessionStart = code ? { kind: 'SKILL', skillCode: code } : { kind: 'DAILY_MIX' };
-    this.subs.add(
-      this.api.start(body).subscribe({
+    this.api
+      .start(body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
         next: (s) => {
           this.session.set(s);
           s.item ? this.show(s.item) : this.finish();
         },
         error: (e) => this.fail(e, () => this.start()),
-      }),
-    );
+      });
   }
 
   protected readAloud() {
@@ -102,8 +128,10 @@ export class Play implements OnInit, OnDestroy {
     const s = this.session();
     if (!s || this.hint() || this.hintLoading()) return;
     this.hintLoading.set(true);
-    this.subs.add(
-      this.api.hint(s.id).subscribe({
+    this.api
+      .hint(s.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
         next: (h) => {
           this.hint.set(h.hint);
           this.hintLoading.set(false);
@@ -112,8 +140,7 @@ export class Play implements OnInit, OnDestroy {
           this.hintLoading.set(false);
           this.fail(e, () => (e.status === 409 ? this.reload() : this.phase.set('question')));
         },
-      }),
-    );
+      });
   }
 
   protected check() {
@@ -122,19 +149,20 @@ export class Play implements OnInit, OnDestroy {
     if (!s || !it || !this.canCheck()) return;
     this.phase.set('checking');
     this.speech.stop();
-    this.subs.add(
-      this.api.attempt(s.id, it.slot, this.value().trim(), this.attemptId).subscribe({
+    this.api
+      .attempt(s.id, it.slot, this.value().trim(), this.attemptId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
         next: (r) => {
           this.result.set(r);
           this.answered.update((n) => n + 1);
           this.phase.set('feedback');
-          this.prefetch();
         },
         // A retry keeps the same attemptId, so the server can never count it twice. A 409 means the slot is
         // no longer the current one (answered elsewhere, or the item changed): load what the server has now.
-        error: (e) => this.fail(e, () => (e.status === 409 ? this.reload() : this.phase.set('question'))),
-      }),
-    );
+        error: (e) =>
+          this.fail(e, () => (e.status === 409 ? this.reload() : this.phase.set('question'))),
+      });
   }
 
   /** Wrong answers: first the hint, then "Why?" adds the explanation, then Next. */
@@ -144,20 +172,9 @@ export class Play implements OnInit, OnDestroy {
 
   protected next() {
     if (this.phase() !== 'feedback') return;
-    this.phase.set('loading');
-    const upcoming = this.upcoming ?? this.prefetch();
-    this.subs.add(
-      upcoming.subscribe({
-        next: (it) => (it ? this.show(it) : this.finish()),
-        error: (e) => {
-          this.upcoming = null;
-          this.fail(e, () => {
-            this.phase.set('feedback');
-            this.next();
-          });
-        },
-      }),
-    );
+    // Fetched only now, not during feedback: GET /next starts the server's answer timer, so a prefetch
+    // would count feedback time as answer time and weaken the under-2-seconds guard.
+    this.reload();
   }
 
   protected finish() {
@@ -165,15 +182,16 @@ export class Play implements OnInit, OnDestroy {
     if (!s) return;
     this.phase.set('loading');
     this.speech.stop();
-    this.subs.add(
-      this.api.finish(s.id).subscribe({
+    this.api
+      .finish(s.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
         next: (sum) => {
           this.summary.set(sum);
           this.phase.set('summary');
         },
         error: (e) => this.fail(e, () => this.finish()),
-      }),
-    );
+      });
   }
 
   protected home() {
@@ -187,24 +205,13 @@ export class Play implements OnInit, OnDestroy {
 
   private reload() {
     this.phase.set('loading');
-    this.subs.add(
-      this.api.next(this.session()!.id).subscribe({
+    this.api
+      .next(this.session()!.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
         next: (it) => (it ? this.show(it) : this.finish()),
         error: (e) => this.fail(e, () => this.reload()),
-      }),
-    );
-  }
-
-  /** Ask for the next item while the child looks at the feedback, so it is ready when they tap on. */
-  private prefetch() {
-    const s = this.session()!;
-    const shared = new ReplaySubject<ServedItem | null>(1);
-    const preloadImage = (it: ServedItem | null) => {
-      if (it?.stem.media) new Image().src = it.stem.media.url;
-    };
-    this.subs.add(this.api.next(s.id).pipe(tap(preloadImage)).subscribe(shared));
-    this.upcoming = shared;
-    return shared;
+      });
   }
 
   private show(it: ServedItem) {
@@ -221,7 +228,6 @@ export class Play implements OnInit, OnDestroy {
     this.hint.set(null);
     this.result.set(null);
     this.why.set(false);
-    this.upcoming = null;
     this.attemptId = crypto.randomUUID();
   }
 
@@ -231,10 +237,10 @@ export class Play implements OnInit, OnDestroy {
       e.status === 0
         ? 'No connection. Check the internet, then try again.'
         : e.status === 404
-        ? 'This practice is not ready yet. Ask a grown-up.'
-        : e.status === 401 || e.status === 403
-          ? 'Please sign in as a student first.'
-          : 'Something went wrong. Please try again.',
+          ? 'This practice is not ready yet. Ask a grown-up.'
+          : e.status === 401 || e.status === 403
+            ? 'Please sign in as a student first.'
+            : 'Something went wrong. Please try again.',
     );
     this.phase.set('error');
   }
