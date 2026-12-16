@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
+import { switchMap } from 'rxjs';
 import {
   AttemptResult,
   PracticeService,
@@ -20,6 +21,7 @@ import {
   SessionStart,
   SessionSummary,
 } from '../../core/api/practice.service';
+import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { AnswerDictation } from './answer-dictation';
 import { AnswerMcq } from './answer-mcq';
@@ -33,6 +35,7 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'err
  * S7 question player. Shows what the server serves, sends the raw answer, and shows the server's verdict
  * and points (S8), then the session summary (S9). The client never decides correctness or points.
  * Routes: /play/mix (Daily Mix) and /play/skill/:code (one skill).
+ * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
  */
 @Component({
   selector: 'app-play',
@@ -45,6 +48,7 @@ export class Play implements OnInit, OnDestroy {
   private readonly api = inject(PracticeService);
   private readonly router = inject(Router);
   protected readonly speech = inject(SpeechService);
+  protected readonly band = inject(GradeBandService);
 
   /** Route param of /play/skill/:code; absent on /play/mix. */
   readonly code = input<string>();
@@ -107,9 +111,13 @@ export class Play implements OnInit, OnDestroy {
     this.phase.set('loading');
     const code = this.code();
     const body: SessionStart = code ? { kind: 'SKILL', skillCode: code } : { kind: 'DAILY_MIX' };
-    this.api
-      .start(body)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    // The band is known before the first question, so a Junior child hears it read aloud too.
+    this.band
+      .load()
+      .pipe(
+        switchMap(() => this.api.start(body)),
+        takeUntilDestroyed(this.destroyRef),
+      )
       .subscribe({
         next: (s) => {
           this.session.set(s);
@@ -135,6 +143,7 @@ export class Play implements OnInit, OnDestroy {
         next: (h) => {
           this.hint.set(h.hint);
           this.hintLoading.set(false);
+          if (this.band.readEveryQuestion()) this.speech.speak(h.hint);
         },
         error: (e) => {
           this.hintLoading.set(false);
@@ -157,6 +166,8 @@ export class Play implements OnInit, OnDestroy {
           this.result.set(r);
           this.answered.update((n) => n + 1);
           this.phase.set('feedback');
+          // Junior hears the clue too; the hint never names the answer (the explanation may, so it waits for Why?).
+          if (!r.correct && this.band.readEveryQuestion()) this.speech.speak(r.feedback.hint);
         },
         // A retry keeps the same attemptId, so the server can never count it twice. A 409 means the slot is
         // no longer the current one (answered elsewhere, or the item changed): load what the server has now.
@@ -219,7 +230,7 @@ export class Play implements OnInit, OnDestroy {
     this.item.set(it);
     this.hint.set(it.hint ?? null);
     this.phase.set('question');
-    if (it.type === 'DICTATION') this.readAloud();
+    if (it.type === 'DICTATION' || this.band.readEveryQuestion()) this.readAloud();
   }
 
   private reset() {

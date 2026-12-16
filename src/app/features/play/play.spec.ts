@@ -10,6 +10,9 @@ import { Play } from './play';
 /** Synthetic test data only. */
 const SID = '11111111-2222-4333-8444-555555555555';
 const API = '/api/v1/sessions';
+const SKILLS = '/api/v1/me/skills';
+const GRADE_5 = 5; // Explorer
+const GRADE_2 = 2; // Junior
 
 const mcq: ServedItem = {
   slot: 0, type: 'MCQ', skillCode: 'E.SPELL.AI_AY', difficulty: 1,
@@ -67,9 +70,19 @@ describe('Play (S7–S9)', () => {
     f.detectChanges();
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    delete document.documentElement.dataset['band'];
+  });
+
+  /** The player reads the child's grade (GET /me/skills) before it starts a session. */
+  const grade = (g: number) => {
+    http.expectOne(SKILLS).flush({ grade: g, skills: [] });
+    f.detectChanges();
+  };
 
   it('plays a Daily Mix through MCQ, NUMBER and DICTATION and shows the server summary', async () => {
+    grade(GRADE_5);
     const start = http.expectOne(API);
     expect(start.request.body).toEqual({ kind: 'DAILY_MIX' });
     start.flush(mix);
@@ -143,6 +156,7 @@ describe('Play (S7–S9)', () => {
   });
 
   it('asks the server for a hint and keeps the same attemptId when an answer must be retried', () => {
+    grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, item: mcq });
     f.detectChanges();
     tap('💡 Hint');
@@ -165,6 +179,7 @@ describe('Play (S7–S9)', () => {
   });
 
   it('shows a clear message, not the word, when speech is unavailable', async () => {
+    grade(GRADE_5);
     speech.available.set(false);
     http.expectOne(API).flush({ ...mix, item: dict });
     f.detectChanges();
@@ -173,6 +188,7 @@ describe('Play (S7–S9)', () => {
   });
 
   it('Stop finishes early; One more starts a one-skill session from the route code', () => {
+    grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, item: mcq });
     f.componentRef.setInput('code', 'M.MUL.FACTS.6-9');
     f.detectChanges();
@@ -184,5 +200,69 @@ describe('Play (S7–S9)', () => {
     f.detectChanges();
     tap('One more');
     expect(http.expectOne(API).request.body).toEqual({ kind: 'SKILL', skillCode: 'M.MUL.FACTS.6-9' });
+  });
+
+  describe('grade bands (#18)', () => {
+    const band = () => document.documentElement.dataset['band'];
+
+    it('Junior (Grade 2): reads every question aloud, letter pad only, 64 px targets', () => {
+      expect(band()).toBeUndefined();
+      http.expectNone(API); // no session before the band is known
+      grade(GRADE_2);
+      expect(band()).toBe('junior');
+      http.expectOne(API).flush({ ...mix, item: mcq });
+      f.detectChanges();
+      expect(speech.spoken).toEqual(['Which spelling is right?']);
+      tap('💡 Hint');
+      http.expectOne(`${API}/${SID}/hint`).flush({ slot: 0, hint: 'Long a in the middle.' });
+      f.detectChanges();
+      expect(speech.spoken.at(-1)).toBe('Long a in the middle.');
+      tap('train');
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush(result(0, true, 3));
+      f.detectChanges();
+      tap('Next');
+      http.expectOne(`${API}/${SID}/next`).flush(dict);
+      f.detectChanges();
+      expect(speech.spoken.at(-1)).toBe('rain');
+      expect(el().querySelector('input')).toBeNull();
+      for (const k of ['r', 'a', 'n']) tap(k);
+      expect(el().querySelector('output.shown')?.textContent?.trim()).toBe('ran');
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush(result(2, false, 0));
+      f.detectChanges();
+      expect(speech.spoken.at(-1)).toBe('Listen for the long a.');
+      expect(el().textContent).not.toMatch(/rain/i);
+    });
+
+    it('Explorer (Grade 5): reads only dictation aloud and offers a typing field', () => {
+      grade(GRADE_5);
+      expect(band()).toBe('explorer');
+      http.expectOne(API).flush({ ...mix, item: mcq });
+      f.detectChanges();
+      expect(speech.spoken).toEqual([]);
+      tap('train');
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush(result(0, true, 3));
+      f.detectChanges();
+      tap('Next');
+      http.expectOne(`${API}/${SID}/next`).flush(dict);
+      f.detectChanges();
+      expect(speech.spoken).toEqual(['rain']);
+      const input = el().querySelector('input')!;
+      input.value = 'rain';
+      input.dispatchEvent(new Event('input'));
+      f.detectChanges();
+      expect(el().textContent).not.toMatch(/rain/i); // the typed word lives in the input's value only
+    });
+
+    it('falls back to Junior when the grade cannot be read, and still starts the session', () => {
+      http.expectOne(SKILLS).flush(null, { status: 404, statusText: 'Not Found' });
+      f.detectChanges();
+      expect(band()).toBe('junior');
+      http.expectOne(API).flush({ ...mix, item: mcq });
+      f.detectChanges();
+      expect(speech.spoken).toEqual(['Which spelling is right?']);
+    });
   });
 });

@@ -66,4 +66,17 @@ describe('answer types', () => {
     f.detectChanges();
     expect(byText(f.nativeElement, '🔊 Hear the word').disabled).toBe(true);
   });
+
+  it('DICTATION without typing (Junior): no text field, the pad builds the spelling shown read-only', async () => {
+    await TestBed.configureTestingModule({ imports: [AnswerDictation] }).compileComponents();
+    const f = TestBed.createComponent(AnswerDictation);
+    f.componentRef.setInput('typing', false);
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.querySelector('input')).toBeNull();
+    for (const k of ['a', 'i']) byText(el, k).click();
+    f.detectChanges();
+    expect(f.componentInstance.value()).toBe('ai');
+    expect(el.querySelector('output')?.textContent?.trim()).toBe('ai');
+  });
 });
