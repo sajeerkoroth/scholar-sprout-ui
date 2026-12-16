@@ -1,0 +1,93 @@
+<div class="play">
+  <header class="top">
+    @if (phase() !== 'summary') {
+      <ol class="dots" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="answered()"
+          [attr.aria-valuemin]="0" [attr.aria-valuemax]="session()?.itemCount ?? null">
+        @for (d of dots(); track $index) {
+          <li [class]="d"></li>
+        }
+      </ol>
+      @if (session() && (phase() === 'question' || phase() === 'feedback')) {
+        <button type="button" class="tap ghost stop" (click)="finish()">Stop</button>
+      }
+    }
+  </header>
+
+  <main class="body">
+    @switch (phase()) {
+      @case ('loading') {
+        <p class="wait" role="status">Getting ready…</p>
+      }
+      @case ('error') {
+        <div class="err" role="alert">
+          <p>{{ error() }}</p>
+          <button type="button" class="tap primary" (click)="retry()">Try again</button>
+          <button type="button" class="tap" (click)="home()">Go home</button>
+        </div>
+      }
+      @case ('summary') {
+        @if (summary(); as s) {
+          <app-summary [summary]="s" (done)="home()" (again)="start()" />
+        }
+      }
+      @default {
+        @if (item(); as it) {
+          <section class="stem" aria-live="polite">
+            <p class="q">{{ it.stem.text }}</p>
+            @if (it.stem.media; as m) {
+              <img [src]="m.url" [alt]="m.alt" />
+            }
+            <div class="aids">
+              @if (it.type !== 'DICTATION') {
+                <button type="button" class="tap ghost" [disabled]="!speech.available()" (click)="readAloud()"
+                        aria-label="Read the question aloud">🔊</button>
+              }
+              <button type="button" class="tap ghost" [disabled]="!!hint() || hintLoading() || phase() !== 'question'"
+                      (click)="askHint()">💡 Hint</button>
+            </div>
+            @if (!speech.available()) {
+              <p class="note" role="status">Sound is not working on this device{{ it.type === 'DICTATION'
+                ? ', so this listening question cannot play' : '' }}. Ask a grown-up to help.</p>
+            }
+            @if (hint() && phase() !== 'feedback') {
+              <p class="hint"><strong>Clue:</strong> {{ hint() }}</p>
+            }
+          </section>
+
+          @if (phase() === 'feedback' && result(); as r) {
+            <app-feedback [result]="r" [itemType]="it.type" [why]="why()" (next)="next()" />
+          } @else {
+            @switch (it.type) {
+              @case ('MCQ') {
+                <app-answer-mcq [options]="it.options ?? []" [disabled]="phase() !== 'question'"
+                                [(value)]="value" />
+              }
+              @case ('NUMBER') {
+                <app-answer-number [unit]="it.unit" [disabled]="phase() !== 'question'" [(value)]="value" />
+              }
+              @case ('DICTATION') {
+                <app-answer-dictation [canSpeak]="speech.available()" [disabled]="phase() !== 'question'"
+                                      [(value)]="value" (listen)="readAloud()" />
+              }
+            }
+          }
+        }
+      }
+    }
+  </main>
+
+  @if (phase() === 'question' || phase() === 'checking' || phase() === 'feedback') {
+    <footer class="bar">
+      @if (phase() === 'feedback' && result(); as r) {
+        @if (!r.correct && !why()) {
+          <button type="button" class="tap" (click)="showWhy()">Why?</button>
+        }
+        <button type="button" class="tap primary" (click)="next()">Next</button>
+      } @else {
+        <button type="button" class="tap primary" [disabled]="!canCheck()" (click)="check()">
+          {{ phase() === 'checking' ? 'Checking…' : 'Check' }}
+        </button>
+      }
+    </footer>
+  }
+</div>
