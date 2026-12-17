@@ -43,6 +43,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/mastery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in child's mastery per skill, and per atom on practised skills (STUDENT only)
+         * @description Computed on the server from graded answers only (Elo rating against item difficulty, shown on 0-100;
+         *     DECISIONS, M4 mastery). Lists every playable skill at or below the child's grade, plus any other skill
+         *     the child has answered. Atoms appear only for maths skills the child has practised (a fact as shown,
+         *     such as 7x8); English atoms are the answer words, so they stay on the server. Answers under 2 seconds
+         *     do not count; answers after a hint count for less.
+         */
+        get: operations["getMyMastery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/content-packs/{tag}/import": {
         parameters: {
             query?: never;
@@ -220,6 +244,100 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start (or resume) the placement test for one subject (STUDENT only)
+         * @description docs#36. The pilot places along the pilot chains only (DECISIONS, M4 mastery): MATHS M.MUL.FACTS.2-5-10
+         *     → M.MUL.FACTS.3-4 → M.MUL.FACTS.6-9, ENGLISH E.PHON.VOWELTEAMS → E.SPELL.AI_AY, each skill at or below
+         *     the child's grade. It starts at the highest skill of the enrolled grade; 4 of 5 right passes a skill (and
+         *     moves up where a higher one is left), 2 wrong fails it and moves down; it stops at the top or bottom.
+         *     The skill placed at and those below it start mastered (due for review in a few days); a failed skill
+         *     starts at working level 1. Items are played with the session endpoints (kind PLACEMENT); next answers
+         *     204 once placement is done. Placement answers earn no points. A child takes it once per subject; an
+         *     ADMIN can reset it. An unfinished placement is resumed, not restarted.
+         */
+        post: operations["startPlacement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in child's placement status per subject (STUDENT only)
+         * @description One entry per subject that has placement skills at the child's grade. The UI shows the placement screen
+         *     while any subject is NOT_STARTED or IN_PROGRESS.
+         */
+        get: operations["getMyPlacement"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/children/{childSub}/placement/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Reset a child's placement for one subject, so they can take it again (ADMIN only)
+         * @description Marks the child's current placement for the subject as reset (kept for history). Ratings and levels it
+         *     set are kept; the next placement sets them again.
+         */
+        delete: operations["resetPlacement"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/powerups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in child's Power-ups, in plain wording (STUDENT only)
+         * @description docs#37. The open Power-up (at most one) and any completed in the last 3 days, newest first. A Power-up
+         *     opens when the child gets under 60% of the last 8 answers on a skill right, or a Rusty skill fails its
+         *     review again. The server traces the trouble to its root (weak facts or words first, then the skill's
+         *     strong prerequisites, probed with 3 items each) and practises from the root back up; its items fill at
+         *     most 30% of a Daily Mix (role POWER_UP), earn normal points, and the first of each step opens with its
+         *     hint. It completes when the skill's mastery reaches 80. Wording never names a skill code or a grade.
+         */
+        get: operations["getMyPowerUps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sessions": {
         parameters: {
             query?: never;
@@ -233,6 +351,14 @@ export interface paths {
          * Start a practice session on one skill, or the Daily Mix (STUDENT only)
          * @description kind SKILL (the default): one skill the child may see (grade at or below theirs) that has a generator or
          *     static items in the active content pack. The session is open-ended. The response carries the first item.
+         *     When another skill of the child is Due, one hidden check (docs#35) slips into the session: its fourth item
+         *     is from that skill (foundations first), served like any other item and earning review points.
+         *
+         *     Daily Mix v2 (docs#35): about 30% of the Mix is reviews when any skill needs one. A Rusty or Relearning
+         *     skill gets a refresher block first (3 items, the first with its hint shown); then Due skills, foundations
+         *     first (skills most others depend on), spread through the Mix. The rest (new or in progress; enrichment's
+         *     20% falls back to these until enrichment content exists) takes turns between the skills below, leaving out
+         *     skills that are Mastered, Due, Rusty or Relearning unless none is left. Focus skills still take this share.
          *
          *     kind DAILY_MIX (docs#16): no skillCode. The Mix uses the child's focus skills when an ADMIN set them
          *     (those still active, in grade and playable; if none of them still is, the default below), otherwise every
@@ -390,6 +516,43 @@ export interface components {
             /** @description Points that fill the weekly reward bar (1000); money and payout come in M5 */
             weeklyCap: number;
         };
+        MasteryOverview: {
+            /** @description Sorted by skill code */
+            skills: components["schemas"]["SkillMastery"][];
+        };
+        /**
+         * @description Computed on the server from server time (docs#34). NEW: no counted answer yet. LEARNING: answered, not
+         *     mastered. MASTERED: mastery 80+ held across 2 passed reviews. DUE: once mastered, the next review date has
+         *     passed (recall chance under 50%). RUSTY: a review was failed; the next answers are a refresher.
+         *     RELEARNING: a Rusty skill failed its review again.
+         * @enum {string}
+         */
+        MasteryState: "NEW" | "LEARNING" | "MASTERED" | "DUE" | "RUSTY" | "RELEARNING";
+        SkillMastery: {
+            skillCode: string;
+            /**
+             * @description The chance, in percent, of answering a hardest-level (difficulty 5) item of this skill right. A NEW
+             *     skill shows the starting value (24).
+             */
+            mastery: number;
+            state: components["schemas"]["MasteryState"];
+            /**
+             * Format: date-time
+             * @description When the skill is next due for review: last practised + half-life, the moment its recall chance
+             *     (2^(-days since last practised / half-life)) falls to 50%. Absent for a NEW skill.
+             */
+            nextReviewAt?: string;
+            /**
+             * @description Mastery per atom the child has answered on this skill, sorted by atom. Maths only; always empty for
+             *     English skills (the atom is the answer word) and for skills not practised.
+             */
+            atoms: components["schemas"]["AtomMastery"][];
+        };
+        AtomMastery: {
+            /** @description The fact as shown (7x8; 8x7 is its own atom) */
+            atom: string;
+            mastery: number;
+        };
         SkillCatalog: {
             /** @description The child's grade the catalog was built for */
             grade: number;
@@ -451,11 +614,45 @@ export interface components {
             skillCode?: string;
         };
         /**
-         * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16)
+         * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16).
+         *     PLACEMENT (docs#36) is started only with startPlacement; POST /sessions refuses it with 400.
          * @default SKILL
          * @enum {string}
          */
-        SessionKind: "SKILL" | "DAILY_MIX";
+        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT";
+        PowerUp: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * @description CHECKING while the server finds the root cause; ACTIVE while practising; DONE once confirmed
+             * @enum {string}
+             */
+            status: "CHECKING" | "ACTIVE" | "DONE";
+            /** @description Friendly wording for the child; never a grade or a skill code */
+            message: string;
+            progress: number;
+        };
+        PowerUpOverview: {
+            powerUps: components["schemas"]["PowerUp"][];
+        };
+        /** @enum {string} */
+        PlacementSubject: "MATHS" | "ENGLISH";
+        PlacementStart: {
+            subject: components["schemas"]["PlacementSubject"];
+        };
+        PlacementStatus: {
+            subject: components["schemas"]["PlacementSubject"];
+            /** @enum {string} */
+            status: "NOT_STARTED" | "IN_PROGRESS" | "DONE";
+            /**
+             * Format: uuid
+             * @description IN_PROGRESS only, the session to resume
+             */
+            sessionId?: string;
+        };
+        PlacementOverview: {
+            subjects: components["schemas"]["PlacementStatus"][];
+        };
         FocusSkills: {
             /**
              * @example [
@@ -470,7 +667,7 @@ export interface components {
             kind: components["schemas"]["SessionKind"];
             /** @description The skill (kind SKILL); absent on a Daily Mix, whose items each carry their skillCode */
             skillCode?: string;
-            /** @description Daily Mix only, the skill codes it mixes */
+            /** @description Daily Mix only, the skill codes that take turns (review and refresher items may come from others) */
             skills?: string[];
             /** @description Daily Mix only, the answers that complete it */
             itemCount?: number;
@@ -509,6 +706,14 @@ export interface components {
              *     Its attempt is then recorded as hint used. Absent otherwise; the child can still ask for the hint.
              */
             hint?: string | null;
+            /**
+             * @description Why the server served this item (docs#35). PRACTICE: new or in progress. REVIEW: a skill due for review
+             *     (4 points right first try). REFRESHER: a Rusty skill's refresher block; its first item opens with the
+             *     hint (4 points first try). POWER_UP: a Power-up step (docs#37). A hidden check is shown as PRACTICE.
+             *     Never names a grade.
+             * @enum {string}
+             */
+            role?: "PRACTICE" | "REVIEW" | "REFRESHER" | "POWER_UP";
         };
         ServedOption: {
             /** @description Send this as the attempt's response */
@@ -639,6 +844,47 @@ export interface operations {
             };
             /** @description Caller is not a STUDENT */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyMastery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The child's mastery (every skill NEW before any answer) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasteryOverview"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1066,6 +1312,189 @@ export interface operations {
                 content?: never;
             };
             /** @description No such item in the active pack */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startPlacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacementStart"];
+            };
+        };
+        responses: {
+            /** @description The placement session and its first item */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PracticeSession"];
+                };
+            };
+            /** @description Missing or unknown subject */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile, or no placement skill for this subject at the child's grade */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Placement for this subject is already done (an ADMIN can reset it) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyPlacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Placement status */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacementOverview"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resetPlacement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childSub: string;
+                subject: components["schemas"]["PlacementSubject"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Reset (or there was nothing to reset) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this sub */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyPowerUps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The child's Power-ups (empty when none) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PowerUpOverview"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
             404: {
                 headers: {
                     [name: string]: unknown;

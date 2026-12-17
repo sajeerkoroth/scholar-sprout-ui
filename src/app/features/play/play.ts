@@ -12,7 +12,8 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { Observable, switchMap } from 'rxjs';
+import { PlacementService, PlacementSubject } from '../../core/api/placement.service';
 import {
   AttemptResult,
   PracticeService,
@@ -36,7 +37,9 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'err
 /**
  * S7 question player. Shows what the server serves, sends the raw answer, and shows the server's verdict
  * and points (S8), then the session summary (S9). The client never decides correctness or points.
- * Routes: /play/mix (Daily Mix) and /play/skill/:code (one skill).
+ * Routes: /play/mix (Daily Mix), /play/skill/:code (one skill) and /play/placement/:subject (the placement test,
+ * docs#38: no summary, and Stop leaves without finishing so the test can be resumed).
+ * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
  * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
  */
 @Component({
@@ -48,6 +51,7 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'err
 })
 export class Play implements OnInit, OnDestroy {
   private readonly api = inject(PracticeService);
+  private readonly placementApi = inject(PlacementService);
   private readonly router = inject(Router);
   protected readonly speech = inject(SpeechService);
   protected readonly band = inject(GradeBandService);
@@ -56,6 +60,8 @@ export class Play implements OnInit, OnDestroy {
 
   /** Route param of /play/skill/:code; absent on /play/mix. */
   readonly code = input<string>();
+  /** Route param of /play/placement/:subject. */
+  readonly subject = input<PlacementSubject>();
 
   protected readonly phase = signal<Phase>('loading');
   protected readonly session = signal<PracticeSession | null>(null);
@@ -70,6 +76,7 @@ export class Play implements OnInit, OnDestroy {
   protected readonly hintLoading = signal(false);
 
   protected readonly isMix = computed(() => this.session()?.kind === 'DAILY_MIX');
+  protected readonly isPlacement = computed(() => !!this.subject());
   /** Mix: one dot per item it needs. Skill session (open-ended): the answered ones plus the current one. */
   protected readonly dots = computed(() => {
     const total = this.session()?.itemCount ?? this.answered() + 1;
@@ -114,12 +121,16 @@ export class Play implements OnInit, OnDestroy {
     this.session.set(null);
     this.phase.set('loading');
     const code = this.code();
+    const subject = this.subject();
     const body: SessionStart = code ? { kind: 'SKILL', skillCode: code } : { kind: 'DAILY_MIX' };
+    // Placement starts or resumes through POST /placement; its items then use the session endpoints.
+    const begin = (): Observable<PracticeSession> =>
+      subject ? this.placementApi.start(subject) : this.api.start(body);
     // The band is known before the first question, so a Junior child hears it read aloud too.
     this.band
       .load()
       .pipe(
-        switchMap(() => this.api.start(body)),
+        switchMap(begin),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe({
@@ -127,8 +138,14 @@ export class Play implements OnInit, OnDestroy {
           this.session.set(s);
           s.item ? this.show(s.item) : this.finish();
         },
-        error: (e) => this.fail(e, () => this.start()),
+        // 409 on placement: this subject is already done, so the placement screen shows what is next.
+        error: (e) => (subject && e.status === 409 ? this.toPlacement() : this.fail(e, () => this.start())),
       });
+  }
+
+  /** Stop: a placement is left unfinished (the server resumes it); any other session ends with its summary. */
+  protected stop() {
+    this.finish();
   }
 
   protected readAloud() {
@@ -196,6 +213,12 @@ export class Play implements OnInit, OnDestroy {
   protected finish() {
     const s = this.session();
     if (!s) return;
+    // Placement: Stop or an empty start leaves the session open, because finishing an unfinished placement would
+    // leave it IN_PROGRESS on a closed session that can never be resumed. closePlacement() ends a done one.
+    if (this.isPlacement()) {
+      this.toPlacement();
+      return;
+    }
     this.phase.set('loading');
     this.speech.stop();
     this.api
@@ -215,6 +238,20 @@ export class Play implements OnInit, OnDestroy {
     this.router.navigateByUrl('/');
   }
 
+  /** GET /next answered 204 on a placement: the server has marked it done, so its session is closed too. */
+  private closePlacement() {
+    this.phase.set('loading');
+    this.speech.stop();
+    this.api
+      .finish(this.session()!.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({ next: () => this.toPlacement(), error: () => this.toPlacement() });
+  }
+
+  private toPlacement() {
+    this.router.navigateByUrl('/placement');
+  }
+
   protected retry() {
     this.error.set(null);
     this.retryAction();
@@ -226,7 +263,7 @@ export class Play implements OnInit, OnDestroy {
       .next(this.session()!.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (it) => (it ? this.show(it) : this.finish()),
+        next: (it) => (it ? this.show(it) : this.isPlacement() ? this.closePlacement() : this.finish()),
         error: (e) => this.fail(e, () => this.reload()),
       });
   }

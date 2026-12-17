@@ -25,4 +25,10 @@ button.secondary { background: transparent; color: var(--ss-ink); outline: 2px s
   border-radius: 1rem; background: var(--ss-blue); color: #fff; font-size: 1.5rem; font-weight: 700;
   text-decoration: none; }
 .start:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
+.power { margin-top: 1rem; padding: 1rem; border-radius: 1rem; background: #e3f4f1; }
+.power h2 { margin: 0 0 0.25rem; font-size: 1.25rem; color: var(--ss-teal); }
+.power p { margin: 0 0 0.75rem; }
+.power .note { margin: 0.5rem 0 0; color: var(--ss-slate); font-size: 0.9rem; }
+.meter { height: 0.75rem; border-radius: 999px; background: #fff; overflow: hidden; }
+.meter span { display: block; height: 100%; background: var(--ss-teal); border-radius: 999px; }
 @media (min-width: 768px) { :host { padding: 2rem; } .card { padding: 2rem; } }

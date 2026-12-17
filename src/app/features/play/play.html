@@ -9,7 +9,7 @@
         }
       </ol>
       @if (session() && (phase() === 'question' || phase() === 'feedback')) {
-        <button type="button" class="tap ghost stop" (click)="finish()">Stop</button>
+        <button type="button" class="tap ghost stop" (click)="stop()">Stop</button>
       }
     }
   </header>
