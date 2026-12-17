@@ -1,19 +1,22 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { map } from 'rxjs';
 import { ContentService, ItemPreview, ItemSummary } from '../../core/api/content.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
+import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery.service';
 import { Me, MeService } from '../../core/api/me.service';
+import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { SkillList } from '../skills/skill-list';
 
 /**
- * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card and their skills
- * (their grade and below);
+ * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, an open Power-up and their
+ * skills (their grade and below) with Due and Rusty badges; a child whose placement is not done goes to
+ * /placement first (docs#38);
  * a parent picks one of their children to see that child's skills;
  * an admin picks an item of the active content pack to preview it.
  */
@@ -30,6 +33,9 @@ export class Home {
   private readonly family = inject(FamilyService);
   private readonly content = inject(ContentService);
   private readonly band = inject(GradeBandService);
+  private readonly placement = inject(PlacementService);
+  private readonly masteryApi = inject(MasteryService);
+  private readonly router = inject(Router);
 
   protected readonly isAuthenticated = toSignal(
     this.oidc.isAuthenticated$.pipe(map((r) => r.isAuthenticated)),
@@ -44,6 +50,9 @@ export class Home {
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly isStudent = signal(false);
+  protected readonly mastery = signal<MasteryOverview | null>(null);
+  /** The open Power-up (CHECKING or ACTIVE); the API sends at most one. */
+  protected readonly powerUp = signal<PowerUp | null>(null);
 
   /** Load once per sign-in; a failed load shows an error instead of retrying in a loop. */
   private started = false;
@@ -74,11 +83,15 @@ export class Home {
         if (me.roles.includes('STUDENT')) {
           this.isStudent.set(true);
           this.family.getMySkills().subscribe({
-            next: (c) =>
-              this.done(() => {
-                this.catalog.set(c);
-                this.band.set(bandForGrade(c.grade));
-              }),
+            next: (c) => {
+              this.band.set(bandForGrade(c.grade));
+              this.checkPlacement(() =>
+                this.done(() => {
+                  this.catalog.set(c);
+                  this.loadProgress();
+                }),
+              );
+            },
             error: (e) => this.fail(e, 'Your profile is not set up yet. Ask a grown-up.'),
           });
         } else if (me.roles.includes('PARENT')) {
@@ -96,6 +109,23 @@ export class Home {
         }
       },
       error: (e) => this.fail(e),
+    });
+  }
+
+  /** Placement comes first while any subject is not DONE; if it cannot be read, Home still opens. */
+  private checkPlacement(then: () => void) {
+    this.placement.getMine().subscribe({
+      next: (o) => (o.subjects.some((s) => s.status !== 'DONE') ? this.router.navigateByUrl('/placement') : then()),
+      error: () => then(),
+    });
+  }
+
+  /** Mastery states and Power-ups are extras on Home: a failed read hides them and leaves the rest. */
+  private loadProgress() {
+    this.masteryApi.getMyMastery().subscribe({ next: (m) => this.mastery.set(m), error: () => {} });
+    this.masteryApi.getMyPowerUps().subscribe({
+      next: (o) => this.powerUp.set(o.powerUps.find((p) => p.status !== 'DONE') ?? null),
+      error: () => {},
     });
   }
 

@@ -21,6 +21,17 @@
         <p>Today's practice, picked for you.</p>
         <a class="start" routerLink="/play/mix">Start</a>
       </section>
+      @if (powerUp(); as pu) {
+        <section class="power" aria-labelledby="power-title">
+          <h2 id="power-title">⚡ Power-up</h2>
+          <p>{{ pu.message }}</p>
+          <div class="meter" role="progressbar" aria-label="Power-up progress" [attr.aria-valuenow]="pu.progress"
+               aria-valuemin="0" aria-valuemax="100">
+            <span [style.width.%]="pu.progress"></span>
+          </div>
+          <p class="note">It is part of your Daily Mix.</p>
+        </section>
+      }
     }
 
     @if (children(); as kids) {
@@ -61,7 +72,7 @@
       <p class="muted">Loading…</p>
     }
     @if (catalog(); as catalog) {
-      <app-skill-list [catalog]="catalog" />
+      <app-skill-list [catalog]="catalog" [mastery]="mastery()" />
     }
     @if (error(); as error) {
       <p class="error" role="alert">{{ error }}</p>
