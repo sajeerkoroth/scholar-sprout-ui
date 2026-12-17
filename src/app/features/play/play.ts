@@ -21,11 +21,13 @@ import {
   SessionStart,
   SessionSummary,
 } from '../../core/api/practice.service';
+import { PointsService } from '../../core/api/points.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { AnswerDictation } from './answer-dictation';
 import { AnswerMcq } from './answer-mcq';
 import { AnswerNumber } from './answer-number';
+import { PointsBar } from '../points-bar/points-bar';
 import { Feedback } from './feedback';
 import { Summary } from './summary';
 
@@ -40,7 +42,7 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'err
 @Component({
   selector: 'app-play',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, Summary],
+  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, Summary, PointsBar],
   templateUrl: './play.html',
   styleUrl: './play.scss',
 })
@@ -49,6 +51,8 @@ export class Play implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   protected readonly speech = inject(SpeechService);
   protected readonly band = inject(GradeBandService);
+  /** The points bar re-reads the ledger total after each answer and at the summary; it never adds up itself. */
+  private readonly points = inject(PointsService);
 
   /** Route param of /play/skill/:code; absent on /play/mix. */
   readonly code = input<string>();
@@ -165,6 +169,7 @@ export class Play implements OnInit, OnDestroy {
         next: (r) => {
           this.result.set(r);
           this.answered.update((n) => n + 1);
+          if (r.pointsAwarded > 0) this.points.refresh();
           this.phase.set('feedback');
           // Junior hears the clue too; the hint never names the answer (the explanation may, so it waits for Why?).
           if (!r.correct && this.band.readEveryQuestion()) this.speech.speak(r.feedback.hint);
@@ -200,6 +205,7 @@ export class Play implements OnInit, OnDestroy {
         next: (sum) => {
           this.summary.set(sum);
           this.phase.set('summary');
+          this.points.refresh(); // the Daily Mix bonus lands at the finish
         },
         error: (e) => this.fail(e, () => this.finish()),
       });

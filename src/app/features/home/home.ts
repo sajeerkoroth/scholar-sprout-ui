@@ -1,22 +1,26 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { RouterLink } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { map } from 'rxjs';
 import { ContentService, ItemPreview, ItemSummary } from '../../core/api/content.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
 import { Me, MeService } from '../../core/api/me.service';
+import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
+import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { SkillList } from '../skills/skill-list';
 
 /**
- * Home: after sign-in, a child sees their skills (their grade and below);
+ * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card and their skills
+ * (their grade and below);
  * a parent picks one of their children to see that child's skills;
  * an admin picks an item of the active content pack to preview it.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList, ItemPreviewView],
+  imports: [SkillList, ItemPreviewView, PointsBar, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -25,6 +29,7 @@ export class Home {
   private readonly meService = inject(MeService);
   private readonly family = inject(FamilyService);
   private readonly content = inject(ContentService);
+  private readonly band = inject(GradeBandService);
 
   protected readonly isAuthenticated = toSignal(
     this.oidc.isAuthenticated$.pipe(map((r) => r.isAuthenticated)),
@@ -38,6 +43,7 @@ export class Home {
   protected readonly preview = signal<ItemPreview | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
+  protected readonly isStudent = signal(false);
 
   /** Load once per sign-in; a failed load shows an error instead of retrying in a loop. */
   private started = false;
@@ -66,8 +72,13 @@ export class Home {
       next: (me) => {
         this.me.set(me);
         if (me.roles.includes('STUDENT')) {
+          this.isStudent.set(true);
           this.family.getMySkills().subscribe({
-            next: (c) => this.done(() => this.catalog.set(c)),
+            next: (c) =>
+              this.done(() => {
+                this.catalog.set(c);
+                this.band.set(bandForGrade(c.grade));
+              }),
             error: (e) => this.fail(e, 'Your profile is not set up yet. Ask a grown-up.'),
           });
         } else if (me.roles.includes('PARENT')) {
