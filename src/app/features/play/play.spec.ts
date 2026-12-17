@@ -4,6 +4,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AttemptResult, PracticeSession, ServedItem } from '../../core/api/practice.service';
+import { PointsService } from '../../core/api/points.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { Play } from './play';
 
@@ -46,8 +47,16 @@ class FakeSpeech {
   stop() {}
 }
 
+/** The points bar's reads of GET /me/points are counted here; points-bar.spec.ts tests the bar itself. */
+class FakePoints {
+  readonly points = signal(null);
+  refreshes = 0;
+  refresh() { this.refreshes++; }
+}
+
 describe('Play (S7–S9)', () => {
   let f: ComponentFixture<Play>;
+  let points: FakePoints;
   let http: HttpTestingController;
   let speech: FakeSpeech;
   const el = () => f.nativeElement as HTMLElement;
@@ -60,10 +69,11 @@ describe('Play (S7–S9)', () => {
 
   beforeEach(async () => {
     speech = new FakeSpeech();
+    points = new FakePoints();
     await TestBed.configureTestingModule({
       imports: [Play],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-        { provide: SpeechService, useValue: speech }],
+        { provide: SpeechService, useValue: speech }, { provide: PointsService, useValue: points }],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
     f = TestBed.createComponent(Play);
@@ -97,9 +107,11 @@ describe('Play (S7–S9)', () => {
     const a1 = http.expectOne(`${API}/${SID}/attempts`);
     expect(a1.request.body).toMatchObject({ slot: 0, response: 'b' });
     expect(a1.request.body.attemptId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(points.refreshes).toBe(1); // the bar's first read
     a1.flush(result(0, true, 3));
     f.detectChanges();
     expect(el().textContent).toContain('+3 points');
+    expect(points.refreshes).toBe(2); // points earned: the bar re-reads the ledger total
     // The next item is fetched only on Next: /next starts the server's answer timer.
     http.expectNone(`${API}/${SID}/next`);
     tap('Next');
@@ -147,6 +159,7 @@ describe('Play (S7–S9)', () => {
     });
     f.detectChanges();
     expect(el().textContent).toContain('Daily Mix done!');
+    expect(points.refreshes).toBe(3); // wrong answers earned nothing; the finish (with its bonus) re-reads
     expect(el().querySelector('.pts strong')?.textContent).toBe('33');
     expect(el().textContent).toContain('30-point Daily Mix bonus');
     expect(el().textContent).toContain('3 questions done');

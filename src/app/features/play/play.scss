@@ -1,9 +1,10 @@
 /* Mobile first: one column, the Check button in a bar at the bottom (thumb reach), safe-area insets. */
 :host { display: block; }
 .play { display: flex; flex-direction: column; min-block-size: 100dvh; max-inline-size: 40rem; margin-inline: auto; }
-.top { display: flex; align-items: center; gap: 0.5rem;
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
   padding: calc(env(safe-area-inset-top) + 0.5rem) calc(env(safe-area-inset-right) + 1rem) 0.5rem
     calc(env(safe-area-inset-left) + 1rem); }
+.points { flex-basis: 100%; }
 .dots { flex: 1; display: flex; flex-wrap: wrap; gap: 0.3rem; list-style: none; margin: 0; padding: 0; }
 .dots li { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; background: #dfe3f0; }
 .dots li.done { background: var(--ss-green); }

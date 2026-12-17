@@ -5,12 +5,23 @@
     <p>Sign in to start learning.</p>
     <button type="button" (click)="login()">Sign in</button>
   } @else {
+    @if (isStudent()) {
+      <app-points-bar class="points" />
+    }
     <div class="actions">
       @if (me(); as me) {
         <p class="hello">Hello, {{ me.name ?? me.username ?? 'there' }}!</p>
       }
-      <button type="button" class="secondary" (click)="logout()">Sign out</button>
+      <button type="button" class="secondary" (click)="logout()">Log out</button>
     </div>
+
+    @if (isStudent()) {
+      <section class="mix" aria-labelledby="mix-title">
+        <h2 id="mix-title">Daily Mix</h2>
+        <p>Today's practice, picked for you.</p>
+        <a class="start" routerLink="/play/mix">Start</a>
+      </section>
+    }
 
     @if (children(); as kids) {
       @if (kids.length) {

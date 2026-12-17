@@ -1,5 +1,6 @@
 <div class="play">
   <header class="top">
+    <app-points-bar class="points" />
     @if (phase() !== 'summary') {
       <ol class="dots" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="answered()"
           [attr.aria-valuemin]="0" [attr.aria-valuemax]="session()?.itemCount ?? null">
