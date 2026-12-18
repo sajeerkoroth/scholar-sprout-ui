@@ -10,7 +10,7 @@ Angular PWA for ScholarSprout (zoneless, signals, service worker). Shared rules 
 
 ## Layout
 - `src/app/core/api/` — one service per API area; types from `schema.ts` only (see `me.service.ts`)
-- `src/app/core/auth/` — Keycloak PKCE login (`angular-auth-oidc-client`); dev realm in `ng serve`, prod realm in `ng build`
+- `src/app/core/auth/` — Keycloak PKCE login (`angular-auth-oidc-client`); dev realm in `ng serve`, and in `ng build` too for the pilot (docs#45)
 - `src/app/features/<feature>/` — standalone components, one folder per screen
 
 ## Rules
