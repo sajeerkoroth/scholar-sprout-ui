@@ -48,6 +48,7 @@
                 }
               ],
               "outputHashing": "all",
+              "baseHref": "/scholarsprout/",
               "serviceWorker": "ngsw-config.json"
             },
             "development": {

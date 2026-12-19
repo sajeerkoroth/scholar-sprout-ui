@@ -36,7 +36,7 @@
           <section class="stem" aria-live="polite">
             <p class="q">{{ it.stem.text }}</p>
             @if (it.stem.media; as m) {
-              <img [src]="m.url" [alt]="m.alt" />
+              <img [src]="m.url | mediaUrl" [alt]="m.alt" />
             }
             <div class="aids">
               @if (it.type !== 'DICTATION') {
