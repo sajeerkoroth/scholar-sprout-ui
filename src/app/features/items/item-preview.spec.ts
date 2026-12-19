@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { environment } from '../../../environments/environment';
 import { ItemPreviewView } from './item-preview';
 
 describe('ItemPreviewView', () => {
@@ -27,7 +28,7 @@ describe('ItemPreviewView', () => {
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
     const img = el.querySelector('img')!;
-    expect(img.getAttribute('src')).toBe('/api/v1/media/abc');
+    expect(img.getAttribute('src')).toBe(`${environment.apiBaseUrl}/media/abc`);
     expect(img.getAttribute('alt')).toBe('Dots in 6 rows of 7.');
     expect(el.querySelector('li.correct')?.textContent).toContain('42');
     expect(el.textContent).toContain('OFF_BY_ONE_GROUP');

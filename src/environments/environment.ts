@@ -2,7 +2,8 @@
 // Move to the scholarsprout realm together with the API's SCHOLARSPROUT_ISSUER_URI (needs a user sub remap).
 export const environment = {
   production: true,
-  apiBaseUrl: '/api/v1',
+  // Served under /scholarsprout/ on the shared app host; host Nginx strips the prefix (docs#49).
+  apiBaseUrl: '/scholarsprout/api/v1',
   auth: {
     authority: 'https://auth.scholarstride.org/realms/scholarsprout-dev',
     clientId: 'scholarsprout-web',

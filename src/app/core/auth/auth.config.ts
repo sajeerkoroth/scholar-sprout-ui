@@ -11,8 +11,9 @@ export const provideScholarSproutAuth = () =>
       config: {
         authority: environment.auth.authority,
         clientId: environment.auth.clientId,
-        redirectUrl: window.location.origin,
-        postLogoutRedirectUri: window.location.origin,
+        // The app's base URL (base href), not the origin: production lives under /scholarsprout/ (docs#49).
+        redirectUrl: document.baseURI,
+        postLogoutRedirectUri: document.baseURI,
         // No offline_access: on shared devices a login must end with the Keycloak session.
         scope: 'openid profile',
         responseType: 'code',

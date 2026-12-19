@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { ItemPreview } from '../../core/api/content.service';
+import { MediaUrlPipe } from '../../core/api/media-url';
 
 interface Option {
   text: string;
@@ -14,13 +15,14 @@ interface Option {
 @Component({
   selector: 'app-item-preview',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MediaUrlPipe],
   template: `
     @let it = item();
     <article>
       <p class="meta">{{ it.skillCode }} · {{ it.type }} · difficulty {{ it.difficulty }} · v{{ it.version }}</p>
       <p class="stem">{{ it.stem.text }}</p>
       @if (it.stem.media; as media) {
-        <img [src]="media.url" [alt]="media.alt" />
+        <img [src]="media.url | mediaUrl" [alt]="media.alt" />
         <p class="alt"><span>Alt text:</span> {{ media.alt }}</p>
       }
       @if (options().length) {

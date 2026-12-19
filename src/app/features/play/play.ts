@@ -31,6 +31,7 @@ import { AnswerNumber } from './answer-number';
 import { PointsBar } from '../points-bar/points-bar';
 import { Feedback } from './feedback';
 import { Summary } from './summary';
+import { MediaUrlPipe } from '../../core/api/media-url';
 
 type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'error';
 
@@ -45,7 +46,7 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'err
 @Component({
   selector: 'app-play',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, Summary, PointsBar],
+  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, Summary, PointsBar, MediaUrlPipe],
   templateUrl: './play.html',
   styleUrl: './play.scss',
 })
