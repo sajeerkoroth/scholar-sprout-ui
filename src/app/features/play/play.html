@@ -38,6 +38,9 @@
             @if (it.stem.media; as m) {
               <img [src]="m.url | mediaUrl" [alt]="m.alt" />
             }
+            @if (it.stem.diagram; as d) {
+              <img class="diagram" [src]="d.svg | diagramSrc" [alt]="d.alt" />
+            }
             <div class="aids">
               @if (it.type !== 'DICTATION') {
                 <button type="button" class="tap ghost" [disabled]="!speech.available()" (click)="readAloud()"

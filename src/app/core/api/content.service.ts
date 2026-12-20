@@ -6,6 +6,7 @@ import { components } from './schema';
 /** Types come from the API's OpenAPI spec (npm run api:types); never written by hand. */
 export type ItemSummary = components['schemas']['ItemSummary'];
 export type ItemPreview = components['schemas']['ItemPreview'];
+export type DiagramSample = components['schemas']['DiagramSample'];
 
 @Injectable({ providedIn: 'root' })
 export class ContentService {
@@ -19,5 +20,10 @@ export class ContentService {
   /** ADMIN: one item, with its image URL and alt text, and its answers. */
   getItemPreview(itemId: string) {
     return this.http.get<ItemPreview>(`${environment.apiBaseUrl}/admin/items/${encodeURIComponent(itemId)}`);
+  }
+
+  /** ADMIN: a sample of every diagram kind the API draws (docs#61), to check them at phone width. */
+  listDiagramSamples() {
+    return this.http.get<DiagramSample[]>(`${environment.apiBaseUrl}/admin/diagrams`);
   }
 }

@@ -11,6 +11,7 @@ import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
+import { DiagramSamples } from '../items/diagram-samples';
 import { SkillList } from '../skills/skill-list';
 
 /**
@@ -23,7 +24,7 @@ import { SkillList } from '../skills/skill-list';
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList, ItemPreviewView, PointsBar, RouterLink],
+  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

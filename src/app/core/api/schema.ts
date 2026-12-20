@@ -244,6 +244,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/diagrams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One sample of each diagram kind generators can draw, to check them on screen (ADMIN only)
+         * @description Diagrams are drawn by code on the server (docs#61) and served inline with generated items as
+         *     `stem.diagram`. This lists fixed samples of every kind so they can be checked at phone width before
+         *     a generator uses them. No child data.
+         */
+        get: operations["listDiagramSamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/placement": {
         parameters: {
             query?: never;
@@ -457,7 +479,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End the session (STUDENT only, own sessions only); finishing again returns the same summary */
+        /**
+         * End the session (STUDENT only, own sessions only); finishing again returns the same summary
+         * @description A PLACEMENT session cannot be finished while its placement is still IN_PROGRESS (docs#55): stopping is a
+         *     pause, the session stays ACTIVE and POST /placement resumes it. Once the placement is DONE it can be finished.
+         */
         post: operations["finishSession"];
         delete?: never;
         options?: never;
@@ -597,6 +623,25 @@ export interface components {
         ItemStem: {
             text: string;
             media?: components["schemas"]["MediaRef"];
+            diagram?: components["schemas"]["Diagram"];
+        };
+        /**
+         * @description A picture drawn by code on the server for a generated item (docs#61): fraction strips, shaded shapes,
+         *     number lines, block stacks, balances. Never carries the answer in its alt text beyond what the picture shows.
+         *     The SVG passes the same safety rules as media (no script, foreignObject, event handlers, DOCTYPE or
+         *     links outside the file) and is at most 100 KB. Clients must show it as an image
+         *     (`<img src="data:image/svg+xml;base64,...">`), never insert it into the page as markup.
+         */
+        Diagram: {
+            /** @description A complete SVG document with a viewBox, so it scales to the screen width */
+            svg: string;
+            /** @description Alt text describing what the picture shows */
+            alt: string;
+        };
+        DiagramSample: {
+            /** @enum {string} */
+            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE";
+            diagram: components["schemas"]["Diagram"];
         };
         MediaRef: {
             /** @description Relative URL of the image, /api/v1/media/{sha256} */
@@ -1320,6 +1365,40 @@ export interface operations {
             };
         };
     };
+    listDiagramSamples: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Samples, one or more per kind */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiagramSample"][];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     startPlacement: {
         parameters: {
             query?: never;
@@ -1769,6 +1848,13 @@ export interface operations {
             };
             /** @description No such session for this child */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description A PLACEMENT session whose placement is still IN_PROGRESS; resume it with POST /placement */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
