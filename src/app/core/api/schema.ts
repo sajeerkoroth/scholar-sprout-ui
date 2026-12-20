@@ -640,7 +640,7 @@ export interface components {
         };
         DiagramSample: {
             /** @enum {string} */
-            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE";
+            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK";
             diagram: components["schemas"]["Diagram"];
         };
         MediaRef: {
