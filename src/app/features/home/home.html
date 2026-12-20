@@ -67,6 +67,9 @@
     @if (preview(); as p) {
       <app-item-preview [item]="p" />
     }
+    @if (items()) {
+      <app-diagram-samples />
+    }
 
     @if (loading()) {
       <p class="muted">Loading…</p>

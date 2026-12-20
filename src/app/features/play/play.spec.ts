@@ -91,6 +91,19 @@ describe('Play (S7–S9)', () => {
     f.detectChanges();
   };
 
+  it('shows a drawn diagram as an image with its alt text, never as markup (docs#61)', () => {
+    grade(GRADE_5);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" role="img"><title>½</title>'
+      + '<rect x="10" y="20" width="150" height="40" fill="#2a9d8f"/></svg>';
+    const alt = 'A strip cut into 2 equal parts, with 1 part shaded.';
+    http.expectOne(API).flush({ ...mix, item: { ...mcq, stem: { text: 'What part is shaded?', diagram: { svg, alt } } } });
+    f.detectChanges();
+    const img = el().querySelector<HTMLImageElement>('img.diagram')!;
+    expect(img.getAttribute('alt')).toBe(alt);
+    expect(img.getAttribute('src')).toMatch(/^data:image\/svg\+xml;base64,/);
+    expect(el().querySelector('.stem svg, .stem rect')).toBeNull();
+  });
+
   it('plays a Daily Mix through MCQ, NUMBER and DICTATION and shows the server summary', async () => {
     grade(GRADE_5);
     const start = http.expectOne(API);
