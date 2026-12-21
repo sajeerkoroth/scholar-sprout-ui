@@ -627,7 +627,8 @@ export interface components {
         };
         /**
          * @description A picture drawn by code on the server for a generated item (docs#61): fraction strips, shaded shapes,
-         *     number lines, block stacks, balances. Never carries the answer in its alt text beyond what the picture shows.
+         *     number lines, block stacks, balances, clock faces, flat shapes, rows of shapes, lines, pictographs and
+         *     room plans with the four directions. Never carries the answer in its alt text beyond what the picture shows.
          *     The SVG passes the same safety rules as media (no script, foreignObject, event handlers, DOCTYPE or
          *     links outside the file) and is at most 100 KB. Clients must show it as an image
          *     (`<img src="data:image/svg+xml;base64,...">`), never insert it into the page as markup.
@@ -640,7 +641,7 @@ export interface components {
         };
         DiagramSample: {
             /** @enum {string} */
-            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK";
+            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN";
             diagram: components["schemas"]["Diagram"];
         };
         MediaRef: {
@@ -712,7 +713,7 @@ export interface components {
             kind: components["schemas"]["SessionKind"];
             /** @description The skill (kind SKILL); absent on a Daily Mix, whose items each carry their skillCode */
             skillCode?: string;
-            /** @description Daily Mix only, the skill codes that take turns (review and refresher items may come from others) */
+            /** @description Daily Mix only, the skill codes that take turns, in serving order; the first changes each Asia/Qatar day so every skill gets turns (review and refresher items may come from others) */
             skills?: string[];
             /** @description Daily Mix only, the answers that complete it */
             itemCount?: number;
