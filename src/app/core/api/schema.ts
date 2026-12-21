@@ -626,7 +626,8 @@ export interface components {
             diagram?: components["schemas"]["Diagram"];
         };
         /**
-         * @description A picture drawn by code on the server for a generated item (docs#61): fraction strips, shaded shapes,
+         * @description A picture drawn by code on the server for a generated item (docs#61): fraction strips, fraction walls
+         *     (strips of the same whole stacked to compare), shaded shapes,
          *     number lines, block stacks, balances, clock faces, flat shapes, rows of shapes, lines, pictographs,
          *     room plans with the four directions, rulers and square grids. Never carries the answer in its alt text beyond what the picture shows.
          *     The SVG passes the same safety rules as media (no script, foreignObject, event handlers, DOCTYPE or
@@ -641,7 +642,7 @@ export interface components {
         };
         DiagramSample: {
             /** @enum {string} */
-            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN" | "RULER" | "SQUARE_GRID";
+            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN" | "RULER" | "SQUARE_GRID" | "FRACTION_WALL";
             diagram: components["schemas"]["Diagram"];
         };
         MediaRef: {
