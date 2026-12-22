@@ -16,21 +16,58 @@
     </div>
 
     @if (isStudent()) {
-      <section class="mix" aria-labelledby="mix-title">
-        <h2 id="mix-title">Daily Mix</h2>
-        <p>Today's practice, picked for you.</p>
-        <a class="start" routerLink="/play/mix">Start</a>
-      </section>
-      @if (powerUp(); as pu) {
-        <section class="power" aria-labelledby="power-title">
-          <h2 id="power-title">⚡ Power-up</h2>
-          <p>{{ pu.message }}</p>
-          <div class="meter" role="progressbar" aria-label="Power-up progress" [attr.aria-valuenow]="pu.progress"
-               aria-valuemin="0" aria-valuemax="100">
-            <span [style.width.%]="pu.progress"></span>
-          </div>
-          <p class="note">It is part of your Daily Mix.</p>
-        </section>
+      @if (exams(); as ex) {
+        @if (ex.examMode) {
+          <section class="mix" aria-labelledby="quest-title">
+            <h2 id="quest-title">Exam quest</h2>
+            @for (s of comingExams(); track s.subject) {
+              <p class="when">{{ subjectLabel[s.subject] }} {{ whenLabel(s.examDate) }}</p>
+            }
+            <a class="start" routerLink="/play/exam">Start</a>
+          </section>
+          @for (s of comingExams(); track s.subject) {
+            <section [attr.aria-label]="subjectLabel[s.subject] + ' chapters'">
+              <h2>{{ subjectLabel[s.subject] }} chapters</h2>
+              <ul class="chapters">
+                @for (c of s.chapters; track c.code) {
+                  <li>
+                    <a [routerLink]="['/chapter', c.code]">
+                      <span class="title">{{ c.number }}. {{ c.title }}</span>
+                      @if (c.progress !== undefined) {
+                        <app-chapter-stars [progress]="c.progress" />
+                      } @else {
+                        <span class="muted">Use your book</span>
+                      }
+                      @if (c.readyAt) {
+                        <span class="ready">🏅 Chapter ready</span>
+                      }
+                    </a>
+                  </li>
+                }
+              </ul>
+            </section>
+          }
+        } @else {
+          <section class="mix" aria-labelledby="mix-title">
+            <h2 id="mix-title">Daily Mix</h2>
+            <p>Today's practice, picked for you.</p>
+            <a class="start" routerLink="/play/mix">Start</a>
+          </section>
+          @if (powerUp(); as pu) {
+            <section class="power" aria-labelledby="power-title">
+              <h2 id="power-title">⚡ Power-up</h2>
+              <p>{{ pu.message }}</p>
+              <div class="meter" role="progressbar" aria-label="Power-up progress" [attr.aria-valuenow]="pu.progress"
+                   aria-valuemin="0" aria-valuemax="100">
+                <span [style.width.%]="pu.progress"></span>
+              </div>
+              <p class="note">It is part of your Daily Mix.</p>
+            </section>
+          }
+        }
+      } @else if (examsFailed()) {
+        <p class="error" role="alert">Today's practice did not load.</p>
+        <button type="button" (click)="loadExams()">Try again</button>
       }
     }
 

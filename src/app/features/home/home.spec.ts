@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { of } from 'rxjs';
+import { examToday } from '../exam/exam-text';
 import { Home } from './home';
 
 /** Synthetic test users only. */
@@ -29,6 +30,9 @@ describe('Home (S4 Today)', () => {
     delete document.documentElement.dataset['band'];
   });
 
+  const NO_EXAM = { examMode: false, seasons: [] };
+  const exams = (body: object = NO_EXAM) => http.expectOne('/api/v1/me/exam-seasons').flush(body);
+
   it('shows a child the points bar, the Daily Mix Start and Log out', () => {
     const f = TestBed.createComponent(Home);
     f.detectChanges();
@@ -36,6 +40,7 @@ describe('Home (S4 Today)', () => {
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     http.expectOne('/api/v1/me/placement').flush({ subjects: [{ subject: 'MATHS', status: 'DONE' }] });
+    exams();
     http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
     http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
     http.expectOne('/api/v1/me/points').flush({ today: 9, thisWeek: 120, dailyCap: 200, weeklyCap: 1000 });
@@ -78,6 +83,7 @@ describe('Home (S4 Today)', () => {
       ],
     });
     http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+    exams();
     http.expectOne('/api/v1/me/mastery').flush({
       skills: [
         { skillCode: 'E.SPELL.AI_AY', mastery: 82, state: 'DUE', atoms: [] },
@@ -103,6 +109,70 @@ describe('Home (S4 Today)', () => {
     expect(rows.find((r) => r?.startsWith('ai and ay'))).toContain('Due');
     expect(rows.find((r) => r?.startsWith('Times tables 3 and 4'))).toContain('Rusty');
     expect(rows.find((r) => r?.startsWith('Times tables 6-9'))).not.toMatch(/Due|Rusty/);
+  });
+
+  describe('exam mode (#66)', () => {
+    const openHome = () => {
+      const f = TestBed.createComponent(Home);
+      f.detectChanges();
+      http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+      http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+      http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+      http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+      http.expectOne('/api/v1/me/powerups').flush({
+        powerUps: [{ id: 'a', status: 'ACTIVE', message: 'Building up!', progress: 40 }],
+      });
+      f.detectChanges();
+      http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+      return f;
+    };
+    const chapter = (n: number, extra: object) => ({
+      code: `NCERT.TB5.C0${n}`, book: 'Test Book', number: n, title: `Chapter ${n}`, outcomes: [], notInApp: [],
+      sourceUrl: 'https://ncert.nic.in/test.pdf', skillsMastered: 0, skillsInApp: 2, ...extra,
+    });
+
+    it('shows the quest, countdown, stars and badge instead of the Daily Mix, with no risk wording', () => {
+      const f = openHome();
+      const day = new Date(Date.parse(examToday()) + 5 * 86_400_000).toISOString().slice(0, 10);
+      exams({
+        examMode: true,
+        seasons: [{
+          id: 's', name: 'Half-yearly', status: 'ACTIVE',
+          subjects: [
+            { subject: 'ENGLISH', examDate: '2020-01-01', chapters: [chapter(9, { progress: 10 })] },
+            // The API never sends these flags to a child; even if it did, Home must not show them.
+            { subject: 'MATHS', examDate: day, behind: true, chapters: [
+              chapter(1, { progress: 59, notReady: true }), chapter(2, { progress: 100, readyAt: '2026-12-20T05:00:00Z' }),
+              chapter(3, {})] },
+          ],
+        }],
+      });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('a.start')?.getAttribute('href')).toBe('/play/exam');
+      expect(el.textContent).toContain('Maths in 5 days');
+      expect(el.textContent).not.toMatch(/Daily Mix|Power-up|English|behind|not ready/i);
+      const rows = [...el.querySelectorAll('.chapters a')];
+      expect(rows.map((r) => r.getAttribute('href')))
+        .toEqual(['/chapter/NCERT.TB5.C01', '/chapter/NCERT.TB5.C02', '/chapter/NCERT.TB5.C03']);
+      const stars = rows.map((r) => r.querySelector('.stars')?.getAttribute('aria-label'));
+      expect(stars).toEqual(['2 of 5 stars', '5 of 5 stars', undefined]);
+      expect(rows[0].textContent).not.toContain('Chapter ready');
+      expect(rows[1].textContent).toContain('Chapter ready');
+      expect(rows[2].textContent).toContain('Use your book');
+    });
+
+    it('offers no Daily Mix when exam mode cannot be read, and tries again', () => {
+      const f = openHome();
+      http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 500, statusText: 'Error' });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('a.start')).toBeNull();
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Try again')!.click();
+      exams();
+      f.detectChanges();
+      expect(el.querySelector('a.start')?.getAttribute('href')).toBe('/play/mix');
+    });
   });
 
   it('shows a parent no points bar and no Daily Mix', () => {

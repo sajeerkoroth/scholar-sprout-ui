@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AttemptResult, PracticeSession, ServedItem } from '../../core/api/practice.service';
 import { PointsService } from '../../core/api/points.service';
 import { SpeechService } from '../../core/speech/speech.service';
@@ -226,6 +226,84 @@ describe('Play (S7–S9)', () => {
     f.detectChanges();
     tap('One more');
     expect(http.expectOne(API).request.body).toEqual({ kind: 'SKILL', skillCode: 'M.MUL.FACTS.6-9' });
+  });
+
+  describe('exam quest (#66)', () => {
+    const EXAMS = '/api/v1/me/exam-seasons';
+    const quest: PracticeSession = { ...mix, kind: 'EXAM', questPhase: 'LEARNING', answered: 1, item: { ...num, slot: 2 } };
+    const conflict = { status: 409, statusText: 'Conflict' };
+    const sum = (extra: object) => ({
+      id: SID, kind: 'EXAM', itemCount: 3, complete: true, bonusPoints: 0, status: 'FINISHED',
+      startedAt: mix.startedAt, attempts: 3, correct: 2, pointsAwarded: 6, ...extra,
+    });
+    const labels = () => [...el().querySelectorAll('button')].map((b) => b.textContent?.trim());
+    beforeEach(() => {
+      f.componentRef.setInput('exam', true);
+      grade(GRADE_5);
+    });
+
+    // The slot (2) runs ahead of the answers (1) after a stop on an open question: the dots follow the answers.
+    it('resumes where it stopped, and a finished quest offers no second one', () => {
+      const start = http.expectOne(API);
+      expect(start.request.body).toEqual({ kind: 'EXAM' });
+      start.flush(quest);
+      f.detectChanges();
+      expect(el().querySelectorAll('.dots li.done')).toHaveLength(1);
+      tap('4');
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush(result(2, true, 3));
+      f.detectChanges();
+      tap('Next');
+      http.expectOne(`${API}/${SID}/next`).flush(null, { status: 204, statusText: 'No Content' });
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({ bonusPoints: 50 }));
+      f.detectChanges();
+      expect(el().textContent).toContain('Quest done!');
+      expect(el().textContent).toContain('50-point bonus for keeping up your quests');
+      expect(el().textContent).not.toContain('Daily Mix');
+      expect(labels()).toEqual(['Done']);
+    });
+
+    it('a stopped quest can go on', () => {
+      http.expectOne(API).flush(quest);
+      f.detectChanges();
+      tap('Stop');
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({ complete: false }));
+      f.detectChanges();
+      expect(el().textContent).not.toContain('Quest done!');
+      tap('Keep going');
+      expect(http.expectOne(API).request.body).toEqual({ kind: 'EXAM' });
+    });
+
+    it.each([[true, 'Come back tomorrow!'], [false, 'Your Daily Mix is back!']])(
+      'says why there is no quest (exam mode %s)', (examMode, text) => {
+        http.expectOne(API).flush(null, conflict);
+        http.expectOne(EXAMS).flush({ examMode, seasons: [] });
+        f.detectChanges();
+        expect(el().textContent).toContain(text);
+        expect(labels()).toEqual(['Go home']);
+      });
+
+    it('ends with its summary when the quest closes midway', () => {
+      http.expectOne(API).flush(quest);
+      f.detectChanges();
+      tap('4');
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush(result(2, true, 3));
+      f.detectChanges();
+      tap('Next');
+      http.expectOne(`${API}/${SID}/next`).flush(null, conflict);
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({ complete: false }));
+      f.detectChanges();
+      expect(el().textContent).toContain('Well done!');
+    });
+  });
+
+  it('goes Home when the Daily Mix is paused by exam mode (#66)', () => {
+    const go: string[] = [];
+    TestBed.inject(Router).navigateByUrl = (url) => { go.push(String(url)); return Promise.resolve(true); };
+    grade(GRADE_5);
+    http.expectOne(API).flush(null, { status: 409, statusText: 'Conflict' });
+    expect(go).toEqual(['/']);
   });
 
   describe('grade bands (#18)', () => {

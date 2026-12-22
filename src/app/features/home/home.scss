@@ -28,6 +28,15 @@ button.secondary { background: transparent; color: var(--ss-ink); outline: 2px s
   border-radius: 1rem; background: var(--ss-blue); color: #fff; font-size: 1.5rem; font-weight: 700;
   text-decoration: none; }
 .start:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
+.when { font-size: 1.15rem; font-weight: 600; }
+.chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+.chapters a { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: var(--ss-tap);
+  box-sizing: border-box; padding: 0.5rem 0.75rem; border-radius: 0.75rem; background: var(--ss-cream);
+  color: var(--ss-ink); text-decoration: none; }
+.chapters a:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
+.chapters .title { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
+.ready { font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; background: #dff3e4;
+  color: var(--ss-green); }
 .power { margin-top: 1rem; padding: 1rem; border-radius: 1rem; background: #e3f4f1; }
 .power h2 { margin: 0 0 0.25rem; font-size: 1.25rem; color: var(--ss-teal); }
 .power p { margin: 0 0 0.75rem; }

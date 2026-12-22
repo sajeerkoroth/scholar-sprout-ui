@@ -1044,6 +1044,11 @@ export interface components {
             skills?: string[];
             /** @description Daily Mix and exam quest only, the answers that complete it */
             itemCount?: number;
+            /**
+             * @description Exam quest only (docs#66), the answers given so far out of itemCount: 0 on a new quest, more on a resumed
+             *     one. An item's slot is not this count, because stopping on an open item skips its slot.
+             */
+            answered?: number;
             questPhase?: components["schemas"]["QuestPhase"];
             /** @enum {string} */
             status: "ACTIVE" | "FINISHED";

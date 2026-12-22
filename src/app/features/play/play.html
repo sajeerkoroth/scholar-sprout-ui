@@ -1,7 +1,7 @@
 <div class="play">
   <header class="top">
     <app-points-bar class="points" />
-    @if (phase() !== 'summary') {
+    @if (phase() !== 'summary' && phase() !== 'over') {
       <ol class="dots" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="answered()"
           [attr.aria-valuemin]="0" [attr.aria-valuemax]="session()?.itemCount ?? null">
         @for (d of dots(); track $index) {
@@ -24,6 +24,12 @@
           <p>{{ error() }}</p>
           <button type="button" class="tap primary" (click)="retry()">Try again</button>
           <button type="button" class="tap" (click)="home()">Go home</button>
+        </div>
+      }
+      @case ('over') {
+        <div class="err" role="status">
+          <p>{{ overText() }}</p>
+          <button type="button" class="tap primary" (click)="home()">Go home</button>
         </div>
       }
       @case ('summary') {
