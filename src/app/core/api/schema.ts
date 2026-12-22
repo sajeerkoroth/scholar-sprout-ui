@@ -206,6 +206,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/missions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chapter missions of the signed-in child's coming exams (STUDENT only)
+         * @description docs#106. Chapters of the active season's exams still to come, nearest exam first, then by chapter number; only
+         *     chapters with missions are listed. Steps are left out: getMyMission has them.
+         */
+        get: operations["getMyMissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/missions/{missionCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One chapter mission with its steps (STUDENT only)
+         * @description docs#106. The steps teach: they are played on the device, never graded, and carry their own answers. After the
+         *     last step the child answers the mission's quick check, a session of kind MISSION, which the server grades.
+         */
+        get: operations["getMyMission"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/children/{childId}/exam-seasons": {
         parameters: {
             query?: never;
@@ -573,6 +615,12 @@ export interface paths {
          *     on an exam day, a few items of the strongest skills. On an exam eve or exam day only that exam is served.
          *     Answers earn their normal points. There is no bonus for a day's quest; completing quests on 80% of the days
          *     from when the subject was put in the season to its exam eve earns 50 points once per exam, within the daily cap.
+         *
+         *     kind MISSION (docs#106): needs missionCode. The quick check that ends a chapter mission: a few questions on the
+         *     mission's own skills, one per itemCount. Answering them all (right or wrong) completes the mission and writes
+         *     its 15 points, once per child and mission, within the daily cap; none when the child had already mastered all
+         *     its skills. It can be played again. Exam mode does not matter.
+         *
          *     Adaptive difficulty (docs#14): each item is served at the child's working level for the skill (1–5,
          *     level 1 for a new skill), which carries over from session to session. Two correct answers in a row
          *     move the level up one; one wrong answer holds it; two wrong answers in a row move it down one and the
@@ -706,6 +754,8 @@ export interface components {
             media?: number;
             /** @description Textbook chapters in the pack (0 for packs released before chapters) */
             chapters?: number;
+            /** @description Chapter missions in the pack (0 for packs released before missions) */
+            missions?: number;
         };
         Chapter: {
             /**
@@ -761,8 +811,16 @@ export interface components {
              *     the last exam (Asia/Qatar).
              */
             examMode: boolean;
+            questToday?: components["schemas"]["QuestToday"];
             seasons: components["schemas"]["ExamSeason"][];
         };
+        /**
+         * @description docs#103. Today's exam quest (Asia/Qatar day). getMyExamSeasons only, and only while exam mode is on; absent
+         *     otherwise. IN_PROGRESS: started but not all its items are answered, even if it was stopped; startSession resumes
+         *     it. DONE: all are answered, so starting it again today is a 409.
+         * @enum {string}
+         */
+        QuestToday: "NOT_STARTED" | "IN_PROGRESS" | "DONE";
         ExamSeason: {
             /** Format: uuid */
             id: string;
@@ -831,6 +889,210 @@ export interface components {
          *     counts 0, LEARNING its mastery up to 99, RUSTY and RELEARNING its mastery up to 50, MASTERED and DUE 100.
          */
         ExamProgress: number;
+        MissionOverview: {
+            /** @description Code of the first mission not done yet, in the order listed; absent when all are done */
+            next?: string;
+            /** @description True when the child completed a mission for the first time today (Asia/Qatar) */
+            doneToday: boolean;
+            chapters: components["schemas"]["ChapterMissions"][];
+        };
+        ChapterMissions: {
+            /** @example NCERT.MM5.C02 */
+            chapterCode: string;
+            /** @description In path order */
+            missions: components["schemas"]["MissionSummary"][];
+        };
+        MissionSummary: {
+            /**
+             * @description Permanent mission code
+             * @example NCERT.MM5.C02.M1
+             */
+            code: string;
+            /** @description Place on the chapter's path */
+            number: number;
+            title: string;
+            /** @description About how long it takes */
+            minutes: number;
+            /** @description The child has completed it at least once */
+            done: boolean;
+        };
+        Mission: {
+            code: string;
+            chapterCode: string;
+            title: string;
+            minutes: number;
+            steps: components["schemas"]["MissionStep"][];
+        };
+        /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"];
+        MissionTalkStep: {
+            /** @enum {string} */
+            kind: "story" | "recap";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            pics?: components["schemas"]["MissionPicture"][];
+        };
+        /** @description Cut a bar into smaller pieces; the shaded share stays the same */
+        MissionCutStep: {
+            /** @enum {string} */
+            kind: "cut";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Parts of the bar at the start */
+            parts: number;
+            /** @description Shaded parts at the start */
+            shaded: number;
+            /** @description The last cut splits every first part into this many */
+            times: number;
+        };
+        /** @description Shade parts of bars until the target is reached */
+        MissionShadeStep: {
+            /** @enum {string} */
+            kind: "shade";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Bars to shade (1 when absent) */
+            wholes?: number;
+            /** @description Parts in each bar */
+            parts: number;
+            /** @description Parts to shade in all */
+            target: number;
+            match?: components["schemas"]["MissionPicture"];
+        };
+        /** @description Guess, then see why; a wrong pick may be changed */
+        MissionChooseStep: {
+            /** @enum {string} */
+            kind: "choose";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            pics?: components["schemas"]["MissionPicture"][];
+            options: components["schemas"]["MissionOption"][];
+        };
+        /** @description Jump along a number line */
+        MissionJumpStep: {
+            /** @enum {string} */
+            kind: "jump";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description The number line runs from 0 to this */
+            to: number;
+            /** @description Equal jumps in 1 whole */
+            perUnit: number;
+            /** @description Jumps to make */
+            target: number;
+        };
+        /** @description Add light things until the balance is flat */
+        MissionBalanceStep: {
+            /** @enum {string} */
+            kind: "balance";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Emoji of the heavy thing */
+            left: string;
+            /** @description Heavy things on the left */
+            count: number;
+            /** @description Emoji of the light thing */
+            right: string;
+            /** @description Light things that weigh as much as one heavy thing */
+            each: number;
+        };
+        /** @description Lay units end to end along a thing */
+        MissionMeasureStep: {
+            /** @enum {string} */
+            kind: "measure";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description What is measured */
+            thing: string;
+            /** @description Emoji of the unit */
+            unit: string;
+            /** @description The unit in words, plural */
+            unitName: string;
+            /** @description Units it is long */
+            length: number;
+            /** @description Ask for a guess first; any guess is fine */
+            guess?: boolean;
+        };
+        /** @description Fill a container cup by cup */
+        MissionPourStep: {
+            /** @enum {string} */
+            kind: "pour";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description What is filled */
+            thing: string;
+            /** @description Emoji of the cup */
+            unit: string;
+            /** @description The cup in words, plural */
+            unitName: string;
+            /** @description Cups it holds */
+            holds: number;
+        };
+        /** @description Tap things in order */
+        MissionOrderStep: {
+            /** @enum {string} */
+            kind: "order";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description In the right order; the client mixes them */
+            items: components["schemas"]["MissionOrderItem"][];
+        };
+        MissionOption: {
+            text: string;
+            right: boolean;
+            /** @description What the robot says when it is picked */
+            reply: string;
+            pics?: components["schemas"]["MissionPicture"][];
+        };
+        MissionOrderItem: {
+            icon: string;
+            text: string;
+        };
+        MissionPicture: components["schemas"]["MissionBarPicture"] | components["schemas"]["MissionIconsPicture"] | components["schemas"]["MissionStackPicture"];
+        MissionBarPicture: {
+            /** @enum {string} */
+            type: "bar";
+            /** @description Equal parts */
+            parts: number;
+            /** @description Shaded parts, from the left */
+            shaded: number;
+            /** @description Width in percent (100 when absent), for wholes of different sizes */
+            size?: number;
+            /** @description Shown under the picture */
+            label?: string;
+        };
+        MissionIconsPicture: {
+            /** @enum {string} */
+            type: "icons";
+            /** @description One emoji */
+            icon: string;
+            /** @description How many in a row */
+            count: number;
+            /** @description Shown under the picture */
+            label?: string;
+        };
+        MissionStackPicture: {
+            /** @enum {string} */
+            type: "stack";
+            /** @description Blocks in the tower */
+            count: number;
+            /** @description Shown under the picture */
+            label?: string;
+        };
         CarryOver: {
             skills: components["schemas"]["CarryOverSkill"][];
         };
@@ -975,19 +1237,25 @@ export interface components {
         SessionStart: {
             kind?: components["schemas"]["SessionKind"];
             /**
-             * @description Required for kind SKILL; not allowed for DAILY_MIX and EXAM
+             * @description Required for kind SKILL; not allowed for the other kinds
              * @example M.MUL.FACTS.6-9
              */
             skillCode?: string;
+            /**
+             * @description Required for kind MISSION; not allowed for the other kinds
+             * @example NCERT.MM5.C02.M1
+             */
+            missionCode?: string;
         };
         /**
          * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16).
          *     PLACEMENT (docs#36) is started only with startPlacement; POST /sessions refuses it with 400.
          *     EXAM is the day's exam quest while exam mode is on; it ends after itemCount answers (docs#64).
+         *     MISSION is the quick check of a chapter mission; it ends after itemCount answers (docs#106).
          * @default SKILL
          * @enum {string}
          */
-        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM";
+        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION";
         /**
          * @description What an exam quest is for, set by the nearest exam when the quest was planned (docs#64)
          * @enum {string}
@@ -1040,9 +1308,11 @@ export interface components {
             kind: components["schemas"]["SessionKind"];
             /** @description The skill (kind SKILL); absent on a Daily Mix or exam quest, whose items each carry their skillCode */
             skillCode?: string;
-            /** @description Daily Mix and exam quest only. For a quest, its skills. For a Mix, the skill codes that take turns, in serving order; the first changes each Asia/Qatar day so every skill gets turns (review and refresher items may come from others) */
+            /** @description The mission (kind MISSION) */
+            missionCode?: string;
+            /** @description Daily Mix, exam quest and mission only. For a quest or mission, its skills. For a Mix, the skill codes that take turns, in serving order; the first changes each Asia/Qatar day so every skill gets turns (review and refresher items may come from others) */
             skills?: string[];
-            /** @description Daily Mix and exam quest only, the answers that complete it */
+            /** @description Daily Mix, exam quest and mission only, the answers that complete it */
             itemCount?: number;
             /**
              * @description Exam quest only (docs#66), the answers given so far out of itemCount: 0 on a new quest, more on a resumed
@@ -1138,14 +1408,15 @@ export interface components {
             kind: components["schemas"]["SessionKind"];
             /** @description The skill (kind SKILL); absent on a Daily Mix or exam quest */
             skillCode?: string;
-            /** @description Daily Mix and exam quest only, the answers that complete it */
+            /** @description Daily Mix, exam quest and mission only, the answers that complete it */
             itemCount?: number;
-            /** @description Daily Mix and exam quest only, true when itemCount answers were given */
+            /** @description Daily Mix, exam quest and mission only, true when itemCount answers were given */
             complete?: boolean;
             /**
              * @description The Daily Mix bonus this session earned (30, cut by the daily cap); 0 for SKILL sessions, an
              *     incomplete Mix, or a Mix completed after the day's bonus was already earned. For an exam quest, the
-             *     on-schedule bonus its completion earned (50 for each exam, cut by the daily cap; docs#64)
+             *     on-schedule bonus its completion earned (50 for each exam, cut by the daily cap; docs#64). For a mission, the
+             *     points for completing it the first time (15, cut by the daily cap; docs#106)
              */
             bonusPoints: number;
             /** @enum {string} */
@@ -1560,6 +1831,91 @@ export interface operations {
                 content?: never;
             };
             /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyMissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Missions by chapter; empty when there is no active season */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MissionOverview"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyMission: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example NCERT.MM5.C02.M1 */
+                missionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The mission */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Mission"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile, or the mission is unknown, retired or of a grade above the child's */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2373,7 +2729,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeSession"];
                 };
             };
-            /** @description Missing skill code (kind SKILL), or a skill code sent with kind DAILY_MIX or EXAM */
+            /** @description Missing skill code (kind SKILL) or mission code (kind MISSION), or a code sent with a kind that does not take it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2397,7 +2753,8 @@ export interface operations {
             /**
              * @description No child profile, or the skill is unknown, retired, above the child's grade or has no playable items
              *     (kind SKILL), or the child has no playable skill at all (kind DAILY_MIX), or the exam's chapters have
-             *     none (kind EXAM)
+             *     none (kind EXAM), or the mission is unknown, retired, above the child's grade or has no playable question
+             *     (kind MISSION)
              */
             404: {
                 headers: {

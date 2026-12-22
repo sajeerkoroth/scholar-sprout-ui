@@ -20,8 +20,9 @@ import { SkillList } from '../skills/skill-list';
 /**
  * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, an open Power-up and their
  * skills (their grade and below) with Due and Rusty badges; while exam mode is on, the exam quest with a countdown
- * and chapter stars takes the place of the Daily Mix and its Power-up (docs#66); a child whose placement
- * is not done goes to /placement first (docs#38);
+ * and chapter stars takes the place of the Daily Mix and its Power-up (docs#66), with Start, Keep going or a
+ * done-for-today message as the API says (docs#103); a child whose placement is not done goes to /placement first
+ * (docs#38);
  * a parent picks one of their children to see that child's skills and open their exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
  */
@@ -31,6 +32,7 @@ import { SkillList } from '../skills/skill-list';
   imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, ChapterStars],
   templateUrl: './home.html',
   styleUrl: './home.scss',
+  host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
 })
 export class Home {
   private readonly oidc = inject(OidcSecurityService);
@@ -140,7 +142,18 @@ export class Home {
 
   protected loadExams() {
     this.examsFailed.set(false);
-    this.examApi.getMine().subscribe({ next: (o) => this.exams.set(o), error: () => this.examsFailed.set(true) });
+    this.examApi.getMine().subscribe({
+      next: (o) => this.exams.set(o),
+      error: () => {
+        this.exams.set(null); // yesterday's "done" must not stay: Home offers Try again
+        this.examsFailed.set(true);
+      },
+    });
+  }
+
+  /** An installed app can stay open overnight: back on screen, "done for today" is read again. */
+  protected refreshDoneQuest() {
+    if (document.visibilityState === 'visible' && this.exams()?.questToday === 'DONE') this.loadExams();
   }
 
   /** Mastery states and Power-ups are extras on Home: a failed read hides them and leaves the rest. */
