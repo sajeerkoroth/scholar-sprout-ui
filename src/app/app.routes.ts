@@ -6,5 +6,7 @@ export const routes: Routes = [
   { path: 'play/skill/:code', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'placement', loadComponent: () => import('./features/placement/placement').then((m) => m.Placement) },
   { path: 'play/placement/:subject', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
+  { path: 'exam/:childId', loadComponent: () => import('./features/exam/exam-season').then((m) => m.ExamSeasonPage) },
+  { path: 'exam/:childId/setup', loadComponent: () => import('./features/exam/exam-setup').then((m) => m.ExamSetup) },
   { path: '**', redirectTo: '' },
 ];

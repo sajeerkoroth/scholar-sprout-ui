@@ -44,6 +44,9 @@
             </button>
           }
         </div>
+        @if (selectedChild(); as id) {
+          <a class="exam" [routerLink]="['/exam', id]">Exam prep</a>
+        }
       } @else {
         <p>No children are linked to your account yet.</p>
       }

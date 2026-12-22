@@ -15,6 +15,9 @@ button { font: inherit; font-weight: 600; border: 0; border-radius: 0.75rem; pad
 button.secondary { background: transparent; color: var(--ss-ink); outline: 2px solid var(--ss-slate); }
 .kids button { background: transparent; color: var(--ss-blue); outline: 2px solid var(--ss-blue); }
 .kids button.selected { background: var(--ss-blue); color: #fff; }
+.exam { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 1rem;
+  border-radius: 0.75rem; background: #fff3d6; color: var(--ss-ink); font-weight: 700; text-decoration: none; }
+.exam:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
 .muted { color: var(--ss-slate); }
 .error { color: #b3261e; margin-top: 1rem; }
 .points { margin: -0.25rem 0 0.75rem; }
