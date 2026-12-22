@@ -89,6 +89,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The textbook chapters of one grade and subject (any signed-in user)
+         * @description NCERT chapters imported with the content pack, in book and chapter order. Only chapters of exactly this
+         *     grade are listed, and retired chapters are left out. Outcomes and activities are in our own words; the
+         *     textbook itself is only linked. Empty when the imported pack has no chapters for this grade and subject.
+         */
+        get: operations["listChapters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/skills": {
         parameters: {
             query?: never;
@@ -520,6 +542,40 @@ export interface components {
             wordlists: number;
             /** @description Images the pack's media release provides */
             media?: number;
+            /** @description Textbook chapters in the pack (0 for packs released before chapters) */
+            chapters?: number;
+        };
+        Chapter: {
+            /**
+             * @description Permanent chapter code
+             * @example NCERT.MM5.C02
+             */
+            code: string;
+            /**
+             * @description Book name to show
+             * @example Maths Mela
+             */
+            book: string;
+            /** @description Chapter number in the book */
+            number: number;
+            title: string;
+            /**
+             * Format: uri
+             * @description The official chapter PDF on ncert.nic.in
+             */
+            sourceUrl: string;
+            /** @description What the child learns in this chapter */
+            outcomes: components["schemas"]["ChapterOutcome"][];
+            /** @description Chapter work the app cannot test, to do at home */
+            offlineActivities: string[];
+        };
+        ChapterOutcome: {
+            /**
+             * @description Unique within the chapter
+             * @example O1
+             */
+            id: string;
+            text: string;
         };
         ChildLink: {
             /** @description Keycloak subject id of the parent */
@@ -990,6 +1046,44 @@ export interface operations {
             };
             /** @description The pack is corrupt (checksum or format), nothing was changed */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listChapters: {
+        parameters: {
+            query: {
+                /** @description School grade, 0 = KG */
+                grade: number;
+                subject: "MATHS" | "ENGLISH" | "SCIENCE";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chapters, by book then chapter number */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Chapter"][];
+                };
+            };
+            /** @description Grade or subject is missing or not valid */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
