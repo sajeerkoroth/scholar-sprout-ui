@@ -13,7 +13,7 @@ export type ExamOverview = components['schemas']['ExamOverview'];
 export type ExamMode = components['schemas']['ExamMode'];
 export type CarryOver = components['schemas']['CarryOver'];
 
-/** Exam seasons as a parent manages them (docs#65). */
+/** Exam seasons: as a parent manages them (docs#65) and as the child sees them (docs#66). */
 @Injectable({ providedIn: 'root' })
 export class ExamService {
   private readonly http = inject(HttpClient);
@@ -21,6 +21,11 @@ export class ExamService {
   /** The current textbook chapters of exactly this grade, in book and chapter order. */
   listChapters(grade: number, subject: ExamSubjectName) {
     return this.http.get<Chapter[]>(`${environment.apiBaseUrl}/chapters`, { params: { grade, subject } });
+  }
+
+  /** STUDENT: exam mode and own seasons with chapter progress; the API leaves the risk wording out. */
+  getMine() {
+    return this.http.get<ExamOverview>(`${environment.apiBaseUrl}/me/exam-seasons`);
   }
 
   /** PARENT: every season of one of their children, newest first, with chapter progress. */

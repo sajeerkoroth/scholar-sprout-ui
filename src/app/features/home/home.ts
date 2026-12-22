@@ -1,14 +1,17 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { map } from 'rxjs';
 import { ContentService, ItemPreview, ItemSummary } from '../../core/api/content.service';
+import { ExamOverview, ExamService } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
 import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery.service';
 import { Me, MeService } from '../../core/api/me.service';
 import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
+import { ChapterStars } from '../exam/chapter-stars';
+import { examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
 import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
@@ -16,15 +19,16 @@ import { SkillList } from '../skills/skill-list';
 
 /**
  * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, an open Power-up and their
- * skills (their grade and below) with Due and Rusty badges; a child whose placement is not done goes to
- * /placement first (docs#38);
+ * skills (their grade and below) with Due and Rusty badges; while exam mode is on, the exam quest with a countdown
+ * and chapter stars takes the place of the Daily Mix and its Power-up (docs#66); a child whose placement
+ * is not done goes to /placement first (docs#38);
  * a parent picks one of their children to see that child's skills and open their exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink],
+  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, ChapterStars],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -36,6 +40,7 @@ export class Home {
   private readonly band = inject(GradeBandService);
   private readonly placement = inject(PlacementService);
   private readonly masteryApi = inject(MasteryService);
+  private readonly examApi = inject(ExamService);
   private readonly router = inject(Router);
 
   protected readonly isAuthenticated = toSignal(
@@ -54,6 +59,17 @@ export class Home {
   protected readonly mastery = signal<MasteryOverview | null>(null);
   /** The open Power-up (CHECKING or ACTIVE); the API sends at most one. */
   protected readonly powerUp = signal<PowerUp | null>(null);
+
+  /** The child's exam mode and seasons; null until read, so Home never offers a paused Daily Mix. */
+  protected readonly exams = signal<ExamOverview | null>(null);
+  protected readonly examsFailed = signal(false);
+  /** The active season's exams still to come, by date. */
+  protected readonly comingExams = computed(() => {
+    const today = examToday();
+    return (this.exams()?.seasons.find((s) => s.status === 'ACTIVE')?.subjects ?? []).filter((s) => s.examDate >= today);
+  });
+  protected readonly subjectLabel = SUBJECT_LABEL;
+  protected readonly whenLabel = whenLabel;
 
   /** Load once per sign-in; a failed load shows an error instead of retrying in a loop. */
   private started = false;
@@ -89,6 +105,7 @@ export class Home {
               this.checkPlacement(() =>
                 this.done(() => {
                   this.catalog.set(c);
+                  this.loadExams();
                   this.loadProgress();
                 }),
               );
@@ -119,6 +136,11 @@ export class Home {
       next: (o) => (o.subjects.some((s) => s.status !== 'DONE') ? this.router.navigateByUrl('/placement') : then()),
       error: () => then(),
     });
+  }
+
+  protected loadExams() {
+    this.examsFailed.set(false);
+    this.examApi.getMine().subscribe({ next: (o) => this.exams.set(o), error: () => this.examsFailed.set(true) });
   }
 
   /** Mastery states and Power-ups are extras on Home: a failed read hides them and leaves the rest. */

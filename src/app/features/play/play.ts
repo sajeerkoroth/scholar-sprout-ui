@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  booleanAttribute,
   computed,
   DestroyRef,
   HostListener,
@@ -13,6 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
 import { Observable, switchMap } from 'rxjs';
+import { ExamService } from '../../core/api/exam.service';
 import { PlacementService, PlacementSubject } from '../../core/api/placement.service';
 import {
   AttemptResult,
@@ -34,13 +36,14 @@ import { Summary } from './summary';
 import { MediaUrlPipe } from '../../core/api/media-url';
 import { DiagramSrcPipe } from '../../core/api/diagram-src';
 
-type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'error';
+type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'over' | 'error';
 
 /**
  * S7 question player. Shows what the server serves, sends the raw answer, and shows the server's verdict
  * and points (S8), then the session summary (S9). The client never decides correctness or points.
- * Routes: /play/mix (Daily Mix), /play/skill/:code (one skill) and /play/placement/:subject (the placement test,
- * docs#38: no summary, and Stop leaves without finishing so the test can be resumed).
+ * Routes: /play/mix (Daily Mix), /play/exam (the day's exam quest, docs#66; starting again the same day resumes it),
+ * /play/skill/:code (one skill) and /play/placement/:subject (the placement test, docs#38: no summary, and Stop
+ * leaves without finishing so the test can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
  * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
  */
@@ -54,16 +57,20 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'err
 export class Play implements OnInit, OnDestroy {
   private readonly api = inject(PracticeService);
   private readonly placementApi = inject(PlacementService);
+  private readonly examApi = inject(ExamService);
   private readonly router = inject(Router);
   protected readonly speech = inject(SpeechService);
   protected readonly band = inject(GradeBandService);
   /** The points bar re-reads the ledger total after each answer and at the summary; it never adds up itself. */
   private readonly points = inject(PointsService);
 
-  /** Route param of /play/skill/:code; absent on /play/mix. */
+  /** Route param of /play/skill/:code; absent on /play/mix and /play/exam. */
   readonly code = input<string>();
   /** Route param of /play/placement/:subject. */
   readonly subject = input<PlacementSubject>();
+
+  /** Route data of /play/exam. */
+  readonly exam = input(false, { transform: booleanAttribute });
 
   protected readonly phase = signal<Phase>('loading');
   protected readonly session = signal<PracticeSession | null>(null);
@@ -75,6 +82,8 @@ export class Play implements OnInit, OnDestroy {
   protected readonly answered = signal(0);
   protected readonly summary = signal<SessionSummary | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** Why there is no quest to play now (phase 'over'). */
+  protected readonly overText = signal('');
   protected readonly hintLoading = signal(false);
 
   protected readonly isMix = computed(() => this.session()?.kind === 'DAILY_MIX');
@@ -124,10 +133,9 @@ export class Play implements OnInit, OnDestroy {
     this.phase.set('loading');
     const code = this.code();
     const subject = this.subject();
-    const body: SessionStart = code ? { kind: 'SKILL', skillCode: code } : { kind: 'DAILY_MIX' };
     // Placement starts or resumes through POST /placement; its items then use the session endpoints.
     const begin = (): Observable<PracticeSession> =>
-      subject ? this.placementApi.start(subject) : this.api.start(body);
+      subject ? this.placementApi.start(subject) : this.api.start(this.startBody());
     // The band is known before the first question, so a Junior child hears it read aloud too.
     this.band
       .load()
@@ -138,11 +146,23 @@ export class Play implements OnInit, OnDestroy {
       .subscribe({
         next: (s) => {
           this.session.set(s);
+          this.answered.set(s.answered ?? 0); // a resumed quest goes on where it stopped
           s.item ? this.show(s.item) : this.finish();
         },
         // 409 on placement: this subject is already done, so the placement screen shows what is next.
-        error: (e) => (subject && e.status === 409 ? this.toPlacement() : this.fail(e, () => this.start())),
+        // 409 on a quest: today's is done, or exam mode is off. 409 on the Mix: exam mode is on, so Home has the quest.
+        error: (e) => {
+          if (e.status !== 409 || code) this.fail(e, () => this.start());
+          else if (subject) this.toPlacement();
+          else if (this.exam()) this.questOver();
+          else this.home();
+        },
       });
+  }
+
+  private startBody(): SessionStart {
+    const code = this.code();
+    return code ? { kind: 'SKILL', skillCode: code } : { kind: this.exam() ? 'EXAM' : 'DAILY_MIX' };
   }
 
   /** Stop: a placement is left unfinished (the server resumes it); any other session ends with its summary. */
@@ -230,7 +250,7 @@ export class Play implements OnInit, OnDestroy {
         next: (sum) => {
           this.summary.set(sum);
           this.phase.set('summary');
-          this.points.refresh(); // the Daily Mix bonus lands at the finish
+          this.points.refresh(); // a Daily Mix or quest bonus lands at the finish
         },
         error: (e) => this.fail(e, () => this.finish()),
       });
@@ -250,6 +270,22 @@ export class Play implements OnInit, OnDestroy {
       .subscribe({ next: () => this.toPlacement(), error: () => this.toPlacement() });
   }
 
+  /** The API refused a quest with 409; exam mode tells the child which of the two reasons it is. */
+  private questOver() {
+    this.examApi
+      .getMine()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (o) => {
+          this.overText.set(
+            o.examMode ? "Today's quest is done. Come back tomorrow!" : 'No exam quest now. Your Daily Mix is back!',
+          );
+          this.phase.set('over');
+        },
+        error: (e) => this.fail(e, () => this.start()),
+      });
+  }
+
   private toPlacement() {
     this.router.navigateByUrl('/placement');
   }
@@ -266,7 +302,8 @@ export class Play implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (it) => (it ? this.show(it) : this.isPlacement() ? this.closePlacement() : this.finish()),
-        error: (e) => this.fail(e, () => this.reload()),
+        // 409 on a quest: its day is over or exam mode went off, so it ends with its summary.
+        error: (e) => (this.exam() && e.status === 409 ? this.finish() : this.fail(e, () => this.reload())),
       });
   }
 
