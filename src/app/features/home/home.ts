@@ -18,7 +18,7 @@ import { SkillList } from '../skills/skill-list';
  * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, an open Power-up and their
  * skills (their grade and below) with Due and Rusty badges; a child whose placement is not done goes to
  * /placement first (docs#38);
- * a parent picks one of their children to see that child's skills;
+ * a parent picks one of their children to see that child's skills and open their exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
  */
 @Component({
