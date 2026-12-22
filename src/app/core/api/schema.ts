@@ -642,7 +642,7 @@ export interface components {
         };
         DiagramSample: {
             /** @enum {string} */
-            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN" | "RULER" | "SQUARE_GRID" | "FRACTION_WALL" | "BAR_GRAPH" | "TURN" | "CLOCK_TURN" | "ANGLE" | "GLYPHS" | "DESIGN" | "STREET_MAP" | "KEY_MAP" | "METRO_MAP" | "NUMBERED_GRID";
+            kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN" | "RULER" | "SQUARE_GRID" | "FRACTION_WALL" | "BAR_GRAPH" | "TURN" | "CLOCK_TURN" | "ANGLE" | "GLYPHS" | "DESIGN" | "STREET_MAP" | "KEY_MAP" | "METRO_MAP" | "NUMBERED_GRID" | "POLYGON" | "TILING" | "SHAPE_PIECES" | "CIRCLE" | "WEAVE" | "CUBE_NET" | "CUBES";
             diagram: components["schemas"]["Diagram"];
         };
         MediaRef: {
