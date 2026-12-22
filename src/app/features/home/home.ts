@@ -15,11 +15,13 @@ import { examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
 import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
+import { ReviewList } from '../review/review-list';
 import { SkillList } from '../skills/skill-list';
 
 /**
- * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, an open Power-up and their
- * skills (their grade and below) with Due and Rusty badges; while exam mode is on, the exam quest with a countdown
+ * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, a "To review" group (docs#54:
+ * Due and Rusty skills, then the open Power-up) and their skills (their grade and below) with Due and Rusty
+ * badges; while exam mode is on, the exam quest with a countdown
  * and chapter stars takes the place of the Daily Mix and its Power-up (docs#66), with Start, Keep going or a
  * done-for-today message as the API says (docs#103); a child whose placement is not done goes to /placement first
  * (docs#38);
@@ -29,7 +31,7 @@ import { SkillList } from '../skills/skill-list';
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, ChapterStars],
+  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, ChapterStars, ReviewList],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -65,6 +67,8 @@ export class Home {
   /** The child's exam mode and seasons; null until read, so Home never offers a paused Daily Mix. */
   protected readonly exams = signal<ExamOverview | null>(null);
   protected readonly examsFailed = signal(false);
+  /** The Power-up is part of the Daily Mix, so it shows only where the Mix does: not in exam mode (docs#66). */
+  protected readonly shownPowerUp = computed(() => (this.exams()?.examMode === false ? this.powerUp() : null));
   /** The active season's exams still to come, by date. */
   protected readonly comingExams = computed(() => {
     const today = examToday();

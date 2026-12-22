@@ -219,6 +219,80 @@ describe('Home (S4 Today)', () => {
     });
   });
 
+  describe('To review (#54)', () => {
+    const SKILLS = [
+      { code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 2 },
+      { code: 'M.TWO', title: 'Skill two', subject: 'MATHS', grade: 2 },
+    ];
+    const DUE = { skills: [
+      { skillCode: 'M.TWO', mastery: 80, state: 'DUE', nextReviewAt: '2026-12-01T05:00:00Z', atoms: [] },
+    ] };
+    const POWER = { powerUps: [{ id: 'a', status: 'ACTIVE', message: 'Building up!', progress: 40 }] };
+    /** A null body is a failed read. */
+    const open = (exam: object | null, mastery: object | null, powerUps: object | null) => {
+      const f = TestBed.createComponent(Home);
+      f.detectChanges();
+      http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+      http.expectOne('/api/v1/me/skills').flush({ grade: 2, skills: SKILLS });
+      http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+      const answer = (url: string, body: object | null) =>
+        http.expectOne(url).flush(body, body ? {} : { status: 500, statusText: 'Error' });
+      answer('/api/v1/me/exam-seasons', exam);
+      answer('/api/v1/me/mastery', mastery);
+      answer('/api/v1/me/powerups', powerUps);
+      f.detectChanges();
+      http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+      f.detectChanges();
+      return f.nativeElement as HTMLElement;
+    };
+    const links = (el: HTMLElement) => [...el.querySelectorAll('app-review-list a')].map((a) => a.getAttribute('href'));
+    const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it('sits between the Daily Mix and the unchanged full list, with one Power-up', () => {
+      const el = open(NO_EXAM, DUE, POWER);
+      expect(links(el)).toEqual(['/play/skill/M.TWO']);
+      expect(el.querySelectorAll('.power')).toHaveLength(1);
+      const review = el.querySelector('app-review-list')!;
+      const list = el.querySelector('app-skill-list')!;
+      expect(before(el.querySelector('a.start')!, review)).toBe(true);
+      expect(before(review, list)).toBe(true);
+      expect([...list.querySelectorAll('.title')].map((t) => t.textContent)).toEqual(['Skill one', 'Skill two']);
+    });
+
+    it('keeps the quest first and the Power-up hidden in exam mode', () => {
+      const el = open({ examMode: true, questToday: 'NOT_STARTED', seasons: [] }, DUE, POWER);
+      expect(links(el)).toEqual(['/play/skill/M.TWO']);
+      expect(before(el.querySelector('a.start')!, el.querySelector('app-review-list')!)).toBe(true);
+      expect(el.textContent).not.toContain('Power-up');
+    });
+
+    it('is hidden in exam mode when only a Power-up is open', () => {
+      const el = open({ examMode: true, questToday: 'NOT_STARTED', seasons: [] }, { skills: [] }, POWER);
+      expect(el.textContent).not.toMatch(/To review|Power-up/);
+    });
+
+    it('shows due skills but no Power-up when exam mode cannot be read', () => {
+      const el = open(null, DUE, POWER);
+      expect(links(el)).toEqual(['/play/skill/M.TWO']);
+      expect(el.textContent).not.toContain('Power-up');
+    });
+
+    it('still shows the Power-up when mastery fails, and due skills when Power-ups fail', () => {
+      let el = open(NO_EXAM, null, POWER);
+      expect(links(el)).toEqual([]);
+      expect(el.querySelector('.power')?.textContent).toContain('Building up!');
+      el = open(NO_EXAM, DUE, null);
+      expect(links(el)).toEqual(['/play/skill/M.TWO']);
+      expect(el.querySelector('.power')).toBeNull();
+    });
+
+    it('is hidden, with the full list still there, when both reads fail', () => {
+      const el = open(NO_EXAM, null, null);
+      expect(el.textContent).not.toContain('To review');
+      expect(el.querySelectorAll('app-skill-list li')).toHaveLength(2);
+    });
+  });
+
   it('shows a parent no points bar and no Daily Mix', () => {
     const f = TestBed.createComponent(Home);
     f.detectChanges();
