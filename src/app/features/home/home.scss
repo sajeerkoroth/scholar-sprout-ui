@@ -33,5 +33,5 @@ button.secondary { background: transparent; color: var(--ss-ink); outline: 2px s
 .when { font-size: 1.15rem; font-weight: 600; }
 .mix .over { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--ss-green); }
 .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; }
-.topics { width: 100%; min-height: 48px; margin-top: 0.75rem; }
+.topics { width: 100%; min-height: 48px; margin-block: 0.75rem 1rem; }
 @media (min-width: 768px) { :host { padding: 2rem; } .card { padding: 2rem; } }
