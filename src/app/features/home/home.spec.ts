@@ -162,6 +162,50 @@ describe('Home (S4 Today)', () => {
       expect(rows[2].textContent).toContain('Use your book');
     });
 
+    it.each([
+      ['NOT_STARTED', 'Start'],
+      ['IN_PROGRESS', 'Keep going'],
+    ])('links to the quest while today is %s (#103)', (questToday, label) => {
+      const f = openHome();
+      exams({ examMode: true, questToday, seasons: [] });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      const link = el.querySelector('a.start')!;
+      expect(link.textContent?.trim()).toBe(label);
+      expect(link.getAttribute('href')).toBe('/play/exam');
+      expect(el.textContent).not.toContain('quest is done');
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectNone('/api/v1/me/exam-seasons');
+    });
+
+    it('says the quest is done for today, and reads it again when the app is back on screen (#103)', () => {
+      const f = openHome();
+      exams({ examMode: true, questToday: 'DONE', seasons: [] });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('a.start')).toBeNull();
+      expect(el.textContent).toContain("Today's quest is done. Come back tomorrow!");
+      document.dispatchEvent(new Event('visibilitychange'));
+      exams({ examMode: true, questToday: 'NOT_STARTED', seasons: [] }); // the next day
+      f.detectChanges();
+      expect(el.querySelector('a.start')?.textContent?.trim()).toBe('Start');
+      expect(el.textContent).not.toContain('quest is done');
+    });
+
+    it('offers Try again instead of an old done message when reading it again fails (#103)', () => {
+      const f = openHome();
+      exams({ examMode: true, questToday: 'DONE', seasons: [] });
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.textContent).not.toContain('quest is done');
+      [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Try again')!.click();
+      exams({ examMode: true, questToday: 'NOT_STARTED', seasons: [] });
+      f.detectChanges();
+      expect(el.querySelector('a.start')?.textContent?.trim()).toBe('Start');
+    });
+
     it('offers no Daily Mix when exam mode cannot be read, and tries again', () => {
       const f = openHome();
       http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 500, statusText: 'Error' });

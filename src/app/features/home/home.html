@@ -23,7 +23,11 @@
             @for (s of comingExams(); track s.subject) {
               <p class="when">{{ subjectLabel[s.subject] }} {{ whenLabel(s.examDate) }}</p>
             }
-            <a class="start" routerLink="/play/exam">Start</a>
+            @if (ex.questToday === 'DONE') {
+              <p class="over">🎉 Today's quest is done. Come back tomorrow!</p>
+            } @else {
+              <a class="start" routerLink="/play/exam">{{ ex.questToday === 'IN_PROGRESS' ? 'Keep going' : 'Start' }}</a>
+            }
           </section>
           @for (s of comingExams(); track s.subject) {
             <section [attr.aria-label]="subjectLabel[s.subject] + ' chapters'">
