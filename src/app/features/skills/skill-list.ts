@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { SkillCatalog, SkillSummary } from '../../core/api/family.service';
-import { MasteryOverview, MasteryState } from '../../core/api/mastery.service';
+import { MasteryOverview } from '../../core/api/mastery.service';
+import { Badge, STATE_BADGE, StateBadge } from './state-badge';
 
 const SUBJECT_LABEL: Record<SkillSummary['subject'], string> = {
   MATHS: 'Maths',
@@ -8,17 +9,11 @@ const SUBJECT_LABEL: Record<SkillSummary['subject'], string> = {
   SCIENCE: 'Science',
 };
 
-/** The two states a child is shown (docs#38); Relearning is a Rusty skill that failed again, so it shows Rusty. */
-const STATE_BADGE: Partial<Record<MasteryState, { label: string; css: string }>> = {
-  DUE: { label: 'Due', css: 'due' },
-  RUSTY: { label: 'Rusty', css: 'rusty' },
-  RELEARNING: { label: 'Rusty', css: 'rusty' },
-};
-
 /** Shows a skill catalog grouped by subject. Display only: the API decides which skills a child may see. */
 @Component({
   selector: 'app-skill-list',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [StateBadge],
   template: `
     <p class="grade">Grade {{ catalog().grade === 0 ? 'KG' : catalog().grade }} · {{ catalog().skills.length }} skills</p>
     @for (group of groups(); track group.subject) {
@@ -29,7 +24,7 @@ const STATE_BADGE: Partial<Record<MasteryState, { label: string; css: string }>>
             <li>
               <span class="title">{{ skill.title }}</span>
               @if (badges().get(skill.code); as b) {
-                <span [class]="'state ' + b.css">{{ b.label }}</span>
+                <app-state-badge [badge]="b" />
               }
               <span class="badge">G{{ skill.grade }}{{ skill.gradeTo ? '–' + skill.gradeTo : '' }}</span>
             </li>
@@ -48,9 +43,6 @@ const STATE_BADGE: Partial<Record<MasteryState, { label: string; css: string }>>
     li { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
       min-height: 44px; padding: 0.5rem 0.75rem; border-radius: 0.75rem; background: var(--ss-cream); }
     .title { flex: 1; }
-    .state { flex: none; font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; }
-    .state.due { background: #fff3d6; color: #7a4b00; }
-    .state.rusty { background: #fde4dc; color: #9a3412; }
     .badge { flex: none; font-size: 0.8rem; font-weight: 600; color: var(--ss-teal); }
   `,
 })
@@ -60,7 +52,7 @@ export class SkillList {
   readonly mastery = input<MasteryOverview | null>(null);
 
   protected readonly badges = computed(() => {
-    const out = new Map<string, { label: string; css: string }>();
+    const out = new Map<string, Badge>();
     for (const m of this.mastery()?.skills ?? []) {
       const b = STATE_BADGE[m.state];
       if (b) out.set(m.skillCode, b);
