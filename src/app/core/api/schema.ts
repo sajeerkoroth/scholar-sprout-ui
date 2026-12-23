@@ -243,9 +243,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The chapter missions of the signed-in child's coming exams (STUDENT only)
-         * @description docs#106. Chapters of the active season's exams still to come, nearest exam first, then by chapter number; only
-         *     chapters with missions are listed. Steps are left out: getMyMission has them.
+         * The chapter missions of the signed-in child's coming exams and textbooks (STUDENT only)
+         * @description docs#106. Chapters of the active season's exams still to come, nearest exam first, then by chapter number; then
+         *     the chapters of the child's textbooks (docs#120), the current one first. Only chapters with missions are listed. Steps are left out: getMyMission has them.
          */
         get: operations["getMyMissions"];
         put?: never;
@@ -270,6 +270,135 @@ export interface paths {
          */
         get: operations["getMyMission"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The school textbooks the signed-in child follows (STUDENT only)
+         * @description See listChildBooks.
+         */
+        get: operations["getMyBooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/books/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every chapter of the signed-in child's textbook with their progress (STUDENT only)
+         * @description docs#120. In book order, with progress worked out as for an exam (see ChapterProgress) and no exam season needed.
+         *     A chapter with skillsInApp 0 has no questions in the app yet, so it cannot be practised.
+         */
+        get: operations["getMyBook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/books/{subject}/current-chapter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the chapter the signed-in child's class is on (STUDENT only)
+         * @description See setChildCurrentChapter.
+         */
+        put: operations["setMyCurrentChapter"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/children/{childId}/books": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The school textbooks one child follows (PARENT only, own children only)
+         * @description docs#118. One book per subject at most. It only says where the child is in a book: mastery and points belong to
+         *     skills and never change with it. A book counts as not set once the child's grade is no longer the one it was
+         *     picked for, or while its chapters are not in the released content.
+         */
+        get: operations["listChildBooks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/children/{childId}/books/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or change a child's textbook in a subject (PARENT only, own children only)
+         * @description docs#118. The book is named as listChapters shows it for the child's grade. Changing to another book clears the
+         *     current chapter and nothing else; setting the same book again keeps it.
+         */
+        put: operations["setChildBook"];
+        post?: never;
+        /**
+         * Stop following a textbook in a subject (PARENT only, own children only)
+         * @description The child goes back to practising by skill. Clearing a book that is not set changes nothing.
+         */
+        delete: operations["clearChildBook"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/children/{childId}/books/{subject}/current-chapter": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the chapter the child's class is on (PARENT only, own children only)
+         * @description docs#118. The parent and the child may both change it; the last change counts. Without chapterCode the current
+         *     chapter is cleared.
+         */
+        put: operations["setChildCurrentChapter"];
         post?: never;
         delete?: never;
         options?: never;
@@ -632,6 +761,10 @@ export interface paths {
          *     the skills have fewer items than that. The Mix is complete when that many items are answered (right or
          *     wrong): the answer that completes it also writes the 30-point Daily Mix bonus, once per Asia/Qatar day
          *     per child and within the daily cap. Finishing earlier ends it with no bonus.
+         *     In a subject where the child follows a textbook (docs#122), the new and in-progress share follows it: at most
+         *     half from the current chapter, then skills of earlier chapters, then lower-grade skills, and none that only later
+         *     chapters teach. With a book but no current chapter it is any skill of the book. The subject keeps the number of
+         *     items it would have had. Reviews, carry-over, Power-ups and focus skills are unchanged.
          *     While exam mode is on (docs#64) the Daily Mix is paused: starting one is a 409. After an exam, the child's
          *     carry-over skills open the Mix and take up to half of it, least recently practised first.
          *
@@ -649,6 +782,11 @@ export interface paths {
          *     mission's own skills, one per itemCount. Answering them all (right or wrong) completes the mission and writes
          *     its 15 points, once per child and mission, within the daily cap; none when the child had already mastered all
          *     its skills. It can be played again. Exam mode does not matter.
+         *
+         *     kind BOOK (docs#120): needs chapterCode, a chapter of a textbook the child follows. Ten questions (fewer only
+         *     when the chapter's skills have fewer) on its weakest skills, three each in turn, inside the chapter's question
+         *     limits. The fourth is a hidden check, as in kind SKILL, when a skill not already asked is Due. Answers earn their
+         *     normal points; there is no bonus. Exam mode does not matter.
          *
          *     Adaptive difficulty (docs#14): each item is served at the child's working level for the skill (1–5,
          *     level 1 for a new skill), which carries over from session to session. Two correct answers in a row
@@ -860,6 +998,57 @@ export interface components {
             id: string;
             text: string;
         };
+        ChildBook: {
+            subject: components["schemas"]["ExamSubjectName"];
+            /** @example NCERT */
+            publisher: string;
+            /**
+             * @description Book name to show
+             * @example Maths Mela
+             */
+            book: string;
+            currentChapter?: components["schemas"]["CurrentChapter"];
+        };
+        BookProgress: {
+            subject: components["schemas"]["ExamSubjectName"];
+            /** @example NCERT */
+            publisher: string;
+            /**
+             * @description Book name to show
+             * @example Maths Mela
+             */
+            book: string;
+            currentChapter?: components["schemas"]["CurrentChapter"];
+            /** @description In book order; notReady is never set here */
+            chapters: components["schemas"]["ChapterProgress"][];
+        };
+        /** @description The chapter the child's class is on; absent when not set */
+        CurrentChapter: {
+            /** @example NCERT.MM5.C02 */
+            code: string;
+            /** @description Chapter number in the book */
+            number: number;
+            title: string;
+        };
+        ChildBookInput: {
+            /**
+             * @description As in Chapter
+             * @example NCERT
+             */
+            publisher: string;
+            /**
+             * @description As in Chapter
+             * @example Maths Mela
+             */
+            book: string;
+        };
+        CurrentChapterInput: {
+            /**
+             * @description A chapter of the child's book; absent to clear the current chapter
+             * @example NCERT.MM5.C02
+             */
+            chapterCode?: string;
+        };
         /** @enum {string} */
         ExamSubjectName: "MATHS" | "ENGLISH" | "SCIENCE";
         ExamSeasonInput: {
@@ -966,7 +1155,10 @@ export interface components {
          */
         ExamProgress: number;
         MissionOverview: {
-            /** @description Code of the first mission not done yet, in the order listed; absent when all are done */
+            /**
+             * @description Code of the first mission not done yet, in the order listed, from the coming exams' chapters and the
+             *     textbooks' current chapters only; absent when those are all done
+             */
             next?: string;
             /** @description True when the child completed a mission for the first time today (Asia/Qatar) */
             doneToday: boolean;
@@ -1322,16 +1514,22 @@ export interface components {
              * @example NCERT.MM5.C02.M1
              */
             missionCode?: string;
+            /**
+             * @description Required for kind BOOK; not allowed for the other kinds
+             * @example NCERT.MM5.C02
+             */
+            chapterCode?: string;
         };
         /**
          * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16).
          *     PLACEMENT (docs#36) is started only with startPlacement; POST /sessions refuses it with 400.
          *     EXAM is the day's exam quest while exam mode is on; it ends after itemCount answers (docs#64).
          *     MISSION is the quick check of a chapter mission; it ends after itemCount answers (docs#106).
+         *     BOOK is practice on one chapter of the child's textbook; it ends after itemCount answers (docs#120).
          * @default SKILL
          * @enum {string}
          */
-        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION";
+        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION" | "BOOK";
         /**
          * @description What an exam quest is for, set by the nearest exam when the quest was planned (docs#64)
          * @enum {string}
@@ -1386,9 +1584,11 @@ export interface components {
             skillCode?: string;
             /** @description The mission (kind MISSION) */
             missionCode?: string;
-            /** @description Daily Mix, exam quest and mission only. For a quest or mission, its skills. For a Mix, the skill codes that take turns, in serving order; the first changes each Asia/Qatar day so every skill gets turns (review and refresher items may come from others) */
+            /** @description The chapter (kind BOOK) */
+            chapterCode?: string;
+            /** @description Daily Mix, exam quest, mission and chapter practice only. For a quest, mission or chapter, its skills. For a Mix, the skill codes that take turns, in serving order; the first changes each Asia/Qatar day so every skill gets turns (review and refresher items may come from others) */
             skills?: string[];
-            /** @description Daily Mix, exam quest and mission only, the answers that complete it */
+            /** @description Daily Mix, exam quest, mission and chapter practice only, the answers that complete it */
             itemCount?: number;
             /**
              * @description Exam quest only (docs#66), the answers given so far out of itemCount: 0 on a new quest, more on a resumed
@@ -1484,9 +1684,9 @@ export interface components {
             kind: components["schemas"]["SessionKind"];
             /** @description The skill (kind SKILL); absent on a Daily Mix or exam quest */
             skillCode?: string;
-            /** @description Daily Mix, exam quest and mission only, the answers that complete it */
+            /** @description Daily Mix, exam quest, mission and chapter practice only, the answers that complete it */
             itemCount?: number;
-            /** @description Daily Mix, exam quest and mission only, true when itemCount answers were given */
+            /** @description Daily Mix, exam quest, mission and chapter practice only, true when itemCount answers were given */
             complete?: boolean;
             /**
              * @description The Daily Mix bonus this session earned (30, cut by the daily cap); 0 for SKILL sessions, an
@@ -1970,7 +2170,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Missions by chapter; empty when there is no active season */
+            /** @description Missions by chapter; empty when there is no active season and no textbook */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -2038,6 +2238,339 @@ export interface operations {
                 content?: never;
             };
             /** @description No child profile, or the mission is unknown, retired or of a grade above the child's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The books, one per subject at most (empty when none is set) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildBook"][];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The book and its chapters */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookProgress"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile yet, or no book set for this subject */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setMyCurrentChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentChapterInput"];
+            };
+        };
+        responses: {
+            /** @description The book as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildBook"];
+                };
+            };
+            /** @description The chapter is not one of the child's book */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile yet, or no book set for this subject */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    listChildBooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The books, by subject (empty when none is set) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildBook"][];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setChildBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChildBookInput"];
+            };
+        };
+        responses: {
+            /** @description The book as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildBook"];
+                };
+            };
+            /** @description No such book for this subject and the child's grade */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clearChildBook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No book is set for this subject */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setChildCurrentChapter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CurrentChapterInput"];
+            };
+        };
+        responses: {
+            /** @description The book as it is now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildBook"];
+                };
+            };
+            /** @description The chapter is not one of the child's book */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent, or no book set for this subject */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2851,7 +3384,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeSession"];
                 };
             };
-            /** @description Missing skill code (kind SKILL) or mission code (kind MISSION), or a code sent with a kind that does not take it */
+            /** @description Missing skill code (kind SKILL), mission code (kind MISSION) or chapter code (kind BOOK), or a code sent with a kind that does not take it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2876,7 +3409,7 @@ export interface operations {
              * @description No child profile, or the skill is unknown, retired, above the child's grade or has no playable items
              *     (kind SKILL), or the child has no playable skill at all (kind DAILY_MIX), or the exam's chapters have
              *     none (kind EXAM), or the mission is unknown, retired, above the child's grade or has no playable question
-             *     (kind MISSION)
+             *     (kind MISSION), or the chapter is not in a book the child follows or has no playable question (kind BOOK)
              */
             404: {
                 headers: {
@@ -2946,7 +3479,8 @@ export interface operations {
             };
             /**
              * @description The session is finished; or a Daily Mix while exam mode is on (paused: it goes on once exam mode is off);
-             *     or an exam quest when exam mode is off or its day is over
+             *     or an exam quest when exam mode is off or its day is over; or chapter practice while the chapter is not in
+             *     the content
              */
             409: {
                 headers: {

@@ -1,19 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
+import { BookService, ChildBook } from '../../core/api/book.service';
 import { Chapter, ExamSeason, ExamSeasonInput, ExamService, ExamSubjectName } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService } from '../../core/api/family.service';
-import { childLabel, examToday, failText } from './exam-text';
+import { bookKey, booksOf, childLabel, examToday, failText } from './exam-text';
 
 /** Phase 1 has Maths chapters only; other subjects of a season are kept as they are. */
 const SUBJECT: ExamSubjectName = 'MATHS';
 
-type ChapterChoice = Pick<Chapter, 'code' | 'publisher' | 'book' | 'number' | 'title' | 'sourceUrl'>;
+/** The saved school book only sets where the page starts, so the page does not wait longer than this for it. */
+const BOOK_WAIT_MS = 4000;
 
-/** A textbook of the grade; `key` tells books apart. */
-interface Book { key: string; publisher: string; name: string }
-const bookKey = (c: Pick<Chapter, 'publisher' | 'book'>) => `${c.publisher}|${c.book}`;
+type ChapterChoice = Pick<Chapter, 'code' | 'publisher' | 'book' | 'number' | 'title' | 'sourceUrl'>;
 
 /**
  * A parent sets up a child's exam season, or changes the active one (docs#65): name, date, textbook and chapters. Creating
@@ -29,6 +29,7 @@ const bookKey = (c: Pick<Chapter, 'publisher' | 'book'>) => `${c.publisher}|${c.
 export class ExamSetup implements OnInit {
   private readonly api = inject(ExamService);
   private readonly family = inject(FamilyService);
+  private readonly bookApi = inject(BookService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -43,8 +44,7 @@ export class ExamSetup implements OnInit {
   private readonly all = signal<ChapterChoice[]>([]);
   /** Key of the textbook the school uses. The season's chapters say which it is, so it is not saved on its own. */
   protected readonly book = signal('');
-  protected readonly books = computed<Book[]>(() => [...new Map(this.all().map((c) =>
-    [bookKey(c), { key: bookKey(c), publisher: c.publisher, name: c.book }])).values()]);
+  protected readonly books = computed(() => booksOf(this.all()));
   protected readonly chapters = computed(() => this.all().filter((c) => bookKey(c) === this.book()));
   protected readonly name = signal('');
   protected readonly date = signal('');
@@ -68,7 +68,8 @@ export class ExamSetup implements OnInit {
     this.family.listMyChildren().pipe(
       map((kids) => kids.find((k) => k.id === this.childId) ?? null),
       switchMap((kid) => kid
-        ? forkJoin({ kid: of(kid), exams: this.api.getSeasons(kid.id), current: this.api.listChapters(kid.grade, SUBJECT) })
+        ? forkJoin({ kid: of(kid), exams: this.api.getSeasons(kid.id), current: this.api.listChapters(kid.grade, SUBJECT),
+            books: this.bookApi.ofChild(kid.id).pipe(timeout(BOOK_WAIT_MS), catchError(() => of<ChildBook[]>([]))) })
         : of(null)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
@@ -82,7 +83,7 @@ export class ExamSetup implements OnInit {
         // A chapter retired since it was chosen is no longer listed, but may stay in the season with its book.
         const kept = (subject?.chapters ?? []).filter((c) => !r.current.some((x) => x.code === c.code));
         this.all.set([...r.current, ...kept]);
-        this.book.set(this.startBook(r.exams.seasons, season));
+        this.book.set(this.startBook(r.exams.seasons, season, r.books.find((b) => b.subject === SUBJECT)));
         this.season.set(season);
         this.name.set(season?.name ?? '');
         this.date.set(subject?.examDate ?? '');
@@ -141,9 +142,15 @@ export class ExamSetup implements OnInit {
       });
   }
 
-  /** The book of the active season, else of the latest one, or one by the same publisher in a new grade; else the first. */
-  private startBook(seasons: ExamSeason[], active: ExamSeason | null) {
+  /**
+   * The book of the active season, else the child's school book (docs#119), else that of the latest season or one by the
+   * same publisher in a new grade; else the first.
+   */
+  private startBook(seasons: ExamSeason[], active: ExamSeason | null, school?: ChildBook) {
     const books = this.books();
+    const own = !active?.subjects.some((s) => s.subject === SUBJECT && s.chapters.length) && school
+      && books.find((b) => b.key === bookKey(school));
+    if (own) return own.key;
     const before = [...(active ? [active] : []), ...seasons]
       .flatMap((s) => s.subjects).filter((s) => s.subject === SUBJECT).flatMap((s) => s.chapters)[0];
     return ((before && (books.find((b) => b.key === bookKey(before)) ?? books.find((b) => b.publisher === before.publisher)))
