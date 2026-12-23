@@ -42,8 +42,10 @@ import { failText } from './exam-text';
             }
           </ul>
         }
-        <a class="button book" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
-           [attr.aria-label]="'Open the NCERT book chapter, ' + c.title + ' (PDF, opens in a new tab)'">📖 Open the book chapter ↗</a>
+        @if (c.sourceUrl) {
+          <a class="button book" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+             [attr.aria-label]="'Open the NCERT book chapter, ' + c.title + ' (PDF, opens in a new tab)'">📖 Open the book chapter ↗</a>
+        }
       } @else if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
         <button type="button" class="book" (click)="load()">Try again</button>

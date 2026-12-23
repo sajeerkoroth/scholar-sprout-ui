@@ -64,8 +64,10 @@
                     <h4>Not in the app yet</h4>
                     <ul>@for (t of c.notInApp; track $index) { <li>{{ t }}</li> }</ul>
                   }
-                  <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
-                     [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
+                  @if (c.sourceUrl) {
+                    <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+                       [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
+                  }
                 </details>
               </li>
             }

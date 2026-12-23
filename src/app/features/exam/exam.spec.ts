@@ -12,7 +12,7 @@ const KID = { id: 'kid-1', grade: 5 };
 const URL = '/api/v1/children/kid-1';
 const CHAPTERS = '/api/v1/chapters?grade=5&subject=MATHS';
 const chapter = (n: number) => ({
-  code: `NCERT.TB5.C0${n}`, book: 'Test Book', number: n, title: `Chapter ${n}`,
+  code: `NCERT.TB5.C0${n}`, publisher: 'NCERT', book: 'Test Book', number: n, title: `Chapter ${n}`,
   sourceUrl: `https://ncert.nic.in/test${n}.pdf`, outcomes: [], offlineActivities: [`Activity ${n}`],
 });
 const progress = (n: number, extra: object = {}) => ({
@@ -110,6 +110,62 @@ describe('Exam prep for a parent (#65)', () => {
       f.detectChanges();
       expect(el().querySelector('[role=alert]')!.textContent).toContain('exam date');
       expect(button('Save changes').disabled).toBe(false);
+    });
+  });
+
+  describe('textbook choice', () => {
+    const acme = (n: number) => ({ ...chapter(n), code: `ACME.AM5.C0${n}`, publisher: 'Acme Books', book: 'A Maths Book', title: `Acme ${n}`, sourceUrl: undefined });
+    const load = (seasons: object[] = []) => {
+      open(ExamSetup);
+      http.expectOne(`${URL}/exam-seasons`).flush({ examMode: false, seasons });
+      http.expectOne(CHAPTERS).flush([chapter(1), chapter(2), acme(1), acme(2)]);
+      f.detectChanges();
+    };
+    const radios = () => [...el().querySelectorAll<HTMLInputElement>('input[type=radio]')];
+    const boxes = () => [...el().querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+
+    it('lists only the picked book and saves only its chapters', () => {
+      load();
+      expect(radios().map((r) => r.checked)).toEqual([true, false]);
+      expect(el().textContent).not.toContain('Acme 1');
+      click(boxes()[0]);
+      click(radios()[1]);
+      expect(el().textContent).toContain('0 of 2 chosen');
+      expect(el().textContent).not.toContain('Chapter 1');
+      expect(el().querySelector('.pdf')).toBeNull();
+      click(boxes()[1]);
+      type('input[name=name]', 'Half-yearly');
+      type('input[name=date]', '2099-01-10');
+      click(button('Start exam season'));
+      const req = http.expectOne({ method: 'POST', url: `${URL}/exam-seasons` });
+      expect(req.request.body.subjects[0].chapterCodes).toEqual(['ACME.AM5.C02']);
+    });
+
+    it('leaves a retired chapter behind when another book is picked', () => {
+      load([season('ACTIVE', { chapters: [progress(1), progress(9)] })]);
+      expect(el().textContent).toContain('2 of 3 chosen');
+      click(radios()[1]);
+      expect(el().textContent).toContain('0 of 2 chosen');
+      click(boxes()[0]);
+      click(button('Save changes'));
+      const req = http.expectOne({ method: 'PUT', url: `${URL}/exam-seasons/s-1` });
+      expect(req.request.body.subjects[0].chapterCodes).toEqual(['ACME.AM5.C01']);
+    });
+
+    it('still offers a book whose chapters are all retired to the season that uses it', () => {
+      load([season('ACTIVE', { chapters: [{ ...progress(1), ...acme(8), book: 'Old Book' }] })]);
+      expect(radios().map((r) => r.checked)).toEqual([false, false, true]);
+      expect(el().textContent).toContain('1 of 1 chosen');
+    });
+
+    it('starts with the book of the last exam', () => {
+      load([season('ARCHIVED', { chapters: [{ ...progress(1), ...acme(1) }] })]);
+      expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    });
+
+    it('starts with the same publisher when the child has moved up a grade', () => {
+      load([season('ARCHIVED', { chapters: [{ ...progress(1), ...acme(1), book: 'Grade 4 Book' }] })]);
+      expect(radios().map((r) => r.checked)).toEqual([false, true]);
     });
   });
 

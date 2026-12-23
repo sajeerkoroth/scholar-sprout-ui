@@ -9,10 +9,14 @@ import { childLabel, examToday, failText } from './exam-text';
 /** Phase 1 has Maths chapters only; other subjects of a season are kept as they are. */
 const SUBJECT: ExamSubjectName = 'MATHS';
 
-type ChapterChoice = Pick<Chapter, 'code' | 'book' | 'number' | 'title' | 'sourceUrl'>;
+type ChapterChoice = Pick<Chapter, 'code' | 'publisher' | 'book' | 'number' | 'title' | 'sourceUrl'>;
+
+/** A textbook of the grade; `key` tells books apart. */
+interface Book { key: string; publisher: string; name: string }
+const bookKey = (c: Pick<Chapter, 'publisher' | 'book'>) => `${c.publisher}|${c.book}`;
 
 /**
- * A parent sets up a child's exam season, or changes the active one (docs#65): name, date and chapters. Creating
+ * A parent sets up a child's exam season, or changes the active one (docs#65): name, date, textbook and chapters. Creating
  * one turns exam mode on. The API checks the rules (dates, chapters, one active season).
  */
 @Component({
@@ -35,17 +39,25 @@ export class ExamSetup implements OnInit {
   protected readonly child = signal<ChildSummary | null>(null);
   /** The active season being changed; null when a new one is set up. */
   protected readonly season = signal<ExamSeason | null>(null);
-  protected readonly chapters = signal<ChapterChoice[]>([]);
+  /** Chapters of every textbook of the grade, then those of the active season that are no longer listed. */
+  private readonly all = signal<ChapterChoice[]>([]);
+  /** Key of the textbook the school uses. The season's chapters say which it is, so it is not saved on its own. */
+  protected readonly book = signal('');
+  protected readonly books = computed<Book[]>(() => [...new Map(this.all().map((c) =>
+    [bookKey(c), { key: bookKey(c), publisher: c.publisher, name: c.book }])).values()]);
+  protected readonly chapters = computed(() => this.all().filter((c) => bookKey(c) === this.book()));
   protected readonly name = signal('');
   protected readonly date = signal('');
   /** What the date field starts with. Writing `date` back would clear a date that is half typed. */
   protected readonly loadedDate = signal('');
+  /** Ticks in every book, so going back to a book finds them again; only `picked` counts and is saved. */
   protected readonly chosen = signal<ReadonlySet<string>>(new Set());
+  protected readonly picked = computed(() => this.chapters().map((c) => c.code).filter((c) => this.chosen().has(c)));
   protected readonly saving = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly allChosen = computed(() => this.chosen().size === this.chapters().length);
-  protected readonly complete = computed(() => !!this.name().trim() && !!this.date() && this.chosen().size > 0);
+  protected readonly allChosen = computed(() => this.picked().length === this.chapters().length);
+  protected readonly complete = computed(() => !!this.name().trim() && !!this.date() && this.picked().length > 0);
 
   ngOnInit() {
     this.load();
@@ -67,10 +79,11 @@ export class ExamSetup implements OnInit {
         }
         const season = r.exams.seasons.find((s) => s.status === 'ACTIVE') ?? null;
         const subject = season?.subjects.find((s) => s.subject === SUBJECT);
-        // A chapter retired since it was chosen is no longer listed, but may stay in the season.
+        // A chapter retired since it was chosen is no longer listed, but may stay in the season with its book.
         const kept = (subject?.chapters ?? []).filter((c) => !r.current.some((x) => x.code === c.code));
+        this.all.set([...r.current, ...kept]);
+        this.book.set(this.startBook(r.exams.seasons, season));
         this.season.set(season);
-        this.chapters.set([...r.current, ...kept]);
         this.name.set(season?.name ?? '');
         this.date.set(subject?.examDate ?? '');
         this.loadedDate.set(this.date());
@@ -92,7 +105,10 @@ export class ExamSetup implements OnInit {
   }
 
   protected toggleAll() {
-    this.chosen.set(new Set(this.allChosen() ? [] : this.chapters().map((c) => c.code)));
+    const next = new Set(this.chosen());
+    const all = this.allChosen();
+    this.chapters().forEach((c) => all ? next.delete(c.code) : next.add(c.code));
+    this.chosen.set(next);
   }
 
   protected save(event: Event) {
@@ -108,7 +124,7 @@ export class ExamSetup implements OnInit {
         {
           subject: SUBJECT,
           examDate: this.date(),
-          chapterCodes: this.chapters().map((c) => c.code).filter((c) => this.chosen().has(c)),
+          chapterCodes: this.picked(),
         },
       ],
     };
@@ -123,6 +139,15 @@ export class ExamSetup implements OnInit {
           this.fail(e.status);
         },
       });
+  }
+
+  /** The book of the active season, else of the latest one, or one by the same publisher in a new grade; else the first. */
+  private startBook(seasons: ExamSeason[], active: ExamSeason | null) {
+    const books = this.books();
+    const before = [...(active ? [active] : []), ...seasons]
+      .flatMap((s) => s.subjects).filter((s) => s.subject === SUBJECT).flatMap((s) => s.chapters)[0];
+    return ((before && (books.find((b) => b.key === bookKey(before)) ?? books.find((b) => b.publisher === before.publisher)))
+      ?? books[0])?.key ?? '';
   }
 
   private fail(status: number) {
