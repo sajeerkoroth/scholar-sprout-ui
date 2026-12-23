@@ -18,6 +18,14 @@
     @if (isStudent()) {
       @if (exams(); as ex) {
         @if (ex.examMode) {
+          @if (nextMission(); as m) {
+            <section class="mix learn" aria-labelledby="learn-title">
+              <h2 id="learn-title">Learn first</h2>
+              <p class="when">🤖 {{ m.title }}</p>
+              <a class="start" [routerLink]="['/mission', m.code]">Play mission</a>
+              <p class="muted">About {{ m.minutes }} minutes</p>
+            </section>
+          }
           <section class="mix" aria-labelledby="quest-title">
             <h2 id="quest-title">Exam quest</h2>
             @for (s of comingExams(); track s.subject) {

@@ -2,12 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { map } from 'rxjs';
+import { catchError, map, of, switchMap, timeout } from 'rxjs';
 import { ContentService, ItemPreview, ItemSummary } from '../../core/api/content.service';
 import { ExamOverview, ExamService } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
 import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery.service';
 import { Me, MeService } from '../../core/api/me.service';
+import { MissionOverview, MissionService } from '../../core/api/mission.service';
 import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterStars } from '../exam/chapter-stars';
@@ -18,12 +19,16 @@ import { DiagramSamples } from '../items/diagram-samples';
 import { ReviewList } from '../review/review-list';
 import { SkillList } from '../skills/skill-list';
 
+/** The quest does not wait longer than this for the missions. */
+const MISSIONS_WAIT_MS = 4000;
+
 /**
  * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, a "To review" group (docs#54:
  * Due and Rusty skills, then the open Power-up) and their skills (their grade and below) with Due and Rusty
  * badges; while exam mode is on, the exam quest with a countdown
  * and chapter stars takes the place of the Daily Mix and its Power-up (docs#66), with Start, Keep going or a
- * done-for-today message as the API says (docs#103); a child whose placement is not done goes to /placement first
+ * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
+ * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
  * a parent picks one of their children to see that child's skills and open their exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
@@ -45,6 +50,7 @@ export class Home {
   private readonly placement = inject(PlacementService);
   private readonly masteryApi = inject(MasteryService);
   private readonly examApi = inject(ExamService);
+  private readonly missionApi = inject(MissionService);
   private readonly router = inject(Router);
 
   protected readonly isAuthenticated = toSignal(
@@ -73,6 +79,14 @@ export class Home {
   protected readonly comingExams = computed(() => {
     const today = examToday();
     return (this.exams()?.seasons.find((s) => s.status === 'ACTIVE')?.subjects ?? []).filter((s) => s.examDate >= today);
+  });
+  /** Chapter missions, read in exam mode only; null when there are none to offer or they cannot be read. */
+  private readonly missions = signal<MissionOverview | null>(null);
+  /** "Learn first": the mission the API says is next, until one is done today. */
+  protected readonly nextMission = computed(() => {
+    const o = this.missions();
+    if (!o?.next || o.doneToday) return null;
+    return o.chapters.flatMap((c) => c.missions).find((m) => m.code === o.next) ?? null;
   });
   protected readonly subjectLabel = SUBJECT_LABEL;
   protected readonly whenLabel = whenLabel;
@@ -146,18 +160,32 @@ export class Home {
 
   protected loadExams() {
     this.examsFailed.set(false);
-    this.examApi.getMine().subscribe({
-      next: (o) => this.exams.set(o),
+    // Both are shown together, so "Learn first" never pushes the quest's button down under a finger.
+    this.examApi.getMine().pipe(switchMap((exams) => (exams.examMode ? this.readMissions() : of(null)).pipe(
+      map((missions) => ({ exams, missions })),
+    ))).subscribe({
+      next: ({ exams, missions }) => {
+        this.missions.set(missions);
+        this.exams.set(exams);
+      },
       error: () => {
+        const shown = this.exams();
+        if (shown && shown.questToday !== 'DONE') return; // a failed refresh keeps a quest that can still be played
         this.exams.set(null); // yesterday's "done" must not stay: Home offers Try again
         this.examsFailed.set(true);
       },
     });
   }
 
-  /** An installed app can stay open overnight: back on screen, "done for today" is read again. */
+  /** Missions are an extra on Home: when they cannot be read, the quest shows without them. */
+  private readMissions() {
+    return this.missionApi.getMine().pipe(timeout(MISSIONS_WAIT_MS), catchError(() => of(null)));
+  }
+
+  /** An installed app can stay open overnight: back on screen, "done for today" (quest or mission) is read again. */
   protected refreshDoneQuest() {
-    if (document.visibilityState === 'visible' && this.exams()?.questToday === 'DONE') this.loadExams();
+    const doneToday = this.exams()?.questToday === 'DONE' || this.missions()?.doneToday;
+    if (document.visibilityState === 'visible' && doneToday) this.loadExams();
   }
 
   /** Mastery states and Power-ups are extras on Home: a failed read hides them and leaves the rest. */

@@ -298,6 +298,51 @@ describe('Play (S7–S9)', () => {
     });
   });
 
+  describe('mission quick check (#107)', () => {
+    const CODE = 'NCERT.TB5.C01.M1';
+    const check: PracticeSession = { ...mix, kind: 'MISSION', missionCode: CODE, itemCount: 1, item: num };
+    const sum = (extra: object) => ({
+      id: SID, kind: 'MISSION', itemCount: 1, complete: true, bonusPoints: 15, status: 'FINISHED',
+      startedAt: mix.startedAt, attempts: 1, correct: 1, pointsAwarded: 3, ...extra,
+    });
+    const labels = () => [...el().querySelectorAll('button')].map((b) => b.textContent?.trim());
+    beforeEach(() => {
+      f.componentRef.setInput('mission', CODE);
+      grade(GRADE_5);
+    });
+
+    it('starts the check of the mission and shows the points the server gave', () => {
+      const start = http.expectOne(API);
+      expect(start.request.body).toEqual({ kind: 'MISSION', missionCode: CODE });
+      start.flush(check);
+      f.detectChanges();
+      tap('4');
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush(result(1, true, 3));
+      f.detectChanges();
+      tap('Next');
+      http.expectOne(`${API}/${SID}/next`).flush(null, { status: 204, statusText: 'No Content' });
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({}));
+      f.detectChanges();
+      expect(el().textContent).toContain('Mission done!');
+      expect(el().querySelector('.pts strong')?.textContent).toBe('18');
+      expect(el().textContent).toContain('15-point mission bonus');
+      expect(labels()).toEqual(['Done']);
+    });
+
+    it('a stopped check is not done and can be tried again', () => {
+      http.expectOne(API).flush(check);
+      f.detectChanges();
+      tap('Stop');
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({ complete: false, bonusPoints: 0, attempts: 0, correct: 0 }));
+      f.detectChanges();
+      expect(el().textContent).not.toContain('Mission done!');
+      expect(el().textContent).toContain('Answer all the questions to finish your mission.');
+      tap('Try again');
+      expect(http.expectOne(API).request.body).toEqual({ kind: 'MISSION', missionCode: CODE });
+    });
+  });
+
   it('goes Home when the Daily Mix is paused by exam mode (#66)', () => {
     const go: string[] = [];
     TestBed.inject(Router).navigateByUrl = (url) => { go.push(String(url)); return Promise.resolve(true); };

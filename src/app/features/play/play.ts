@@ -42,8 +42,9 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'ove
  * S7 question player. Shows what the server serves, sends the raw answer, and shows the server's verdict
  * and points (S8), then the session summary (S9). The client never decides correctness or points.
  * Routes: /play/mix (Daily Mix), /play/exam (the day's exam quest, docs#66; starting again the same day resumes it),
- * /play/skill/:code (one skill) and /play/placement/:subject (the placement test, docs#38: no summary, and Stop
- * leaves without finishing so the test can be resumed).
+ * /play/skill/:code (one skill), /play/mission/:mission (the quick check of a chapter mission, docs#107) and
+ * /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
+ * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
  * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
  */
@@ -66,6 +67,8 @@ export class Play implements OnInit, OnDestroy {
 
   /** Route param of /play/skill/:code; absent on /play/mix and /play/exam. */
   readonly code = input<string>();
+  /** Route param of /play/mission/:mission. */
+  readonly mission = input<string>();
   /** Route param of /play/placement/:subject. */
   readonly subject = input<PlacementSubject>();
 
@@ -152,7 +155,7 @@ export class Play implements OnInit, OnDestroy {
         // 409 on placement: this subject is already done, so the placement screen shows what is next.
         // 409 on a quest: today's is done, or exam mode is off. 409 on the Mix: exam mode is on, so Home has the quest.
         error: (e) => {
-          if (e.status !== 409 || code) this.fail(e, () => this.start());
+          if (e.status !== 409 || code || this.mission()) this.fail(e, () => this.start());
           else if (subject) this.toPlacement();
           else if (this.exam()) this.questOver();
           else this.home();
@@ -162,6 +165,8 @@ export class Play implements OnInit, OnDestroy {
 
   private startBody(): SessionStart {
     const code = this.code();
+    const missionCode = this.mission();
+    if (missionCode) return { kind: 'MISSION', missionCode };
     return code ? { kind: 'SKILL', skillCode: code } : { kind: this.exam() ? 'EXAM' : 'DAILY_MIX' };
   }
 
@@ -250,7 +255,7 @@ export class Play implements OnInit, OnDestroy {
         next: (sum) => {
           this.summary.set(sum);
           this.phase.set('summary');
-          this.points.refresh(); // a Daily Mix or quest bonus lands at the finish
+          this.points.refresh(); // a Daily Mix, quest or mission bonus lands at the finish
         },
         error: (e) => this.fail(e, () => this.finish()),
       });

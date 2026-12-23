@@ -31,7 +31,14 @@ describe('Home (S4 Today)', () => {
   });
 
   const NO_EXAM = { examMode: false, seasons: [] };
-  const exams = (body: object = NO_EXAM) => http.expectOne('/api/v1/me/exam-seasons').flush(body);
+  const NO_MISSIONS = { doneToday: false, chapters: [] };
+  /** Missions are read only in exam mode; a null body is a failed read. */
+  const missions = (body: object | null = NO_MISSIONS) =>
+    http.expectOne('/api/v1/me/missions').flush(body, body ? {} : { status: 500, statusText: 'Error' });
+  const exams = (body: { examMode: boolean; [k: string]: unknown } = NO_EXAM, mine: object | null = NO_MISSIONS) => {
+    http.expectOne('/api/v1/me/exam-seasons').flush(body);
+    if (body.examMode) missions(mine);
+  };
 
   it('shows a child the points bar, the Daily Mix Start and Log out', () => {
     const f = TestBed.createComponent(Home);
@@ -206,6 +213,56 @@ describe('Home (S4 Today)', () => {
       expect(el.querySelector('a.start')?.textContent?.trim()).toBe('Start');
     });
 
+    describe('Learn first (#107)', () => {
+      const QUEST = { examMode: true, questToday: 'NOT_STARTED', seasons: [] };
+      const mission = (n: number, done: boolean) => ({ code: `NCERT.TB5.C01.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done });
+      const PATH = {
+        next: 'NCERT.TB5.C01.M2', doneToday: false,
+        chapters: [{ chapterCode: 'NCERT.TB5.C01', missions: [mission(1, true), mission(2, false)] }],
+      };
+      const starts = (el: HTMLElement) => [...el.querySelectorAll('a.start')].map((a) => a.getAttribute('href'));
+
+      it('offers the next mission above the quest', () => {
+        const f = openHome();
+        exams(QUEST, PATH);
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(starts(el)).toEqual(['/mission/NCERT.TB5.C01.M2', '/play/exam']);
+        expect(el.querySelector('.learn')?.textContent).toContain('Mission 2');
+      });
+
+      it.each([
+        ['one is done today', { ...PATH, doneToday: true }],
+        ['all are done', { ...PATH, next: undefined }],
+        ['they cannot be read', null],
+      ])('shows only the quest when %s', (_, mine) => {
+        const f = openHome();
+        exams(QUEST, mine);
+        f.detectChanges();
+        expect(starts(f.nativeElement)).toEqual(['/play/exam']);
+      });
+
+      it('keeps an unfinished quest when reading again after a mission fails', () => {
+        const f = openHome();
+        exams(QUEST, { ...PATH, doneToday: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(starts(el)).toEqual(['/play/exam']);
+        expect(el.textContent).not.toContain('did not load');
+      });
+
+      it('offers the next mission again the next day', () => {
+        const f = openHome();
+        exams(QUEST, { ...PATH, doneToday: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        exams(QUEST, PATH);
+        f.detectChanges();
+        expect(starts(f.nativeElement)).toHaveLength(2);
+      });
+    });
+
     it('offers no Daily Mix when exam mode cannot be read, and tries again', () => {
       const f = openHome();
       http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 500, statusText: 'Error' });
@@ -238,6 +295,7 @@ describe('Home (S4 Today)', () => {
       const answer = (url: string, body: object | null) =>
         http.expectOne(url).flush(body, body ? {} : { status: 500, statusText: 'Error' });
       answer('/api/v1/me/exam-seasons', exam);
+      if (exam && 'examMode' in exam && exam.examMode) missions();
       answer('/api/v1/me/mastery', mastery);
       answer('/api/v1/me/powerups', powerUps);
       f.detectChanges();

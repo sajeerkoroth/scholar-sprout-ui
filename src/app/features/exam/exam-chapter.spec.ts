@@ -37,12 +37,24 @@ describe('Exam chapter for a child (#66)', () => {
     delete document.documentElement.dataset['band'];
   });
 
-  const open = (code: string) => {
+  const mission = (n: number, done: boolean) => ({ code: `NCERT.TB5.C01.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done });
+  const MISSIONS = {
+    next: 'NCERT.TB5.C01.M2', doneToday: true,
+    chapters: [
+      { chapterCode: 'NCERT.TB5.C02', missions: [mission(9, false)] },
+      { chapterCode: 'NCERT.TB5.C01', missions: [mission(1, true), mission(2, false), mission(3, false)] },
+    ],
+  };
+  /** A null body is a failed read of the missions. */
+  const open = (code: string, missions: object | null = { doneToday: false, chapters: [] }) => {
     const f = TestBed.createComponent(ExamChapter);
     f.componentRef.setInput('code', code);
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     http.expectOne('/api/v1/me/exam-seasons').flush(overview);
+    if (code === 'NCERT.TB5.C01') {
+      http.expectOne('/api/v1/me/missions').flush(missions, missions ? {} : { status: 500, statusText: 'Error' });
+    }
     f.detectChanges();
     return f.nativeElement as HTMLElement;
   };
@@ -57,6 +69,24 @@ describe('Exam chapter for a child (#66)', () => {
     const pdf = el.querySelector<HTMLAnchorElement>('a.book')!;
     expect(pdf.getAttribute('href')).toBe('https://ncert.nic.in/test1.pdf');
     expect(pdf.rel).toBe('noopener noreferrer');
+  });
+
+  it('opens with the mission path of this chapter and keeps the PDF link (#107)', () => {
+    const el = open('NCERT.TB5.C01', MISSIONS);
+    const rows = [...el.querySelectorAll('app-mission-path a')];
+    expect(rows.map((a) => a.getAttribute('href')))
+      .toEqual(['/mission/NCERT.TB5.C01.M1', '/mission/NCERT.TB5.C01.M2', '/mission/NCERT.TB5.C01.M3']);
+    expect(rows.map((a) => /Done/.test(a.textContent!))).toEqual([true, false, false]);
+    expect(rows.map((a) => /Play next/.test(a.textContent!))).toEqual([false, true, false]);
+    const path = el.querySelector('app-mission-path')!;
+    expect(path.compareDocumentPosition(el.querySelector('.stars')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(el.querySelector('a.book')).not.toBeNull();
+  });
+
+  it.each([['has none', undefined], ['cannot be read', null]])('shows the rest when the mission path %s (#107)', (_, m) => {
+    const el = open('NCERT.TB5.C01', m);
+    expect(el.querySelector('app-mission-path')).toBeNull();
+    expect(el.querySelector('a.book')).not.toBeNull();
   });
 
   it('goes Home when the chapter is not in the exam', () => {
