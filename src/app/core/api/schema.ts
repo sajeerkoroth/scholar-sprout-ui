@@ -77,12 +77,40 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Import a released content pack and make it the active curriculum (ADMIN only)
-         * @description Loads manifest.json and content.json for the tag (from GitHub releases in production, a local
+         * Start importing a released content pack, to make it the active curriculum (ADMIN only)
+         * @description Answers at once; the import runs in the background, because it can take minutes. Follow it with
+         *     GET /admin/content-packs/imports/{importId} until its status is no longer RUNNING.
+         *
+         *     The import loads manifest.json and content.json for the tag (from GitHub releases in production, a local
          *     folder in development), checks the sha256, and writes the content schema in one transaction.
          *     Importing the same tag again changes nothing. Learner data is never touched.
+         *
+         *     Only one import runs at a time. While one runs, every further POST, for the same tag or another, starts
+         *     nothing and answers 409 with the running import.
          */
         post: operations["importContentPack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/content-packs/imports/{importId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How a content pack import is going (ADMIN only)
+         * @description The server remembers only the last few imports, and forgets them all when it restarts. An import that a
+         *     restart interrupted changed nothing or finished completely. After a 404, import the tag again: that is
+         *     always safe, and says alreadyImported when the pack was already active.
+         */
+        get: operations["getContentPackImport"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -733,6 +761,43 @@ export interface components {
             name?: string | null;
             username?: string | null;
             roles: ("STUDENT" | "PARENT" | "ADMIN" | "TEACHER" | "SCHOOL_ADMIN")[];
+        };
+        ContentPackImport: {
+            /** Format: uuid */
+            id: string;
+            /** @example content-v0.1.0 */
+            tag: string;
+            /** @enum {string} */
+            status: "RUNNING" | "DONE" | "FAILED";
+            /** Format: date-time */
+            startedAt: string;
+            /**
+             * Format: date-time
+             * @description Only when DONE or FAILED
+             */
+            finishedAt?: string;
+            /** @description Only when DONE */
+            result?: components["schemas"]["ContentPack"];
+            /** @description Only when FAILED */
+            error?: components["schemas"]["ContentPackImportError"];
+        };
+        ContentPackImportError: {
+            /**
+             * @description PACK_NOT_FOUND: no complete release has this tag, or the server's GitHub token cannot see the content repo
+             *     (GitHub answers the same for both).
+             *     TAG_CONFLICT: this tag was imported before with different content; release a new tag.
+             *     PACK_CORRUPT: a checksum, format or content check failed, or the pinned media release was not found;
+             *     nothing was changed.
+             *     SOURCE_ERROR: the pack could not be downloaded (GitHub, network or token); nothing was changed.
+             *     INTERNAL_ERROR: anything else; the server log has the details under the import id.
+             * @enum {string}
+             */
+            code: "PACK_NOT_FOUND" | "TAG_CONFLICT" | "PACK_CORRUPT" | "SOURCE_ERROR" | "INTERNAL_ERROR";
+            /**
+             * @description Short text for the ADMIN
+             * @example No content pack for content-v7.7.7
+             */
+            reason: string;
         };
         ContentPack: {
             tag: string;
@@ -1555,13 +1620,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The pack is imported and active */
-            200: {
+            /** @description The import has started (status RUNNING); it can still fail, so check its status */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ContentPack"];
+                    "application/json": components["schemas"]["ContentPackImport"];
                 };
             };
             /** @description Missing, expired or wrong-audience token */
@@ -1578,22 +1643,68 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No pack with this tag */
+            /** @description The tag is malformed. A well-formed tag without a pack fails later, as PACK_NOT_FOUND in the status */
             404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description This tag was imported before with different content */
+            /** @description Another import is still running (the one in the body); nothing was started */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPackImport"];
+                };
+            };
+            /** @description The API is shutting down; nothing was started */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The pack is corrupt (checksum or format), nothing was changed */
-            422: {
+        };
+    };
+    getContentPackImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The id that starting the import returned */
+                importId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The import, whether it is running, done or failed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentPackImport"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not an ADMIN */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown import, or one from before the last restart; import the tag again */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

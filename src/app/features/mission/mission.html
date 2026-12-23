@@ -1,0 +1,65 @@
+<div class="play">
+  @if (mission(); as m) {
+    <header class="top">
+      <ol class="dots" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="index()" aria-valuemin="0"
+          [attr.aria-valuemax]="m.steps.length">
+        @for (s of m.steps; track $index) {
+          <li [class]="$index < index() ? 'done' : $index === index() ? 'now' : 'todo'"></li>
+        }
+      </ol>
+      <button type="button" class="tap ghost stop" (click)="stop()">Stop</button>
+    </header>
+
+    <main class="body">
+      <h1>{{ m.title }}</h1>
+      <div class="robot">
+        <div class="side">
+          <span class="face" aria-hidden="true">🤖</span>
+          <button type="button" class="tap ghost" [disabled]="!speech.available()" (click)="readAloud()"
+                  aria-label="Read aloud">🔊</button>
+        </div>
+        <p class="bubble" [class.yes]="solved() && !talks()" aria-live="polite">{{ says() }}</p>
+      </div>
+      @if (!speech.available()) {
+        <p class="note" role="status">Sound is not working on this device. Ask a grown-up to help.</p>
+      }
+
+      @for (v of [view()]; track v?.index) {
+        @if (v) {
+          @let step = v.step;
+          @switch (step.kind) {
+            @case ('cut') { <app-step-cut [step]="step" (solved)="finishStep(step.done)" /> }
+            @case ('shade') { <app-step-shade [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
+            @case ('choose') { <app-step-choose [step]="step" (reply)="say($event)" (solved)="finishStep()" /> }
+            @case ('jump') { <app-step-jump [step]="step" (solved)="finishStep(step.done)" /> }
+            @case ('balance') { <app-step-balance [step]="step" (solved)="finishStep(step.done)" /> }
+            @case ('measure') { <app-step-measure [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
+            @case ('pour') { <app-step-pour [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
+            @case ('order') { <app-step-order [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
+            @default {
+              @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
+            }
+          }
+        }
+      }
+    </main>
+
+    <footer class="bar">
+      <button type="button" class="tap primary" [disabled]="!solved()" (click)="next()">
+        {{ isLast() ? 'Quick check' : 'Next' }}
+      </button>
+    </footer>
+  } @else {
+    <main class="body">
+      @if (error()) {
+        <div class="err" role="alert">
+          <p>{{ error() }}</p>
+          <button type="button" class="tap primary" (click)="load()">Try again</button>
+          <button type="button" class="tap" (click)="stop()">Go home</button>
+        </div>
+      } @else {
+        <p class="wait" role="status">Getting ready…</p>
+      }
+    </main>
+  }
+</div>

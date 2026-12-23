@@ -3,24 +3,29 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { ChapterProgress, ExamService } from '../../core/api/exam.service';
+import { MissionService, MissionSummary } from '../../core/api/mission.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
+import { MissionPath } from '../mission/mission-path';
 import { ChapterStars } from './chapter-stars';
 import { failText } from './exam-text';
 
 /**
- * One chapter of the child's exam (docs#66): stars, the "Chapter ready" badge, what they learn and the official NCERT
- * PDF. The PDF is the one external link a child sees (DECISIONS, Exam Prep: link the official chapter PDFs).
+ * One chapter of the child's exam (docs#66): its mission path when it has one (docs#107), stars, the
+ * "Chapter ready" badge, what they learn and the official NCERT PDF. The PDF is the one external link a child sees (DECISIONS, Exam Prep: link the official chapter PDFs).
  */
 @Component({
   selector: 'app-exam-chapter',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ChapterStars],
+  imports: [RouterLink, ChapterStars, MissionPath],
   template: `
     <main class="card">
       <a class="back" routerLink="/">‹ Home</a>
       @if (chapter(); as c) {
         <p class="muted small">{{ c.book }}, chapter {{ c.number }}</p>
         <h1>{{ c.title }}</h1>
+        @if (missions().length) {
+          <app-mission-path [missions]="missions()" />
+        }
         @if (c.readyAt) {
           <p><span class="tag ready">🏅 Chapter ready</span></p>
         }
@@ -55,6 +60,7 @@ import { failText } from './exam-text';
 })
 export class ExamChapter implements OnInit {
   private readonly api = inject(ExamService);
+  private readonly missionApi = inject(MissionService);
   private readonly band = inject(GradeBandService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -63,6 +69,7 @@ export class ExamChapter implements OnInit {
   readonly code = input.required<string>();
 
   protected readonly chapter = signal<ChapterProgress | null>(null);
+  protected readonly missions = signal<MissionSummary[]>([]);
   protected readonly error = signal<string | null>(null);
 
   ngOnInit() {
@@ -75,13 +82,23 @@ export class ExamChapter implements OnInit {
       next: (o) => {
         const chapter = o.seasons.filter((s) => s.status === 'ACTIVE').flatMap((s) => s.subjects)
           .flatMap((s) => s.chapters).find((c) => c.code === this.code());
-        if (chapter) this.chapter.set(chapter);
-        else this.router.navigateByUrl('/');
+        if (chapter) {
+          this.chapter.set(chapter);
+          this.loadMissions();
+        } else this.router.navigateByUrl('/');
       },
       error: (e) => {
         if ([401, 403, 404].includes(e.status)) this.router.navigateByUrl('/');
         else this.error.set(failText(e.status));
       },
+    });
+  }
+
+  /** Missions are an extra: when they cannot be read, the page shows the rest. */
+  private loadMissions() {
+    this.missionApi.getMine().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (o) => this.missions.set(o.chapters.find((c) => c.chapterCode === this.code())?.missions ?? []),
+      error: () => {},
     });
   }
 }
