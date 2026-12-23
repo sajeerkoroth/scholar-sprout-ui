@@ -63,13 +63,17 @@ describe('School book for a parent (#119)', () => {
     save();
     const book = http.expectOne({ method: 'PUT', url: MATHS });
     expect(book.request.body).toEqual({ publisher: 'Acme Books', book: 'Acme Maths' });
+    // Nothing can change until the save is over, so "Saved" is always about what is shown.
     expect(el().querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(true);
+    expect(el().querySelector<HTMLFieldSetElement>('fieldset')!.disabled).toBe(true);
+    expect(select()!.disabled).toBe(true);
     book.flush(SAVED);
     const current = http.expectOne({ method: 'PUT', url: `${MATHS}/current-chapter` });
     expect(current.request.body).toEqual({ chapterCode: 'ACME.AM5.C02' });
     current.flush(SAVED);
     f.detectChanges();
     expect(el().querySelector('[role=status]')!.textContent).toContain('Saved');
+    expect(el().querySelector<HTMLFieldSetElement>('fieldset')!.disabled).toBe(false);
   });
 
   it('opens on the saved book and chapter; another book starts with no chapter', () => {

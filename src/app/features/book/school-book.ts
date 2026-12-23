@@ -28,7 +28,7 @@ const NONE = '';
         <p class="muted">{{ childLabel(kid.grade) }}</p>
         <form (submit)="save($event)">
           <h2>Maths</h2>
-          <fieldset class="books">
+          <fieldset class="books" [disabled]="saving()">
             <legend>Which textbook does the school use?</legend>
             <ul class="plain">
               @for (b of books(); track b.key) {
@@ -49,7 +49,7 @@ const NONE = '';
           </fieldset>
           @if (book()) {
             <label class="field">Which chapter is the class on?
-              <select name="chapter" (change)="choose($event)">
+              <select name="chapter" [disabled]="saving()" (change)="choose($event)">
                 <option value="" [selected]="!chapter()">Not sure yet</option>
                 @for (c of chapters(); track c.code) {
                   <option [value]="c.code" [selected]="chapter() === c.code">{{ c.number }}. {{ c.title }}</option>
