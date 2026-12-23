@@ -12,10 +12,27 @@
       <label class="field">Exam date
         <input name="date" type="date" [min]="today" [value]="loadedDate()" (input)="date.set(text($event))" />
       </label>
+      @if (books().length > 1) {
+        <fieldset class="books">
+          <legend>Which textbook does the school use?</legend>
+          <ul class="plain">
+            @for (b of books(); track b.key) {
+              <li class="pick">
+                <label>
+                  <input type="radio" name="book" [value]="b.key" [checked]="book() === b.key" (change)="book.set(b.key)" />
+                  <span>{{ b.name }}<br /><span class="muted small">{{ b.publisher }}</span></span>
+                </label>
+              </li>
+            }
+          </ul>
+        </fieldset>
+      } @else if (books()[0]; as only) {
+        <p>Textbook: <strong>{{ only.name }}</strong> <span class="muted">({{ only.publisher }})</span></p>
+      }
       @if (chapters().length) {
         <fieldset>
           <legend>Chapters in the exam</legend>
-          <p class="muted" aria-live="polite">{{ chosen().size }} of {{ chapters().length }} chosen</p>
+          <p class="muted" aria-live="polite">{{ picked().length }} of {{ chapters().length }} chosen</p>
           <p><button type="button" class="secondary" (click)="toggleAll()">
             {{ allChosen() ? 'Clear all' : 'Choose all' }}
           </button></p>
@@ -26,8 +43,10 @@
                   <input type="checkbox" [checked]="chosen().has(c.code)" (change)="toggle(c.code)" />
                   <span>{{ c.number }}. {{ c.title }}<br /><span class="muted small">{{ c.book }}</span></span>
                 </label>
-                <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
-                   [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
+                @if (c.sourceUrl) {
+                  <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+                     [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
+                }
               </li>
             }
           </ul>

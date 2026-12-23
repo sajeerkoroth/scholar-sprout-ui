@@ -126,9 +126,10 @@ export interface paths {
         };
         /**
          * The textbook chapters of one grade and subject (any signed-in user)
-         * @description NCERT chapters imported with the content pack, in book and chapter order. Only chapters of exactly this
+         * @description Chapters of every textbook imported with the content pack: NCERT first, then other publishers, each in book and
+         *     chapter order. A grade may have more than one book for a subject. Only chapters of exactly this
          *     grade are listed, and retired chapters are left out. Outcomes and activities are in our own words; the
-         *     textbook itself is only linked. Empty when the imported pack has no chapters for this grade and subject.
+         *     textbook itself is only linked, when it has a free official PDF. Empty when the imported pack has no chapters for this grade and subject.
          */
         get: operations["listChapters"];
         put?: never;
@@ -829,6 +830,11 @@ export interface components {
              */
             code: string;
             /**
+             * @description Who publishes the book, to show with its name
+             * @example NCERT
+             */
+            publisher: string;
+            /**
              * @description Book name to show
              * @example Maths Mela
              */
@@ -838,9 +844,9 @@ export interface components {
             title: string;
             /**
              * Format: uri
-             * @description The official chapter PDF on ncert.nic.in
+             * @description The official chapter PDF on ncert.nic.in; absent for books with no free official PDF
              */
-            sourceUrl: string;
+            sourceUrl?: string;
             /** @description What the child learns in this chapter */
             outcomes: components["schemas"]["ChapterOutcome"][];
             /** @description Chapter work the app cannot test, to do at home */
@@ -914,15 +920,20 @@ export interface components {
         ChapterProgress: {
             /** @example NCERT.MM5.C02 */
             code: string;
+            /**
+             * @description Who publishes the book, to show with its name
+             * @example NCERT
+             */
+            publisher: string;
             /** @example Maths Mela */
             book: string;
             number: number;
             title: string;
             /**
              * Format: uri
-             * @description The official chapter PDF on ncert.nic.in
+             * @description The official chapter PDF on ncert.nic.in; absent for books with no free official PDF
              */
-            sourceUrl: string;
+            sourceUrl?: string;
             progress?: components["schemas"]["ExamProgress"];
             /**
              * @description Parent endpoints only, and only until the exam date of an ACTIVE season has passed (docs#65); absent when
@@ -1725,7 +1736,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The chapters, by book then chapter number */
+            /** @description The chapters, NCERT first, by book then chapter number */
             200: {
                 headers: {
                     [name: string]: unknown;
