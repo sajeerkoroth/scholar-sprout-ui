@@ -84,7 +84,7 @@
       }
       @if (catalog(); as catalog) {
         <app-review-list [catalog]="catalog" [mastery]="mastery()" [powerUp]="shownPowerUp()" />
-        @if (book() && !exams()?.examMode) {
+        @if (book() && exams()?.examMode === false) {
           <a class="exam" routerLink="/my-book">My book</a>
           <button type="button" class="secondary topics" [attr.aria-expanded]="topicsOpen()"
                   (click)="topicsOpen.set(!topicsOpen())">All topics</button>

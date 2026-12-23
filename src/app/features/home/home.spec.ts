@@ -434,6 +434,18 @@ describe('Home (S4 Today)', () => {
       expect(el.querySelector('app-skill-list')).not.toBeNull();
     });
 
+    it('offers the full list without All topics when the exams cannot be read again', () => {
+      const f = open({ currentChapter: CURRENT }, path(mission(1, false)), { examMode: true, questToday: 'DONE', seasons: [] });
+      document.dispatchEvent(new Event('visibilitychange'));
+      http.expectOne('/api/v1/me/books').flush([]);
+      http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.textContent).toContain('did not load');
+      expect(el.textContent).not.toContain('All topics');
+      expect(el.querySelector('app-skill-list')).not.toBeNull();
+    });
+
     it('is Home as before when the book cannot be read', () => {
       const el = open(null, null).nativeElement as HTMLElement;
       expect(links(el)).toEqual(['Start /play/mix']);

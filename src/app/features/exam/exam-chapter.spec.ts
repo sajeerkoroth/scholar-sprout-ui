@@ -147,6 +147,27 @@ describe('Exam chapter for a child (#66)', () => {
       expect(practise(el)).toBeUndefined();
     });
 
+    it('opens an exam chapter without the book when it takes too long', () => {
+      vi.useFakeTimers();
+      try {
+        const f = TestBed.createComponent(ExamChapter);
+        f.componentRef.setInput('code', 'NCERT.TB5.C01');
+        f.detectChanges();
+        http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+        http.expectOne('/api/v1/me/exam-seasons').flush(overview);
+        const slow = http.expectOne('/api/v1/me/books');
+        f.detectChanges();
+        expect(f.nativeElement.textContent).toContain('Loading');
+        vi.advanceTimersByTime(4000);
+        expect(slow.cancelled).toBe(true);
+        http.expectOne('/api/v1/me/missions').flush({ doneToday: false, chapters: [] });
+        f.detectChanges();
+        expect(f.nativeElement.querySelector('h1').textContent).toBe('Chapter one');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('offers Try again for any other chapter when the book cannot be read', () => {
       const el = open('NCERT.TB5.C02', undefined, null);
       expect(el.querySelector('[role=alert]')).not.toBeNull();

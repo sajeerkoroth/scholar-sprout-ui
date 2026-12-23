@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, of, switchMap, timeout } from 'rxjs';
 import { BookService } from '../../core/api/book.service';
 import { ChapterProgress, ExamService } from '../../core/api/exam.service';
 import { MissionService, MissionSummary } from '../../core/api/mission.service';
@@ -9,6 +9,9 @@ import { GradeBandService } from '../../core/band/grade-band.service';
 import { MissionPath } from '../mission/mission-path';
 import { ChapterStars } from './chapter-stars';
 import { failText } from './exam-text';
+
+/** An exam chapter does not wait longer than this for the child's book. */
+const BOOK_WAIT_MS = 4000;
 
 /**
  * One chapter of the child's exam (docs#66) or school book (docs#121). In the book it has Practise and "We're on this
@@ -104,8 +107,8 @@ export class ExamChapter implements OnInit {
     this.error.set(null);
     this.band.load().pipe(switchMap(() => forkJoin({
       o: this.api.getMine(),
-      // An exam chapter still opens when the book cannot be read.
-      book: this.bookApi.mine().pipe(catchError((e: { status: number }) => of({ failed: e.status }))),
+      // An exam chapter still opens when the book cannot be read, or not in time.
+      book: this.bookApi.mine().pipe(timeout(BOOK_WAIT_MS), catchError((e: { status?: number }) => of({ failed: e.status ?? 0 }))),
     })), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ o, book }) => {
         const mine = book && 'chapters' in book ? book.chapters.find((c) => c.code === this.code()) : undefined;
