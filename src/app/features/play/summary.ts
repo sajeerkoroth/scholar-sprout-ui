@@ -58,7 +58,7 @@ export class Summary {
   protected readonly isMission = computed(() => this.summary().kind === 'MISSION');
   protected readonly title = computed(() =>
     !this.summary().complete ? 'Well done!'
-      : this.isMission() ? 'Mission done!' : this.isQuest() ? 'Quest done!' : 'Daily Mix done!');
+      : this.isMission() ? 'Mission done!' : this.summary().kind === 'BOOK' ? 'Chapter practice done!' : this.isQuest() ? 'Quest done!' : 'Daily Mix done!');
   protected readonly bonusName = computed(() =>
     this.isMission() ? 'mission bonus' : this.isQuest() ? 'bonus for keeping up your quests' : 'Daily Mix bonus');
 

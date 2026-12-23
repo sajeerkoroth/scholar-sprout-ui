@@ -37,29 +37,41 @@
               <a class="start" routerLink="/play/exam">{{ ex.questToday === 'IN_PROGRESS' ? 'Keep going' : 'Start' }}</a>
             }
           </section>
+          @if (book()) {
+            <a class="exam" routerLink="/my-book">My book</a>
+          }
           @for (s of comingExams(); track s.subject) {
             <section [attr.aria-label]="subjectLabel[s.subject] + ' chapters'">
               <h2>{{ subjectLabel[s.subject] }} chapters</h2>
-              <ul class="chapters">
-                @for (c of s.chapters; track c.code) {
-                  <li>
-                    <a [routerLink]="['/chapter', c.code]">
-                      <span class="title">{{ c.number }}. {{ c.title }}</span>
-                      @if (c.progress !== undefined) {
-                        <app-chapter-stars [progress]="c.progress" />
-                      } @else {
-                        <span class="muted">Use your book</span>
-                      }
-                      @if (c.readyAt) {
-                        <span class="ready">🏅 Chapter ready</span>
-                      }
-                    </a>
-                  </li>
-                }
-              </ul>
+              <app-chapter-list [chapters]="s.chapters" />
             </section>
           }
         } @else {
+          @if (book()) {
+            <section class="mix learn" aria-labelledby="book-title">
+              <h2 id="book-title">My book</h2>
+              @if (bookChapter(); as c) {
+                <p class="when">{{ c.number }}. {{ c.title }}</p>
+                @if (c.progress !== undefined) {
+                  <p><app-chapter-stars [progress]="c.progress" /></p>
+                }
+                <div class="two">
+                  @if (learnLink(); as link) {
+                    <a class="start" [routerLink]="link">Learn</a>
+                  }
+                  @if (c.skillsInApp > 0) {
+                    <a class="start" [routerLink]="['/play/chapter', c.code]">Practise</a>
+                  }
+                </div>
+                @if (!learnLink() && !c.skillsInApp) {
+                  <p>Use your book for this chapter.</p>
+                }
+              } @else {
+                <p>Which chapter is your class on?</p>
+                <a class="start" routerLink="/my-book">Choose</a>
+              }
+            </section>
+          }
           <section class="mix" aria-labelledby="mix-title">
             <h2 id="mix-title">Daily Mix</h2>
             <p>Today's practice, picked for you.</p>
@@ -72,6 +84,11 @@
       }
       @if (catalog(); as catalog) {
         <app-review-list [catalog]="catalog" [mastery]="mastery()" [powerUp]="shownPowerUp()" />
+        @if (book() && !exams()?.examMode) {
+          <a class="exam" routerLink="/my-book">My book</a>
+          <button type="button" class="secondary topics" [attr.aria-expanded]="topicsOpen()"
+                  (click)="topicsOpen.set(!topicsOpen())">All topics</button>
+        }
       }
     }
 
@@ -119,7 +136,7 @@
     @if (loading()) {
       <p class="muted">Loading…</p>
     }
-    @if (catalog(); as catalog) {
+    @if (topicsShown() && catalog(); as catalog) {
       <app-skill-list [catalog]="catalog" [mastery]="mastery()" />
     }
     @if (error(); as error) {

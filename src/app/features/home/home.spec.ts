@@ -35,7 +35,10 @@ describe('Home (S4 Today)', () => {
   /** Missions are read only in exam mode; a null body is a failed read. */
   const missions = (body: object | null = NO_MISSIONS) =>
     http.expectOne('/api/v1/me/missions').flush(body, body ? {} : { status: 500, statusText: 'Error' });
+  /** The child's book list; empty for a child without one. */
+  const noBook = () => http.expectOne('/api/v1/me/books').flush([]);
   const exams = (body: { examMode: boolean; [k: string]: unknown } = NO_EXAM, mine: object | null = NO_MISSIONS) => {
+    noBook();
     http.expectOne('/api/v1/me/exam-seasons').flush(body);
     if (body.examMode) missions(mine);
   };
@@ -203,7 +206,8 @@ describe('Home (S4 Today)', () => {
       const f = openHome();
       exams({ examMode: true, questToday: 'DONE', seasons: [] });
       document.dispatchEvent(new Event('visibilitychange'));
-      http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
+      http.match('/api/v1/me/books').forEach((r) => r.flush([]));
+        http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
       f.detectChanges();
       const el = f.nativeElement as HTMLElement;
       expect(el.textContent).not.toContain('quest is done');
@@ -246,6 +250,7 @@ describe('Home (S4 Today)', () => {
         const f = openHome();
         exams(QUEST, { ...PATH, doneToday: true });
         document.dispatchEvent(new Event('visibilitychange'));
+        http.match('/api/v1/me/books').forEach((r) => r.flush([]));
         http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
         f.detectChanges();
         const el = f.nativeElement as HTMLElement;
@@ -265,7 +270,8 @@ describe('Home (S4 Today)', () => {
 
     it('offers no Daily Mix when exam mode cannot be read, and tries again', () => {
       const f = openHome();
-      http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 500, statusText: 'Error' });
+      http.match('/api/v1/me/books').forEach((r) => r.flush([]));
+        http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 500, statusText: 'Error' });
       f.detectChanges();
       const el = f.nativeElement as HTMLElement;
       expect(el.querySelector('a.start')).toBeNull();
@@ -294,6 +300,7 @@ describe('Home (S4 Today)', () => {
       http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
       const answer = (url: string, body: object | null) =>
         http.expectOne(url).flush(body, body ? {} : { status: 500, statusText: 'Error' });
+      noBook();
       answer('/api/v1/me/exam-seasons', exam);
       if (exam && 'examMode' in exam && exam.examMode) missions();
       answer('/api/v1/me/mastery', mastery);
@@ -348,6 +355,90 @@ describe('Home (S4 Today)', () => {
       const el = open(NO_EXAM, null, null);
       expect(el.textContent).not.toContain('To review');
       expect(el.querySelectorAll('app-skill-list li')).toHaveLength(2);
+    });
+  });
+
+  describe('My book (#121)', () => {
+    const CURRENT = { code: 'NCERT.TB5.C02', number: 2, title: 'Chapter 2' };
+    const chapter = (n: number, extra: object = {}) => ({
+      code: `NCERT.TB5.C0${n}`, publisher: 'NCERT', book: 'Test Book', number: n, title: `Chapter ${n}`, outcomes: [],
+      notInApp: [], progress: 40, skillsMastered: 0, skillsInApp: 2, ...extra,
+    });
+    const mission = (n: number, done: boolean) =>
+      ({ code: `NCERT.TB5.C02.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done });
+    const path = (...missions: object[]) => ({ doneToday: false, chapters: [{ chapterCode: 'NCERT.TB5.C02', missions }] });
+    /** `book` null: the book itself cannot be read. */
+    const open = (book: object | null, mine: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM) => {
+      const f = TestBed.createComponent(Home);
+      f.detectChanges();
+      http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+      http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [{ code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 5 }] });
+      http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('app-skill-list')).toBeNull(); // not shown and taken away again
+      const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
+      http.expectOne('/api/v1/me/books').flush([base]);
+      http.expectOne('/api/v1/me/books/MATHS').flush(book && { ...base, chapters: [chapter(1), chapter(2)], ...book },
+        book ? {} : { status: 500, statusText: 'Error' });
+      http.expectOne('/api/v1/me/exam-seasons').flush(exam);
+      if (mine) missions(mine);
+      http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+      http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+      f.detectChanges();
+      http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+      f.detectChanges();
+      return f;
+    };
+    const links = (el: HTMLElement) =>
+      [...el.querySelectorAll('a.start, a.exam')].map((a) => `${a.textContent!.trim()} ${a.getAttribute('href')}`);
+
+    it('opens on the current chapter, then the Daily Mix and My book; All topics opens the full list', () => {
+      const f = open({ currentChapter: CURRENT }, path(mission(1, true), mission(2, false)));
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('.learn')!.textContent).toContain('2. Chapter 2');
+      expect(links(el)).toEqual(['Learn /mission/NCERT.TB5.C02.M2', 'Practise /play/chapter/NCERT.TB5.C02',
+        'Start /play/mix', 'My book /my-book']);
+      expect(el.querySelector('app-skill-list')).toBeNull();
+      const topics = [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'All topics')!;
+      expect(topics.getAttribute('aria-expanded')).toBe('false');
+      topics.click();
+      f.detectChanges();
+      expect(topics.getAttribute('aria-expanded')).toBe('true');
+      expect(el.querySelector('app-skill-list')!.textContent).toContain('Skill one');
+    });
+
+    it('sends Learn to the chapter when its missions are all done, and leaves it out when there are none', () => {
+      let el = open({ currentChapter: CURRENT }, path(mission(1, true))).nativeElement as HTMLElement;
+      expect(links(el)[0]).toBe('Learn /chapter/NCERT.TB5.C02');
+      el = open({ currentChapter: CURRENT }, NO_MISSIONS).nativeElement;
+      expect(links(el)[0]).toBe('Practise /play/chapter/NCERT.TB5.C02');
+    });
+
+    it('points to the paper book when the app has nothing for the chapter', () => {
+      const none = chapter(2, { progress: undefined, skillsInApp: 0 });
+      const el = open({ currentChapter: CURRENT, chapters: [none] }, NO_MISSIONS).nativeElement as HTMLElement;
+      expect(el.querySelector('.learn')!.textContent).toContain('Use your book for this chapter');
+      expect(links(el)).toEqual(['Start /play/mix', 'My book /my-book']);
+    });
+
+    it('asks which chapter the class is on when none is set', () => {
+      const el = open({}, null).nativeElement as HTMLElement;
+      expect(el.querySelector('.learn')!.textContent).toContain('Which chapter is your class on?');
+      expect(links(el)).toEqual(['Choose /my-book', 'Start /play/mix', 'My book /my-book']);
+    });
+
+    it('keeps the quest first in exam mode, with My book right below', () => {
+      const el = open({ currentChapter: CURRENT }, path(mission(1, false)),
+        { examMode: true, questToday: 'NOT_STARTED', seasons: [] }).nativeElement as HTMLElement;
+      expect(links(el)).toEqual(['Start /play/exam', 'My book /my-book']);
+      expect(el.querySelector('app-skill-list')).not.toBeNull();
+    });
+
+    it('is Home as before when the book cannot be read', () => {
+      const el = open(null, null).nativeElement as HTMLElement;
+      expect(links(el)).toEqual(['Start /play/mix']);
+      expect(el.querySelector('app-skill-list')).not.toBeNull();
+      expect(el.textContent).not.toMatch(/My book|All topics/);
     });
   });
 

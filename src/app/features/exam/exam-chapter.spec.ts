@@ -45,17 +45,28 @@ describe('Exam chapter for a child (#66)', () => {
       { chapterCode: 'NCERT.TB5.C01', missions: [mission(1, true), mission(2, false), mission(3, false)] },
     ],
   };
-  /** A null body is a failed read of the missions. */
-  const open = (code: string, missions: object | null = { doneToday: false, chapters: [] }) => {
+  const BOOK = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
+  const bookChapter = (n: number, extra: object = {}) => ({
+    code: `NCERT.TB5.C0${n}`, publisher: 'NCERT', book: 'Test Book', number: n, title: `Book chapter ${n}`, progress: 20,
+    skillsMastered: 0, skillsInApp: 2, notInApp: [], outcomes: [], ...extra,
+  });
+  let detect: () => void;
+  /** A null `missions` or `book` is a failed read; no `book` is a child who follows none. */
+  const open = (code: string, missions: object | null = { doneToday: false, chapters: [] }, book?: object | null) => {
     const f = TestBed.createComponent(ExamChapter);
     f.componentRef.setInput('code', code);
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+    http.expectOne('/api/v1/me/books').flush(book === undefined ? [] : [BOOK]);
+    if (book !== undefined) {
+      http.expectOne('/api/v1/me/books/MATHS').flush(book, book ? {} : { status: 500, statusText: 'Error' });
+    }
     http.expectOne('/api/v1/me/exam-seasons').flush(overview);
-    if (code === 'NCERT.TB5.C01') {
+    if (code === 'NCERT.TB5.C01' || (book && code === 'NCERT.TB5.C02')) {
       http.expectOne('/api/v1/me/missions').flush(missions, missions ? {} : { status: 500, statusText: 'Error' });
     }
     f.detectChanges();
+    detect = () => f.detectChanges();
     return f.nativeElement as HTMLElement;
   };
 
@@ -92,5 +103,54 @@ describe('Exam chapter for a child (#66)', () => {
   it('goes Home when the chapter is not in the exam', () => {
     open('NCERT.TB5.C99');
     expect(go).toEqual(['/']);
+  });
+
+  describe('in the school book (#121)', () => {
+    const practise = (el: HTMLElement) => el.querySelector('a[href^="/play/chapter/"]')?.getAttribute('href');
+    const button = (el: HTMLElement) => [...el.querySelectorAll('button')].find((b) => b.textContent!.includes("We're on this chapter"));
+
+    it('opens a chapter that is in no exam, with Practise', () => {
+      const el = open('NCERT.TB5.C02', undefined, { ...BOOK, chapters: [bookChapter(1), bookChapter(2)] });
+      expect(go).toEqual([]);
+      expect(el.querySelector('h1')?.textContent).toBe('Book chapter 2');
+      expect(practise(el)).toBe('/play/chapter/NCERT.TB5.C02');
+    });
+
+    it('sets the chapter the class is on', () => {
+      const el = open('NCERT.TB5.C02', undefined, { ...BOOK, chapters: [bookChapter(2)] });
+      button(el)!.click();
+      const fail = http.expectOne({ method: 'PUT', url: '/api/v1/me/books/MATHS/current-chapter' });
+      expect(fail.request.body).toEqual({ chapterCode: 'NCERT.TB5.C02' });
+      fail.flush(null, { status: 503, statusText: 'Error' });
+      detect();
+      expect(el.querySelector('[role=alert]')?.textContent).toContain('try again');
+      button(el)!.click();
+      http.expectOne({ method: 'PUT', url: '/api/v1/me/books/MATHS/current-chapter' }).flush(BOOK);
+      detect();
+      expect(el.textContent).toContain('Our class is here');
+      expect(el.querySelector('[role=alert]')).toBeNull();
+      expect(button(el)).toBeUndefined();
+    });
+
+    it('offers no Practise when the app has no questions for the chapter', () => {
+      const none = bookChapter(2, { progress: undefined, skillsInApp: 0 });
+      const el = open('NCERT.TB5.C02', undefined, {
+        ...BOOK, currentChapter: { code: none.code, number: 2, title: none.title }, chapters: [none] });
+      expect(practise(el)).toBeUndefined();
+      expect(el.textContent).toContain('Use your book for this chapter');
+      expect(el.textContent).toContain('Our class is here');
+    });
+
+    it('still opens an exam chapter when the book cannot be read', () => {
+      const el = open('NCERT.TB5.C01', undefined, null);
+      expect(el.querySelector('h1')?.textContent).toBe('Chapter one');
+      expect(practise(el)).toBeUndefined();
+    });
+
+    it('offers Try again for any other chapter when the book cannot be read', () => {
+      const el = open('NCERT.TB5.C02', undefined, null);
+      expect(el.querySelector('[role=alert]')).not.toBeNull();
+      expect(go).toEqual([]);
+    });
   });
 });

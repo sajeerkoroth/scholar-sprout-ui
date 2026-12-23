@@ -2,7 +2,8 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } 
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { catchError, map, of, switchMap, timeout } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
+import { BookProgress, BookService } from '../../core/api/book.service';
 import { ContentService, ItemPreview, ItemSummary } from '../../core/api/content.service';
 import { ExamOverview, ExamService } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
@@ -11,6 +12,7 @@ import { Me, MeService } from '../../core/api/me.service';
 import { MissionOverview, MissionService } from '../../core/api/mission.service';
 import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
+import { ChapterList } from '../exam/chapter-list';
 import { ChapterStars } from '../exam/chapter-stars';
 import { examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
 import { PointsBar } from '../points-bar/points-bar';
@@ -19,8 +21,8 @@ import { DiagramSamples } from '../items/diagram-samples';
 import { ReviewList } from '../review/review-list';
 import { SkillList } from '../skills/skill-list';
 
-/** The quest does not wait longer than this for the missions. */
-const MISSIONS_WAIT_MS = 4000;
+/** Today's practice does not wait longer than this for the child's book, nor for the missions. */
+const EXTRAS_WAIT_MS = 4000;
 
 /**
  * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, a "To review" group (docs#54:
@@ -30,13 +32,15 @@ const MISSIONS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
+ * a child with a school book sees its current chapter first, then the Daily Mix, My book and All topics (docs#121); in
+ * exam mode the quest stays first, with My book below it;
  * a parent picks one of their children to see that child's skills and open their school book (docs#119) and exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, ChapterStars, ReviewList],
+  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, ChapterList, ChapterStars, ReviewList],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -51,6 +55,7 @@ export class Home {
   private readonly masteryApi = inject(MasteryService);
   private readonly examApi = inject(ExamService);
   private readonly missionApi = inject(MissionService);
+  private readonly bookApi = inject(BookService);
   private readonly router = inject(Router);
 
   protected readonly isAuthenticated = toSignal(
@@ -80,7 +85,25 @@ export class Home {
     const today = examToday();
     return (this.exams()?.seasons.find((s) => s.status === 'ACTIVE')?.subjects ?? []).filter((s) => s.examDate >= today);
   });
-  /** Chapter missions, read in exam mode only; null when there are none to offer or they cannot be read. */
+  /** The child's school book; null when they follow none or it cannot be read, and Home is then as without one. */
+  protected readonly book = signal<BookProgress | null>(null);
+  /** The chapter the class is on. */
+  protected readonly bookChapter = computed(() => {
+    const b = this.book();
+    return b?.chapters.find((c) => c.code === b.currentChapter?.code) ?? null;
+  });
+  /** Learn: the chapter's next mission, or its page when all are done; null when it has no missions. */
+  protected readonly learnLink = computed(() => {
+    const code = this.bookChapter()?.code;
+    const missions = this.missions()?.chapters.find((c) => c.chapterCode === code)?.missions ?? [];
+    const next = missions.find((m) => !m.done);
+    return next ? ['/mission', next.code] : missions.length ? ['/chapter', code] : null;
+  });
+  protected readonly topicsOpen = signal(false);
+  /** A child with a book opens the full list with All topics. It waits for the book, so it does not come and go. */
+  protected readonly topicsShown = computed(() => !this.isStudent() || this.examsFailed()
+    || (!!this.exams() && (!this.book() || this.exams()!.examMode || this.topicsOpen())));
+  /** Chapter missions, read in exam mode or for a book's current chapter; null when there are none to offer or they cannot be read. */
   private readonly missions = signal<MissionOverview | null>(null);
   /** "Learn first": the mission the API says is next, until one is done today. */
   protected readonly nextMission = computed(() => {
@@ -161,10 +184,12 @@ export class Home {
   protected loadExams() {
     this.examsFailed.set(false);
     // Both are shown together, so "Learn first" never pushes the quest's button down under a finger.
-    this.examApi.getMine().pipe(switchMap((exams) => (exams.examMode ? this.readMissions() : of(null)).pipe(
-      map((missions) => ({ exams, missions })),
-    ))).subscribe({
-      next: ({ exams, missions }) => {
+    forkJoin({ exams: this.examApi.getMine(), book: this.readBook() }).pipe(switchMap(({ exams, book }) =>
+      (exams.examMode || book?.currentChapter ? this.readMissions() : of(null)).pipe(
+        map((missions) => ({ exams, book, missions })),
+      ))).subscribe({
+      next: ({ exams, book, missions }) => {
+        this.book.set(book);
         this.missions.set(missions);
         this.exams.set(exams);
       },
@@ -179,7 +204,12 @@ export class Home {
 
   /** Missions are an extra on Home: when they cannot be read, the quest shows without them. */
   private readMissions() {
-    return this.missionApi.getMine().pipe(timeout(MISSIONS_WAIT_MS), catchError(() => of(null)));
+    return this.missionApi.getMine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
+  }
+
+  /** So is the book: without it the child sees Home as it was before book mode. */
+  private readBook() {
+    return this.bookApi.mine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
   }
 
   /** An installed app can stay open overnight: back on screen, "done for today" (quest or mission) is read again. */

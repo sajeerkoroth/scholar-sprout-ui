@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { BookService } from '../../core/api/book.service';
 import { ChapterProgress, ExamService } from '../../core/api/exam.service';
 import { MissionService, MissionSummary } from '../../core/api/mission.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
@@ -10,7 +11,8 @@ import { ChapterStars } from './chapter-stars';
 import { failText } from './exam-text';
 
 /**
- * One chapter of the child's exam (docs#66): its mission path when it has one (docs#107), stars, the
+ * One chapter of the child's exam (docs#66) or school book (docs#121). In the book it has Practise and "We're on this
+ * chapter", with or without an exam. The rest is the same for both: its mission path when it has one (docs#107), stars, the
  * "Chapter ready" badge, what they learn and the official NCERT PDF. The PDF is the one external link a child sees (DECISIONS, Exam Prep: link the official chapter PDFs).
  */
 @Component({
@@ -34,6 +36,19 @@ import { failText } from './exam-text';
         } @else {
           <p>Use your book for this chapter.</p>
         }
+        @if (inBook()) {
+          @if (c.skillsInApp > 0) {
+            <a class="button book" [routerLink]="['/play/chapter', c.code]">Practise</a>
+          }
+          @if (current()) {
+            <p class="here" role="status">📍 Our class is here</p>
+          } @else {
+            <button type="button" class="secondary book" [disabled]="saving()" (click)="setCurrent()">📍 We're on this chapter</button>
+          }
+          @if (saveError(); as text) {
+            <p class="error" role="alert">{{ text }}</p>
+          }
+        }
         @if (c.outcomes.length) {
           <h2>What you learn</h2>
           <ul>
@@ -43,7 +58,7 @@ import { failText } from './exam-text';
           </ul>
         }
         @if (c.sourceUrl) {
-          <a class="button book" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+          <a class="button book pdf-link" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
              [attr.aria-label]="'Open the NCERT book chapter, ' + c.title + ' (PDF, opens in a new tab)'">📖 Open the book chapter ↗</a>
         }
       } @else if (error()) {
@@ -57,11 +72,13 @@ import { failText } from './exam-text';
   styleUrl: './exam.scss',
   styles: `
     .back { min-height: var(--ss-tap); }
-    .book { width: 100%; min-height: var(--ss-tap); margin-top: 1.5rem; }
+    .book { width: 100%; min-height: var(--ss-tap); margin-top: 1rem; }
+    .here { margin-top: 1rem; font-weight: 700; color: var(--ss-blue); }
   `,
 })
 export class ExamChapter implements OnInit {
   private readonly api = inject(ExamService);
+  private readonly bookApi = inject(BookService);
   private readonly missionApi = inject(MissionService);
   private readonly band = inject(GradeBandService);
   private readonly router = inject(Router);
@@ -72,6 +89,11 @@ export class ExamChapter implements OnInit {
 
   protected readonly chapter = signal<ChapterProgress | null>(null);
   protected readonly missions = signal<MissionSummary[]>([]);
+  /** Whether this is a chapter of the child's school book, and the one the class is on. */
+  protected readonly inBook = signal(false);
+  protected readonly current = signal(false);
+  protected readonly saving = signal(false);
+  protected readonly saveError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
 
   ngOnInit() {
@@ -80,20 +102,45 @@ export class ExamChapter implements OnInit {
 
   protected load() {
     this.error.set(null);
-    this.band.load().pipe(switchMap(() => this.api.getMine()), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (o) => {
+    this.band.load().pipe(switchMap(() => forkJoin({
+      o: this.api.getMine(),
+      // An exam chapter still opens when the book cannot be read.
+      book: this.bookApi.mine().pipe(catchError((e: { status: number }) => of({ failed: e.status }))),
+    })), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ o, book }) => {
+        const mine = book && 'chapters' in book ? book.chapters.find((c) => c.code === this.code()) : undefined;
         const chapter = o.seasons.filter((s) => s.status === 'ACTIVE').flatMap((s) => s.subjects)
-          .flatMap((s) => s.chapters).find((c) => c.code === this.code());
+          .flatMap((s) => s.chapters).find((c) => c.code === this.code()) ?? mine;
         if (chapter) {
+          this.inBook.set(!!mine);
+          this.current.set(!!book && 'chapters' in book && book.currentChapter?.code === this.code());
           this.chapter.set(chapter);
           this.loadMissions();
-        } else this.router.navigateByUrl('/');
+        } else if (book && 'failed' in book) this.fail(book.failed);
+        else this.router.navigateByUrl('/');
+      },
+      error: (e) => this.fail(e.status),
+    });
+  }
+
+  protected setCurrent() {
+    this.saving.set(true);
+    this.saveError.set(null);
+    this.bookApi.setMyChapter(this.code()).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.saving.set(false);
+        this.current.set(true);
       },
       error: (e) => {
-        if ([401, 403, 404].includes(e.status)) this.router.navigateByUrl('/');
-        else this.error.set(failText(e.status));
+        this.saving.set(false);
+        this.saveError.set(failText(e.status));
       },
     });
+  }
+
+  private fail(status: number) {
+    if ([401, 403, 404].includes(status)) this.router.navigateByUrl('/');
+    else this.error.set(failText(status));
   }
 
   /** Missions are an extra: when they cannot be read, the page shows the rest. */
