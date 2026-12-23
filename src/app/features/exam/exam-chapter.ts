@@ -58,7 +58,7 @@ import { failText } from './exam-text';
           </ul>
         }
         @if (c.sourceUrl) {
-          <a class="button book pdf-link" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+          <a class="button book" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
              [attr.aria-label]="'Open the NCERT book chapter, ' + c.title + ' (PDF, opens in a new tab)'">📖 Open the book chapter ↗</a>
         }
       } @else if (error()) {
