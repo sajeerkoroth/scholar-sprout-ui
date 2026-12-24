@@ -1,18 +1,36 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
+import { of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ExamSubjectName } from './exam.service';
 import { components } from './schema';
 
 /** Types come from the API's OpenAPI spec (npm run api:types); never written by hand. */
 export type ChildBook = components['schemas']['ChildBook'];
+export type BookProgress = components['schemas']['BookProgress'];
 export type ChildBookInput = components['schemas']['ChildBookInput'];
 export type CurrentChapterInput = components['schemas']['CurrentChapterInput'];
 
-/** The school textbook a child follows in a subject (docs#118). */
+/** Book mode starts with Maths. */
+const MY_SUBJECT: ExamSubjectName = 'MATHS';
+
+/** The school textbook a child follows in a subject (docs#118): as the parent sets it and as the child sees it. */
 @Injectable({ providedIn: 'root' })
 export class BookService {
   private readonly http = inject(HttpClient);
+  private readonly me = `${environment.apiBaseUrl}/me/books`;
+
+  /** STUDENT: their Maths book with the progress of every chapter (docs#120), or null when they follow none. */
+  mine() {
+    return this.http.get<ChildBook[]>(this.me).pipe(switchMap((books) => books.some((b) => b.subject === MY_SUBJECT)
+      ? this.http.get<BookProgress>(`${this.me}/${MY_SUBJECT}`) : of(null)));
+  }
+
+  /** STUDENT: "We're on this chapter". */
+  setMyChapter(chapterCode: string) {
+    return this.http.put<ChildBook>(`${this.me}/${MY_SUBJECT}/current-chapter`,
+      { chapterCode } satisfies CurrentChapterInput);
+  }
 
   /** PARENT: the books of one of their children, one per subject at most. */
   ofChild(childId: string) {
