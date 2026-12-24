@@ -30,7 +30,7 @@ const MISSIONS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
- * a parent picks one of their children to see that child's skills and open their exam prep (docs#65);
+ * a parent picks one of their children to see that child's skills and open their school book (docs#119) and exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
  */
 @Component({

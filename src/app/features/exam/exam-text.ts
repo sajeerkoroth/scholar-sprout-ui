@@ -1,10 +1,20 @@
-import { ExamSubjectName } from '../../core/api/exam.service';
+import { Chapter, ExamSubjectName } from '../../core/api/exam.service';
 
 export const SUBJECT_LABEL: Record<ExamSubjectName, string> = {
   MATHS: 'Maths',
   ENGLISH: 'English',
   SCIENCE: 'Science',
 };
+
+/** A textbook of a grade; `key` tells books apart. */
+export interface Book { key: string; publisher: string; name: string }
+
+export const bookKey = (c: Pick<Chapter, 'publisher' | 'book'>) => `${c.publisher}|${c.book}`;
+
+/** The textbooks these chapters come from, in the order they first appear. */
+export function booksOf(chapters: Pick<Chapter, 'publisher' | 'book'>[]): Book[] {
+  return [...new Map(chapters.map((c) => [bookKey(c), { key: bookKey(c), publisher: c.publisher, name: c.book }])).values()];
+}
 
 export function childLabel(grade: number) {
   return grade === 0 ? 'KG child' : `Grade ${grade} child`;

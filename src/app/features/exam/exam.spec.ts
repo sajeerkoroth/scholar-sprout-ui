@@ -59,8 +59,9 @@ describe('Exam prep for a parent (#65)', () => {
   };
 
   describe('setup', () => {
-    const load = (seasons: object[] = []) => {
+    const load = (seasons: object[] = [], books: object[] | null = []) => {
       open(ExamSetup);
+      http.expectOne(`${URL}/books`).flush(books, books ? {} : { status: 500, statusText: 'Error' });
       http.expectOne(`${URL}/exam-seasons`).flush({ examMode: false, seasons });
       http.expectOne(CHAPTERS).flush([chapter(1), chapter(2)]);
       f.detectChanges();
@@ -115,8 +116,9 @@ describe('Exam prep for a parent (#65)', () => {
 
   describe('textbook choice', () => {
     const acme = (n: number) => ({ ...chapter(n), code: `ACME.AM5.C0${n}`, publisher: 'Acme Books', book: 'A Maths Book', title: `Acme ${n}`, sourceUrl: undefined });
-    const load = (seasons: object[] = []) => {
+    const load = (seasons: object[] = [], books: object[] | null = []) => {
       open(ExamSetup);
+      http.expectOne(`${URL}/books`).flush(books, books ? {} : { status: 500, statusText: 'Error' });
       http.expectOne(`${URL}/exam-seasons`).flush({ examMode: false, seasons });
       http.expectOne(CHAPTERS).flush([chapter(1), chapter(2), acme(1), acme(2)]);
       f.detectChanges();
@@ -161,6 +163,30 @@ describe('Exam prep for a parent (#65)', () => {
     it('starts with the book of the last exam', () => {
       load([season('ARCHIVED', { chapters: [{ ...progress(1), ...acme(1) }] })]);
       expect(radios().map((r) => r.checked)).toEqual([false, true]);
+    });
+
+    const ACME_BOOK = { subject: 'MATHS', publisher: 'Acme Books', book: 'A Maths Book' };
+
+    it('starts with the school book, before that of the last exam (#119)', () => {
+      load([season('ARCHIVED')], [ACME_BOOK]);
+      expect(radios().map((r) => r.checked)).toEqual([false, true]);
+      click(radios()[0]); // another book for this exam only: the school book is not touched
+      click(boxes()[0]);
+      type('input[name=name]', 'Unit test');
+      type('input[name=date]', '2099-01-10');
+      click(button('Start exam season'));
+      expect(http.expectOne({ method: 'POST', url: `${URL}/exam-seasons` }).request.body.subjects[0].chapterCodes)
+        .toEqual(['NCERT.TB5.C01']);
+    });
+
+    it('keeps the book of the active season, whatever the school book is (#119)', () => {
+      load([season('ACTIVE')], [ACME_BOOK]);
+      expect(radios().map((r) => r.checked)).toEqual([true, false]);
+    });
+
+    it('still opens when the school book cannot be read (#119)', () => {
+      load([], null);
+      expect(radios().map((r) => r.checked)).toEqual([true, false]);
     });
 
     it('starts with the same publisher when the child has moved up a grade', () => {

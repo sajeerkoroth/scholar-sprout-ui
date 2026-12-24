@@ -86,6 +86,7 @@
           }
         </div>
         @if (selectedChild(); as id) {
+          <a class="exam" [routerLink]="['/book', id]">School book</a>
           <a class="exam" [routerLink]="['/exam', id]">Exam prep</a>
         }
       } @else {
