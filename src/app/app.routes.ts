@@ -7,6 +7,7 @@ export const routes: Routes = [
   { path: 'play/skill/:code', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'play/mission/:mission', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'play/chapter/:chapter', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
+  { path: 'play/chapter/:chapter/advanced', data: { advanced: true }, loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'mission/:code', loadComponent: () => import('./features/mission/mission').then((m) => m.MissionPage) },
   { path: 'placement', loadComponent: () => import('./features/placement/placement').then((m) => m.Placement) },
   { path: 'play/placement/:subject', loadComponent: () => import('./features/play/play').then((m) => m.Play) },

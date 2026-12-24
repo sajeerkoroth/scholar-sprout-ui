@@ -43,7 +43,8 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'ove
  * and points (S8), then the session summary (S9). The client never decides correctness or points.
  * Routes: /play/mix (Daily Mix), /play/exam (the day's exam quest, docs#66; starting again the same day resumes it),
  * /play/skill/:code (one skill), /play/mission/:mission (the quick check of a chapter mission, docs#107),
- * /play/chapter/:chapter (practice of one chapter of the child's book, docs#121) and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
+ * /play/chapter/:chapter (practice of one chapter of the child's book, docs#121), /play/chapter/:chapter/advanced (its advanced questions, docs#131)
+ * and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
  * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
@@ -76,6 +77,9 @@ export class Play implements OnInit, OnDestroy {
 
   /** Route data of /play/exam. */
   readonly exam = input(false, { transform: booleanAttribute });
+
+  /** Route data of /play/chapter/:chapter/advanced. */
+  readonly advanced = input(false, { transform: booleanAttribute });
 
   protected readonly phase = signal<Phase>('loading');
   protected readonly session = signal<PracticeSession | null>(null);
@@ -169,7 +173,7 @@ export class Play implements OnInit, OnDestroy {
     const code = this.code();
     const missionCode = this.mission();
     const chapterCode = this.chapter();
-    if (chapterCode) return { kind: 'BOOK', chapterCode };
+    if (chapterCode) return { kind: 'BOOK', chapterCode, ...(this.advanced() && { advanced: true }) };
     if (missionCode) return { kind: 'MISSION', missionCode };
     return code ? { kind: 'SKILL', skillCode: code } : { kind: this.exam() ? 'EXAM' : 'DAILY_MIX' };
   }

@@ -787,6 +787,12 @@ export interface paths {
          *     when the chapter's skills have fewer) on its weakest skills, three each in turn, inside the chapter's question
          *     limits. The fourth is a hidden check, as in kind SKILL, when a skill not already asked is Due. Answers earn their
          *     normal points; there is no bonus. Exam mode does not matter.
+         *     With advanced true (docs#131): five of the chapter's advanced questions instead, multi-step ones that are served
+         *     nowhere else, never the same kind twice, starting with kinds the child has not answered
+         *     yet, then those answered longest ago. They ignore the working
+         *     level and have no hidden check. A right answer raises the skill's mastery as a level 5 answer does; a wrong one
+         *     changes nothing. Neither moves the working level, a review date or a Power-up. Points and caps are the usual ones, but
+         *     the 3-wrong points lock is not: advanced answers neither count towards it nor are held back by it.
          *
          *     Adaptive difficulty (docs#14): each item is served at the child's working level for the skill (1–5,
          *     level 1 for a new skill), which carries over from session to session. Two correct answers in a row
@@ -1141,6 +1147,8 @@ export interface components {
             skillsInApp: number;
             /** @description Titles of the chapter's skills the app has no questions for; they count for nothing */
             notInApp: string[];
+            /** @description Whether the chapter has advanced questions (docs#131), so a child whose book it is in can start them */
+            advanced: boolean;
             outcomes: components["schemas"]["OutcomeProgress"][];
         };
         OutcomeProgress: {
@@ -1519,6 +1527,8 @@ export interface components {
              * @example NCERT.MM5.C02
              */
             chapterCode?: string;
+            /** @description Kind BOOK only (docs#131). True asks for the chapter's advanced questions; absent is the same as false */
+            advanced?: boolean;
         };
         /**
          * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16).
@@ -3384,7 +3394,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeSession"];
                 };
             };
-            /** @description Missing skill code (kind SKILL), mission code (kind MISSION) or chapter code (kind BOOK), or a code sent with a kind that does not take it */
+            /** @description Missing skill code (kind SKILL), mission code (kind MISSION) or chapter code (kind BOOK), or a code or advanced sent with a kind that does not take it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3409,7 +3419,8 @@ export interface operations {
              * @description No child profile, or the skill is unknown, retired, above the child's grade or has no playable items
              *     (kind SKILL), or the child has no playable skill at all (kind DAILY_MIX), or the exam's chapters have
              *     none (kind EXAM), or the mission is unknown, retired, above the child's grade or has no playable question
-             *     (kind MISSION), or the chapter is not in a book the child follows or has no playable question (kind BOOK)
+             *     (kind MISSION), or the chapter is not in a book the child follows, has no playable question, or with advanced
+             *     true has no advanced question (kind BOOK)
              */
             404: {
                 headers: {

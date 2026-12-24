@@ -116,6 +116,20 @@ describe('Exam chapter for a child (#66)', () => {
       expect(practise(el)).toBe('/play/chapter/NCERT.TB5.C02');
     });
 
+    it('offers Advanced only for a chapter that has advanced questions (#131)', () => {
+      const advanced = (el: HTMLElement) => el.querySelector('a[href$="/advanced"]');
+      const chapters = [bookChapter(1), bookChapter(2, { advanced: true })];
+      const link = advanced(open('NCERT.TB5.C02', undefined, { ...BOOK, chapters }));
+      expect(link?.textContent).toBe('Advanced');
+      expect(link?.getAttribute('href')).toBe('/play/chapter/NCERT.TB5.C02/advanced');
+    });
+
+    it('offers no Advanced for a chapter without advanced questions (#131)', () => {
+      const el = open('NCERT.TB5.C01', undefined, { ...BOOK, chapters: [bookChapter(1), bookChapter(2, { advanced: true })] });
+      expect(practise(el)).toBe('/play/chapter/NCERT.TB5.C01');
+      expect(el.querySelector('a[href$="/advanced"]')).toBeNull();
+    });
+
     it('sets the chapter the class is on', () => {
       const el = open('NCERT.TB5.C02', undefined, { ...BOOK, chapters: [bookChapter(2)] });
       button(el)!.click();
