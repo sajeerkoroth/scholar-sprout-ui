@@ -14,7 +14,7 @@ import { failText } from './exam-text';
 const BOOK_WAIT_MS = 4000;
 
 /**
- * One chapter of the child's exam (docs#66) or school book (docs#121). In the book it has Practise and "We're on this
+ * One chapter of the child's exam (docs#66) or school book (docs#121). In the book it has Practise, Advanced (docs#131) and "We're on this
  * chapter", with or without an exam. The rest is the same for both: its mission path when it has one (docs#107), stars, the
  * "Chapter ready" badge, what they learn and the official NCERT PDF. The PDF is the one external link a child sees (DECISIONS, Exam Prep: link the official chapter PDFs).
  */
@@ -42,6 +42,9 @@ const BOOK_WAIT_MS = 4000;
         @if (inBook()) {
           @if (c.skillsInApp > 0) {
             <a class="button book" [routerLink]="['/play/chapter', c.code]">Practise</a>
+            @if (c.advanced) {
+              <a class="button secondary book" [routerLink]="['/play/chapter', c.code, 'advanced']">Advanced</a>
+            }
           }
           @if (current()) {
             <p class="here" role="status">📍 Our class is here</p>

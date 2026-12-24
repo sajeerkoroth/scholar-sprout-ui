@@ -316,6 +316,14 @@ describe('Play (S7–S9)', () => {
     expect(el().textContent).not.toContain('bonus');
   });
 
+  it('asks for the advanced questions of a chapter (#131)', () => {
+    f.componentRef.setInput('chapter', 'NCERT.TB5.C02');
+    f.componentRef.setInput('advanced', true);
+    f.detectChanges();
+    http.expectOne(SKILLS).flush({ grade: GRADE_5, skills: [] });
+    expect(http.expectOne(API).request.body).toEqual({ kind: 'BOOK', chapterCode: 'NCERT.TB5.C02', advanced: true });
+  });
+
   describe('mission quick check (#107)', () => {
     const CODE = 'NCERT.TB5.C01.M1';
     const check: PracticeSession = { ...mix, kind: 'MISSION', missionCode: CODE, itemCount: 1, item: num };
