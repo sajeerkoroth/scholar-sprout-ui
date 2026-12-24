@@ -1,12 +1,13 @@
 <div class="play">
   @if (mission(); as m) {
     <header class="top">
-      <ol class="dots" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="index()" aria-valuemin="0"
-          [attr.aria-valuemax]="m.steps.length">
+      <nav class="steps" aria-label="Steps">
         @for (s of m.steps; track $index) {
-          <li [class]="$index < index() ? 'done' : $index === index() ? 'now' : 'todo'"></li>
+          <button type="button" [class.done]="$index < played()" [class.now]="$index === index()"
+                  [disabled]="$index > played()" [attr.aria-current]="$index === index() ? 'step' : null"
+                  [attr.aria-label]="'Step ' + ($index + 1) + ' of ' + m.steps.length" (click)="goTo($index)"></button>
         }
-      </ol>
+      </nav>
       <button type="button" class="tap ghost stop" (click)="stop()">Stop</button>
     </header>
 
@@ -45,7 +46,7 @@
     </main>
 
     <footer class="bar">
-      <button type="button" class="tap primary" [disabled]="!solved()" (click)="next()">
+      <button type="button" class="tap primary" [disabled]="!nextOpen()" (click)="next()">
         {{ isLast() ? 'Quick check' : 'Next' }}
       </button>
     </footer>

@@ -80,6 +80,30 @@ describe('Mission player (#107)', () => {
     expect(go).toEqual([[['/play/mission', CODE], { replaceUrl: true }]]);
   });
 
+  it('the points go back to a played step and forward again, never past the first unplayed one', () => {
+    const cut = (say: string): MissionStep => ({ kind: 'cut', say, done: 'Cut!', parts: 2, shaded: 1, times: 2 });
+    open([story, cut('First cut.'), cut('Second cut.'), { kind: 'recap', say: 'Well done.' }]);
+    const point = (n: number) => button(`Step ${n} of 4`);
+    expect([1, 2, 3, 4].map((n) => point(n).disabled)).toEqual([false, false, true, true]);
+    tap('Next');
+    expect(nextOpen()).toBe(false);
+    tap('✂️ Cut');
+    expect([1, 2, 3, 4].map((n) => point(n).disabled)).toEqual([false, false, false, true]);
+    tap('Next');
+
+    tap('Step 2 of 4');
+    expect(robot()).toBe('First cut.');
+    expect(point(2).getAttribute('aria-current')).toBe('step');
+    expect(button('✂️ Cut').disabled).toBe(false); // fresh, to play again
+    expect(nextOpen()).toBe(true); // but it need not be
+    tap('Step 1 of 4');
+    expect(robot()).toBe('Hello there!');
+    tap('Step 3 of 4');
+    expect(robot()).toBe('Second cut.');
+    expect(nextOpen()).toBe(false);
+    expect(point(4).disabled).toBe(true);
+  });
+
   it('Stop goes back to the chapter', () => {
     open([story]);
     tap('Stop');

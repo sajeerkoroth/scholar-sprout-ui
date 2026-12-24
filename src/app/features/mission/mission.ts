@@ -21,7 +21,8 @@ import { StepShade } from './step-shade';
 /**
  * Plays a chapter mission (docs#107), /mission/:code. The robot says one short thing for each step, read aloud to
  * Junior. The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
- * quick check, /play/mission/:mission, which the server grades. Leaving starts the mission over next time.
+ * quick check, /play/mission/:mission, which the server grades. The points at the top
+ * open any step played before, and the next one. Leaving starts the mission over next time.
  */
 @Component({
   selector: 'app-mission',
@@ -38,6 +39,14 @@ import { StepShade } from './step-shade';
       font-size: 1.25rem; font-weight: 600; line-height: 1.35; }
     .bubble.yes { background: #dff3e4; }
     .note { margin: 0 0 0.75rem; }
+    /* Small points, big targets. */
+    .steps { flex: 1; display: flex; min-inline-size: 0; margin-inline-start: -0.75rem; }
+    .steps button { display: grid; place-items: center; flex: 0 1 2.75rem; min-inline-size: 0; block-size: 2.75rem;
+      padding: 0; border: 0; background: none; cursor: pointer; }
+    .steps button:disabled { cursor: default; }
+    .steps button::before { content: ''; inline-size: 1.1rem; block-size: 1.1rem; border-radius: 50%; background: #dfe3f0; }
+    .steps button.done::before { background: var(--ss-green); }
+    .steps button.now::before { background: var(--ss-sun); outline: 2px solid var(--ss-ink); outline-offset: 1px; }
     .robot .tap { padding: 0; font-size: 1.3rem; }
   `,
 })
@@ -56,8 +65,11 @@ export class MissionPage implements OnDestroy {
   protected readonly index = signal(0);
   /** What the robot says now: the step's words, a reply, or its "done" words. */
   protected readonly says = signal('');
-  /** The step is played, so Next is open. */
+  /** The step on screen is played. */
   protected readonly solved = signal(false);
+  /** How many steps have been played, so the child can go back to them and forward again without replaying. */
+  protected readonly played = signal(0);
+  protected readonly nextOpen = computed(() => this.solved() || this.index() < this.played());
 
   /** The step with its index, so every step gets a fresh activity even after one of the same kind. */
   protected readonly view = computed(() => {
@@ -92,6 +104,7 @@ export class MissionPage implements OnDestroy {
     this.band.load().pipe(switchMap(() => this.api.get(this.code())), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (m) => {
         this.mission.set(m);
+        this.played.set(0);
         this.open(0);
       },
       error: (e) => this.error.set(
@@ -113,12 +126,12 @@ export class MissionPage implements OnDestroy {
 
   /** `choose` has said its reply already; the others end with their "done" words. */
   protected finishStep(done?: string) {
-    this.solved.set(true);
+    this.markPlayed();
     if (done) this.say(done);
   }
 
   protected next() {
-    if (!this.solved()) return;
+    if (!this.nextOpen()) return;
     if (this.isLast()) {
       // Back from the quick check goes to where the mission was opened, not into its last step.
       this.router.navigate(['/play/mission', this.code()], { replaceUrl: true });
@@ -127,14 +140,25 @@ export class MissionPage implements OnDestroy {
     }
   }
 
+  /** A tap on a point: any step played before, or the first one not played yet. */
+  protected goTo(index: number) {
+    if (index !== this.index() && index <= this.played()) this.open(index);
+  }
+
   protected stop() {
     const m = this.mission();
     this.router.navigate(m ? ['/chapter', m.chapterCode] : ['/']);
   }
 
+  private markPlayed() {
+    this.solved.set(true);
+    this.played.update((n) => Math.max(n, this.index() + 1));
+  }
+
   private open(index: number) {
     this.index.set(index);
-    this.solved.set(this.talks());
+    this.solved.set(false);
+    if (this.talks()) this.markPlayed();
     this.say(this.view()?.step.say ?? '');
     window.scrollTo?.({ top: 0 });
   }
