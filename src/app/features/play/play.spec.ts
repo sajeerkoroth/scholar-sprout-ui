@@ -298,6 +298,24 @@ describe('Play (S7–S9)', () => {
     });
   });
 
+  it('practises one chapter of the book and ends with its own summary (#121)', () => {
+    f.componentRef.setInput('chapter', 'NCERT.TB5.C02');
+    f.detectChanges();
+    http.expectOne(SKILLS).flush({ grade: GRADE_5, skills: [] });
+    const start = http.expectOne(API);
+    expect(start.request.body).toEqual({ kind: 'BOOK', chapterCode: 'NCERT.TB5.C02' });
+    start.flush({ ...mix, kind: 'BOOK', chapterCode: 'NCERT.TB5.C02', itemCount: 10, item: num });
+    f.detectChanges();
+    tap('Stop');
+    http.expectOne(`${API}/${SID}/finish`).flush({
+      id: SID, kind: 'BOOK', itemCount: 10, complete: true, status: 'FINISHED', startedAt: mix.startedAt, attempts: 10,
+      correct: 8, pointsAwarded: 16, bonusPoints: 0,
+    });
+    f.detectChanges();
+    expect(el().textContent).toContain('Chapter practice done!');
+    expect(el().textContent).not.toContain('bonus');
+  });
+
   describe('mission quick check (#107)', () => {
     const CODE = 'NCERT.TB5.C01.M1';
     const check: PracticeSession = { ...mix, kind: 'MISSION', missionCode: CODE, itemCount: 1, item: num };
