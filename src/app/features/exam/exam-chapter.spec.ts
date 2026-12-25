@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { WideScreen } from '../../core/layout/wide-screen';
 import { ExamChapter } from './exam-chapter';
 
 /** Synthetic data only. */
@@ -21,6 +22,7 @@ const overview = {
 };
 
 describe('Exam chapter for a child (#66)', () => {
+  window.scrollTo = () => {}; // not in jsdom
   let http: HttpTestingController;
   let go: string[];
 
@@ -51,6 +53,7 @@ describe('Exam chapter for a child (#66)', () => {
     skillsMastered: 0, skillsInApp: 2, notInApp: [], outcomes: [], ...extra,
   });
   let detect: () => void;
+  let choose: (code: string) => void;
   /** A null `missions` or `book` is a failed read; no `book` is a child who follows none. */
   const open = (code: string, missions: object | null = { doneToday: false, chapters: [] }, book?: object | null) => {
     const f = TestBed.createComponent(ExamChapter);
@@ -67,6 +70,10 @@ describe('Exam chapter for a child (#66)', () => {
     }
     f.detectChanges();
     detect = () => f.detectChanges();
+    choose = (next) => {
+      f.componentRef.setInput('code', next);
+      f.detectChanges();
+    };
     return f.nativeElement as HTMLElement;
   };
 
@@ -90,7 +97,7 @@ describe('Exam chapter for a child (#66)', () => {
     expect(rows.map((a) => /Done/.test(a.textContent!))).toEqual([true, false, false]);
     expect(rows.map((a) => /Play next/.test(a.textContent!))).toEqual([false, true, false]);
     const path = el.querySelector('app-mission-path')!;
-    expect(path.compareDocumentPosition(el.querySelector('.stars')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(path.compareDocumentPosition(el.querySelector('section')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(el.querySelector('a.book')).not.toBeNull();
   });
 
@@ -186,6 +193,46 @@ describe('Exam chapter for a child (#66)', () => {
       const el = open('NCERT.TB5.C02', undefined, null);
       expect(el.querySelector('[role=alert]')).not.toBeNull();
       expect(go).toEqual([]);
+    });
+  });
+
+  it.each([['Maths from a chapter of the book', 1, '/my-book'], ['Home from an exam chapter outside it', 2, '/']])(
+    'leads back to %s (#148)', (_, inBook, link) => {
+      const el = open('NCERT.TB5.C01', undefined, { ...BOOK, chapters: [bookChapter(inBook)] });
+      expect(el.querySelector('.back')?.getAttribute('href')).toBe(link);
+      expect(el.querySelector('app-book-chapters')).toBeNull();
+    });
+
+  describe('on a wide screen (#148)', () => {
+    beforeEach(() => TestBed.inject(WideScreen).on.set(true));
+    const rows = (el: HTMLElement) => [...el.querySelectorAll('app-book-chapters a')];
+    const book = { ...BOOK, currentChapter: { code: 'NCERT.TB5.C01', number: 1, title: 'x' }, chapters: [bookChapter(1), bookChapter(2)] };
+
+    it('has the chapters of the book beside it, and another one opens without reading again', () => {
+      const el = open('NCERT.TB5.C01', MISSIONS, book);
+      const open2 = () => rows(el).map((a) => a.getAttribute('aria-current'));
+      expect(open2()).toEqual(['page', null]);
+      expect(el.querySelectorAll('app-mission-path a')).toHaveLength(3);
+      choose('NCERT.TB5.C02');
+      expect(open2()).toEqual([null, 'page']);
+      expect(el.querySelector('h1')?.textContent).toBe('Book chapter 2');
+      expect(el.querySelectorAll('app-mission-path a')).toHaveLength(1);
+      expect(rows(el).map((a) => /Our class is here/.test(a.textContent!))).toEqual([true, false]);
+    });
+
+    it('moves the label in the list when the class moves on', () => {
+      const el = open('NCERT.TB5.C02', undefined, book);
+      [...el.querySelectorAll('button')].find((b) => b.textContent!.includes("We're on this chapter"))!.click();
+      http.expectOne({ method: 'PUT', url: '/api/v1/me/books/MATHS/current-chapter' }).flush(BOOK);
+      detect();
+      expect(rows(el).map((a) => /Our class is here/.test(a.textContent!))).toEqual([false, true]);
+    });
+
+    it('has no list beside an exam chapter outside the book', () => {
+      const el = open('NCERT.TB5.C01', undefined, { ...BOOK, chapters: [bookChapter(2)] });
+      expect(el.querySelector('h1')?.textContent).toBe('Chapter one');
+      expect(rows(el)).toEqual([]);
+      expect(el.querySelector('.back')?.getAttribute('href')).toBe('/');
     });
   });
 });

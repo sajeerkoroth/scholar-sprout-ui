@@ -8,14 +8,22 @@ import { MissionSummary } from '../../core/api/mission.service';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   template: `
-    <h2>Your missions</h2>
+    <h2>Missions</h2>
     <ol>
       @for (m of missions(); track m.code) {
         <li>
           <a [routerLink]="['/mission', m.code]" [class.done]="m.done" [class.next]="m.code === next()">
-            <span class="spot" aria-hidden="true">{{ m.done ? '✓' : m.number }}</span>
+            <span class="spot" aria-hidden="true">
+              @if (m.done) {
+                <svg viewBox="0 0 24 24"><path d="M5 13l5 5 9-11" /></svg>
+              } @else if (m.code === next()) {
+                <svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" /></svg>
+              } @else {
+                {{ m.number }}
+              }
+            </span>
             <span class="text">
-              <span class="title">{{ m.title }}</span>
+              <span class="title">{{ m.number }}. {{ m.title }}</span>
               <span class="more">{{ m.done ? 'Done. Play again' : (m.code === next() ? 'Play next · ' : '') + 'about ' + m.minutes + ' min' }}</span>
             </span>
           </a>
@@ -24,20 +32,27 @@ import { MissionSummary } from '../../core/api/mission.service';
     </ol>
   `,
   styles: `
-    h2 { font-size: 1.2rem; margin: 1rem 0 0.5rem; color: var(--ss-blue); }
-    ol { list-style: none; margin: 0 0 1.25rem; padding: 0; display: grid; gap: 0.75rem; }
-    li { position: relative; }
-    li + li::before { content: ''; position: absolute; inset-inline-start: 2rem; inset-block-start: -0.75rem;
-      block-size: 0.75rem; inline-size: 4px; background: var(--ss-line-strong); }
+    h2 { font-size: 1.2rem; margin: 0 0 0.5rem; color: var(--ss-blue); }
+    /* One column on a phone, never more than two. */
+    ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, max(15rem, 40%)), 1fr)); }
+    li { display: grid; }
     a { display: flex; align-items: center; gap: 0.75rem; box-sizing: border-box; min-block-size: var(--ss-tap);
-      padding: 0.5rem 0.75rem; border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius-md); background: var(--ss-cream);
+      padding: 0.75rem 1rem; border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius-md); background: #fff;
       color: var(--ss-ink); text-decoration: none; }
+    a.done { border-color: var(--ss-green); background: var(--ss-green-soft); }
     a.next { border: 3px solid var(--ss-blue); background: var(--ss-blue-soft); }
-    .spot { flex: none; display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%;
-      background: var(--ss-blue); color: #fff; font-weight: 700; }
-    .done .spot { background: var(--ss-green); }
-    .title { display: block; font-weight: 700; }
-    .more { font-size: 0.9rem; color: var(--ss-slate); }
+    .spot { flex: none; display: grid; place-items: center; box-sizing: border-box; inline-size: 2.5rem; block-size: 2.5rem;
+      border: 2px solid var(--ss-line-strong); border-radius: 50%; background: #fff; color: var(--ss-slate); font-weight: 700; }
+    .done .spot { border-color: var(--ss-green); background: var(--ss-green); color: #fff; }
+    .next .spot { border-color: var(--ss-blue); background: var(--ss-blue); color: #fff; }
+    svg { inline-size: 1.4rem; block-size: 1.4rem; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round;
+      stroke-linejoin: round; }
+    .text { min-inline-size: 0; overflow-wrap: anywhere; }
+    .title { display: block; font-weight: 700; line-height: 1.3; }
+    .more { font-size: 0.9rem; font-weight: 600; color: var(--ss-slate); }
+    .done .more { color: var(--ss-green); }
+    .next .more { color: var(--ss-blue); }
   `,
 })
 export class MissionPath {

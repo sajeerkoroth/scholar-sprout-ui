@@ -30,26 +30,7 @@ import { StepShade } from './step-shade';
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [MissionPics, StepBalance, StepChoose, StepCut, StepJump, StepMeasure, StepOrder, StepPour, StepShade],
   templateUrl: './mission.html',
-  styleUrl: '../play/play.scss',
-  styles: `
-    h1 { margin: 0 0 0.75rem; font-size: 1.2rem; color: var(--ss-blue); }
-    .robot { display: flex; align-items: flex-start; gap: 0.5rem; margin-block-end: 0.75rem; }
-    .side { display: grid; justify-items: center; }
-    .face { font-size: 2.75rem; line-height: 1; }
-    .bubble { flex: 1; margin: 0; padding: 0.75rem 1rem; border-radius: 0.25rem 1.25rem 1.25rem; background: var(--ss-blue-soft);
-      font-size: 1.25rem; font-weight: 600; line-height: 1.35; }
-    .bubble.yes { background: var(--ss-green-soft); }
-    .note { margin: 0 0 0.75rem; }
-    /* Small points, big targets. */
-    .steps { flex: 1; display: flex; min-inline-size: 0; margin-inline-start: -0.75rem; }
-    .steps button { display: grid; place-items: center; flex: 0 1 2.75rem; min-inline-size: 0; block-size: 2.75rem;
-      padding: 0; border: 0; background: none; cursor: pointer; }
-    .steps button:disabled { cursor: default; }
-    .steps button::before { content: ''; inline-size: 1.1rem; block-size: 1.1rem; border-radius: 50%; background: var(--ss-line); }
-    .steps button.done::before { background: var(--ss-green); }
-    .steps button.now::before { background: var(--ss-sun); outline: 2px solid var(--ss-ink); outline-offset: 1px; }
-    .robot .tap { padding: 0; font-size: 1.3rem; }
-  `,
+  styleUrls: ['../play/play.scss', './mission.scss'],
 })
 export class MissionPage implements OnDestroy {
   private readonly api = inject(MissionService);

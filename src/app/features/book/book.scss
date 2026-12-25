@@ -1,0 +1,24 @@
+/* Shared by the book page and the chapter page (docs#148): cards straight on the page, and two halves on a wide screen. */
+:host { display: block; min-height: var(--ss-page-height, 100dvh); padding: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom)); box-sizing: border-box; --soft: #fff; --inner: var(--ss-cream);
+  --above: 10rem; }
+:host-context([data-band='explorer']) { --soft: var(--ss-grey-soft); --inner: #fff; --above: 6.5rem; }
+.card { width: min(44rem, 100%); padding: 0; border: 0; background: none; overflow-wrap: anywhere; }
+.card.wide { width: min(1200px, 100%); }
+h1 { margin: 0; font-size: 1.6rem; color: var(--ss-blue); }
+h2 { margin: 0; font-size: 1.2rem; color: var(--ss-blue); }
+p { margin: 0; }
+.muted { color: var(--ss-slate); }
+.error { color: var(--ss-danger); }
+.back { display: inline-flex; align-items: center; min-height: var(--ss-tap); color: var(--ss-blue); font-weight: 600; }
+.soft { box-sizing: border-box; padding: 1rem; border: 2px solid var(--ss-line); border-radius: var(--ss-radius-lg);
+  background: var(--soft); }
+
+/* The list keeps its place and scrolls by itself; --above is what the page has above it, so its end is on the screen too.
+   The small padding leaves room for the focus ring. */
+.split { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 1.25rem; align-items: start; margin-top: 1rem; }
+.split app-book-chapters { position: sticky; top: 0.5rem; box-sizing: border-box; max-height: calc(100dvh - var(--above)); overflow-y: auto;
+  padding: 5px; margin-inline: -5px; }
+.split .soft { padding: 1.25rem; }
+.split .soft .soft { background: var(--inner); }
+@media (min-width: 768px) { :host { padding: 2rem; } }
