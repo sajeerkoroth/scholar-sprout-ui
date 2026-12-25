@@ -14,7 +14,7 @@ import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
 import { ChapterStars } from '../exam/chapter-stars';
-import { examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
+import { bookLabel, examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
 import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
@@ -32,8 +32,8 @@ const EXTRAS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
- * a child with a school book sees its current chapter first, then the Daily Mix, My book and All topics (docs#121); in
- * exam mode the quest stays first, with My book below it;
+ * a child with a school book sees its current chapter first, then the Daily Mix, the book by name and All topics (docs#121); in
+ * exam mode the quest stays first, with the book below it;
  * a parent picks one of their children to see that child's skills and open their school book (docs#119) and exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
  */
@@ -112,6 +112,7 @@ export class Home {
     return o.chapters.flatMap((c) => c.missions).find((m) => m.code === o.next) ?? null;
   });
   protected readonly subjectLabel = SUBJECT_LABEL;
+  protected readonly bookLabel = bookLabel;
   protected readonly whenLabel = whenLabel;
 
   /** Load once per sign-in; a failed load shows an error instead of retrying in a loop. */

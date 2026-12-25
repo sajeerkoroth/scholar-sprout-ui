@@ -392,12 +392,13 @@ describe('Home (S4 Today)', () => {
     const links = (el: HTMLElement) =>
       [...el.querySelectorAll('a.start, a.exam')].map((a) => `${a.textContent!.trim()} ${a.getAttribute('href')}`);
 
-    it('opens on the current chapter, then the Daily Mix and My book; All topics opens the full list', () => {
+    it('opens on the current chapter, then the Daily Mix and the book by name; All topics opens the full list', () => {
       const f = open({ currentChapter: CURRENT }, path(mission(1, true), mission(2, false)));
       const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('#book-title')!.textContent).toBe('Maths (Test Book)');
       expect(el.querySelector('.learn')!.textContent).toContain('2. Chapter 2');
       expect(links(el)).toEqual(['Learn /mission/NCERT.TB5.C02.M2', 'Practise /play/chapter/NCERT.TB5.C02',
-        'Start /play/mix', 'My book /my-book']);
+        'Start /play/mix', 'Maths (Test Book) /my-book']);
       expect(el.querySelector('app-skill-list')).toBeNull();
       const topics = [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'All topics')!;
       expect(topics.getAttribute('aria-expanded')).toBe('false');
@@ -418,19 +419,19 @@ describe('Home (S4 Today)', () => {
       const none = chapter(2, { progress: undefined, skillsInApp: 0 });
       const el = open({ currentChapter: CURRENT, chapters: [none] }, NO_MISSIONS).nativeElement as HTMLElement;
       expect(el.querySelector('.learn')!.textContent).toContain('Use your book for this chapter');
-      expect(links(el)).toEqual(['Start /play/mix', 'My book /my-book']);
+      expect(links(el)).toEqual(['Start /play/mix', 'Maths (Test Book) /my-book']);
     });
 
     it('asks which chapter the class is on when none is set', () => {
       const el = open({}, null).nativeElement as HTMLElement;
       expect(el.querySelector('.learn')!.textContent).toContain('Which chapter is your class on?');
-      expect(links(el)).toEqual(['Choose /my-book', 'Start /play/mix', 'My book /my-book']);
+      expect(links(el)).toEqual(['Choose /my-book', 'Start /play/mix', 'Maths (Test Book) /my-book']);
     });
 
-    it('keeps the quest first in exam mode, with My book right below', () => {
+    it('keeps the quest first in exam mode, with the book right below', () => {
       const el = open({ currentChapter: CURRENT }, path(mission(1, false)),
         { examMode: true, questToday: 'NOT_STARTED', seasons: [] }).nativeElement as HTMLElement;
-      expect(links(el)).toEqual(['Start /play/exam', 'My book /my-book']);
+      expect(links(el)).toEqual(['Start /play/exam', 'Maths (Test Book) /my-book']);
       expect(el.querySelector('app-skill-list')).not.toBeNull();
     });
 
@@ -450,7 +451,7 @@ describe('Home (S4 Today)', () => {
       const el = open(null, null).nativeElement as HTMLElement;
       expect(links(el)).toEqual(['Start /play/mix']);
       expect(el.querySelector('app-skill-list')).not.toBeNull();
-      expect(el.textContent).not.toMatch(/My book|All topics/);
+      expect(el.textContent).not.toMatch(/Test Book|All topics/);
     });
   });
 

@@ -37,8 +37,8 @@
               <a class="start" routerLink="/play/exam">{{ ex.questToday === 'IN_PROGRESS' ? 'Keep going' : 'Start' }}</a>
             }
           </section>
-          @if (book()) {
-            <a class="exam" routerLink="/my-book">My book</a>
+          @if (book(); as b) {
+            <a class="exam" routerLink="/my-book">{{ bookLabel(b) }}</a>
           }
           @for (s of comingExams(); track s.subject) {
             <section [attr.aria-label]="subjectLabel[s.subject] + ' chapters'">
@@ -47,9 +47,9 @@
             </section>
           }
         } @else {
-          @if (book()) {
+          @if (book(); as b) {
             <section class="mix learn" aria-labelledby="book-title">
-              <h2 id="book-title">My book</h2>
+              <h2 id="book-title">{{ bookLabel(b) }}</h2>
               @if (bookChapter(); as c) {
                 <p class="when">{{ c.number }}. {{ c.title }}</p>
                 @if (c.progress !== undefined) {
@@ -84,8 +84,8 @@
       }
       @if (catalog(); as catalog) {
         <app-review-list [catalog]="catalog" [mastery]="mastery()" [powerUp]="shownPowerUp()" />
-        @if (book() && exams()?.examMode === false) {
-          <a class="exam" routerLink="/my-book">My book</a>
+        @if (exams()?.examMode === false && book(); as b) {
+          <a class="exam" routerLink="/my-book">{{ bookLabel(b) }}</a>
           <button type="button" class="secondary topics" [attr.aria-expanded]="topicsOpen()"
                   (click)="topicsOpen.set(!topicsOpen())">All topics</button>
         }
