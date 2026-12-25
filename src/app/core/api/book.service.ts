@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { of, switchMap } from 'rxjs';
+import { map, of, switchMap } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ExamSubjectName } from './exam.service';
 import { components } from './schema';
@@ -24,6 +24,11 @@ export class BookService {
   mine() {
     return this.http.get<ChildBook[]>(this.me).pipe(switchMap((books) => books.some((b) => b.subject === MY_SUBJECT)
       ? this.http.get<BookProgress>(`${this.me}/${MY_SUBJECT}`) : of(null)));
+  }
+
+  /** STUDENT: whether they follow a Maths book, without reading it. */
+  hasMine() {
+    return this.http.get<ChildBook[]>(this.me).pipe(map((books) => books.some((b) => b.subject === MY_SUBJECT)));
   }
 
   /** STUDENT: "We're on this chapter". */
