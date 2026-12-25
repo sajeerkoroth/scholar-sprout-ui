@@ -13,14 +13,37 @@ h2 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; color: var(--ss-blue); }
   border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius); background: var(--ss-sun-soft); color: var(--ss-ink); font-weight: 700; text-decoration: none; }
 .muted { color: var(--ss-slate); }
 .error { color: var(--ss-danger); margin-top: 1rem; }
-.points { margin: -0.25rem 0 0.75rem; }
-.mix { margin-top: 1rem; padding: 1rem; border-radius: var(--ss-radius-md); background: var(--ss-sun-soft); text-align: center; }
-.mix h2 { margin: 0 0 0.25rem; font-size: 1.4rem; }
-.mix p { margin: 0 0 0.75rem; }
-.learn { background: var(--ss-blue-soft); }
-.learn .muted { margin: 0.5rem 0 0; }
+
+/* The child's Home (docs#144): cards straight on the page, one column on a phone, two from 1024px. */
+.child { width: min(1200px, 100%); padding: 0; border: 0; background: none; container-type: inline-size; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; margin-bottom: 0.75rem; }
+.who { flex: 1 1 12rem; min-width: 0; }
+.who h1 { margin: 0; font-size: 1.5rem; }
+.who p { margin: 0; }
+.points { flex: 1 1 16rem; min-width: 0; max-width: 28rem; min-height: 44px; }
+.today, .first { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+.today h2 { margin-top: 0; }
+.subjects:empty { display: none; }
+.subjects section + section { margin-top: 1.25rem; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.5rem; }
+.head > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.head h2, .head p { margin: 0; }
+.aloud { flex: none; padding: 0; }
+.mix { padding: 1rem; border: 2px solid var(--ss-line-white); border-radius: var(--ss-radius-lg); background: var(--ss-blue-soft); }
+.mix h2 { font-size: 1.4rem; }
+.learn { padding-block: 0.75rem; background: var(--ss-sun-soft); }
+.learn h2 { font-size: 1.1rem; }
+.learn .button { width: 100%; min-height: var(--ss-tap); }
 .when { font-size: 1.15rem; font-weight: 600; }
-.mix .over { margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--ss-green); }
-.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 0.75rem; }
+.over { font-size: 1.15rem; font-weight: 700; color: var(--ss-green); }
+/* The rem part keeps one column when large system text leaves no room for two. */
+@media (min-width: 1024px) { @container (min-width: 44rem) {
+  /* The last row takes what is left, so a long side column never stretches the first card. */
+  .today { column-gap: 1.5rem; grid-template-rows: auto 1fr; }
+  .today:not(.junior):has(app-review-list:not(:empty)) { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }
+  .today:not(.junior) .side { grid-area: 1 / 2 / span 2; }
+  .junior { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
+  .junior .first { grid-area: 1 / 1 / span 3; align-content: start; }
+} }
 app-skill-list { display: block; margin-top: 1rem; }
 @media (min-width: 768px) { :host { padding: 2rem; } }

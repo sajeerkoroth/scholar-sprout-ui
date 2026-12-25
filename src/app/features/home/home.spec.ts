@@ -5,6 +5,7 @@ import { provideRouter, Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { of } from 'rxjs';
 import { MenuService } from '../../core/menu/menu.service';
+import { SpeechService } from '../../core/speech/speech.service';
 import { examToday } from '../exam/exam-text';
 import { Home } from './home';
 
@@ -58,6 +59,9 @@ describe('Home (S4 Today)', () => {
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
     expect(el.textContent).toContain('Hello, Test Student!');
+    expect(el.querySelector('h1')?.textContent).toBe('Hello, Test Student!');
+    expect(el.querySelector('header')?.textContent).toContain('Grade 5');
+    expect(el.querySelector('.aloud')).toBeNull(); // Junior only
     expect(el.querySelector('a.start')?.getAttribute('href')).toBe('/play/mix');
     expect(el.textContent).toContain('120 / 1000'); // Grade 5 is Explorer
     expect(el.textContent).not.toMatch(/Log out|All topics/); // both are in the menu (#142)
@@ -119,6 +123,7 @@ describe('Home (S4 Today)', () => {
     const rows = [...el.querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
     expect(rows.find((r) => r?.startsWith('ai and ay'))).toContain('Due');
     expect(rows.find((r) => r?.startsWith('Times tables 3 and 4'))).toContain('Rusty');
+    expect(rows.map((x) => /Maths|English/.exec(x!)?.[0]).sort()).toEqual(['English', 'Maths']);
     expect(rows).toHaveLength(2);
   });
 
@@ -225,7 +230,7 @@ describe('Home (S4 Today)', () => {
         next: 'NCERT.TB5.C01.M2', doneToday: false,
         chapters: [{ chapterCode: 'NCERT.TB5.C01', missions: [mission(1, true), mission(2, false)] }],
       };
-      const starts = (el: HTMLElement) => [...el.querySelectorAll('a.start')].map((a) => a.getAttribute('href'));
+      const starts = (el: HTMLElement) => [...el.querySelectorAll('.first a')].map((a) => a.getAttribute('href'));
 
       it('offers the next mission above the quest', () => {
         const f = openHome();
@@ -359,28 +364,25 @@ describe('Home (S4 Today)', () => {
     });
   });
 
-  describe('My book (#121)', () => {
+  describe('My subjects (#144)', () => {
     const CURRENT = { code: 'NCERT.TB5.C02', number: 2, title: 'Chapter 2' };
     const chapter = (n: number, extra: object = {}) => ({
       code: `NCERT.TB5.C0${n}`, publisher: 'NCERT', book: 'Test Book', number: n, title: `Chapter ${n}`, outcomes: [],
       notInApp: [], progress: 40, skillsMastered: 0, skillsInApp: 2, ...extra,
     });
-    const mission = (n: number, done: boolean) =>
-      ({ code: `NCERT.TB5.C02.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done });
-    const path = (...missions: object[]) => ({ doneToday: false, chapters: [{ chapterCode: 'NCERT.TB5.C02', missions }] });
     /** `book` null: the book itself cannot be read. */
-    const open = (book: object | null, mine: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM) => {
+    const open = (book: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM, grade = 5) => {
       const f = TestBed.createComponent(Home);
       f.detectChanges();
       http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
-      http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [{ code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 5 }] });
+      http.expectOne('/api/v1/me/skills').flush({ grade, skills: [{ code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 5 }] });
       http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
       const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
       http.expectOne('/api/v1/me/books').flush([base]);
       http.expectOne('/api/v1/me/books/MATHS').flush(book && { ...base, chapters: [chapter(1), chapter(2)], ...book },
         book ? {} : { status: 500, statusText: 'Error' });
       http.expectOne('/api/v1/me/exam-seasons').flush(exam);
-      if (mine) missions(mine);
+      if (exam.examMode) missions();
       http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
       http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
       f.detectChanges();
@@ -388,48 +390,53 @@ describe('Home (S4 Today)', () => {
       f.detectChanges();
       return f;
     };
-    const links = (el: HTMLElement) =>
-      [...el.querySelectorAll('a.start, a.exam')].map((a) => `${a.textContent!.trim()} ${a.getAttribute('href')}`);
+    /** Every link of the page, in order. */
+    const links = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+    const card = (el: HTMLElement) => el.querySelector('app-maths-card')?.textContent?.replace(/\s+/g, ' ').trim();
 
-    it('opens on the current chapter, then the Daily Mix and the book by name', () => {
-      const f = open({ currentChapter: CURRENT }, path(mission(1, true), mission(2, false)));
-      const el = f.nativeElement as HTMLElement;
-      expect(el.querySelector('#book-title')!.textContent).toBe('Maths (Test Book)');
-      expect(el.querySelector('.learn')!.textContent).toContain('2. Chapter 2');
-      expect(links(el)).toEqual(['Learn /mission/NCERT.TB5.C02.M2', 'Practise /play/chapter/NCERT.TB5.C02',
-        'Start /play/mix', 'Maths (Test Book) /my-book']);
+    it('comes after the Daily Mix, and opens the current chapter', () => {
+      const el = open({ currentChapter: CURRENT }).nativeElement as HTMLElement;
+      expect(links(el)).toEqual(['/play/mix', '/chapter/NCERT.TB5.C02']);
+      expect(card(el)).toBe('Maths (Test Book)2. Chapter 22/5');
+      expect(el.textContent).not.toMatch(/Learn|Practise/); // on the chapter page
     });
 
-    it('sends Learn to the chapter when its missions are all done, and leaves it out when there are none', () => {
-      let el = open({ currentChapter: CURRENT }, path(mission(1, true))).nativeElement as HTMLElement;
-      expect(links(el)[0]).toBe('Learn /chapter/NCERT.TB5.C02');
-      el = open({ currentChapter: CURRENT }, NO_MISSIONS).nativeElement;
-      expect(links(el)[0]).toBe('Practise /play/chapter/NCERT.TB5.C02');
-    });
-
-    it('points to the paper book when the app has nothing for the chapter', () => {
+    it('says to use the paper book when the app has nothing for the chapter', () => {
       const none = chapter(2, { progress: undefined, skillsInApp: 0 });
-      const el = open({ currentChapter: CURRENT, chapters: [none] }, NO_MISSIONS).nativeElement as HTMLElement;
-      expect(el.querySelector('.learn')!.textContent).toContain('Use your book for this chapter');
-      expect(links(el)).toEqual(['Start /play/mix', 'Maths (Test Book) /my-book']);
+      const el = open({ currentChapter: CURRENT, chapters: [none] }).nativeElement as HTMLElement;
+      expect(card(el)).toContain('Use your book');
+      expect(el.querySelector('app-maths-card .stars')).toBeNull();
     });
 
-    it('asks which chapter the class is on when none is set', () => {
-      const el = open({}, null).nativeElement as HTMLElement;
-      expect(el.querySelector('.learn')!.textContent).toContain('Which chapter is your class on?');
-      expect(links(el)).toEqual(['Choose /my-book', 'Start /play/mix', 'Maths (Test Book) /my-book']);
+    it('asks which chapter the class is on when none is set, and opens the book', () => {
+      const el = open({}).nativeElement as HTMLElement;
+      expect(card(el)).toContain('Which chapter is your class on?');
+      expect(links(el)).toEqual(['/play/mix', '/my-book']);
     });
 
-    it('keeps the quest first in exam mode, with the book right below', () => {
-      const el = open({ currentChapter: CURRENT }, path(mission(1, false)),
-        { examMode: true, questToday: 'NOT_STARTED', seasons: [] }).nativeElement as HTMLElement;
-      expect(links(el)).toEqual(['Start /play/exam', 'Maths (Test Book) /my-book']);
+    it('is between the quest and the exam chapters in exam mode', () => {
+      const el = open({ currentChapter: CURRENT }, { examMode: true, questToday: 'NOT_STARTED', seasons: [{
+        id: 's', name: 'Half-yearly', status: 'ACTIVE',
+        subjects: [{ subject: 'MATHS', examDate: examToday(), chapters: [chapter(1)] }],
+      }] }).nativeElement as HTMLElement;
+      expect(links(el)).toEqual(['/play/exam', '/chapter/NCERT.TB5.C02', '/chapter/NCERT.TB5.C01']);
     });
 
-    it('is Home as before when the book cannot be read', () => {
-      const el = open(null, null).nativeElement as HTMLElement;
-      expect(links(el)).toEqual(['Start /play/mix']);
-      expect(el.textContent).not.toContain('Test Book');
+    it('is not there when the book cannot be read', () => {
+      const el = open(null).nativeElement as HTMLElement;
+      expect(links(el)).toEqual(['/play/mix']);
+      expect(el.textContent).not.toMatch(/My subjects|Test Book/);
+    });
+
+    it('reads the main card and the subjects aloud for Junior', () => {
+      const speech = TestBed.inject(SpeechService);
+      speech.available.set(true); // jsdom has no speech
+      const said: string[] = [];
+      speech.speak = (text) => said.push(text);
+      const el = open({ currentChapter: CURRENT }, NO_EXAM, 2).nativeElement as HTMLElement;
+      el.querySelectorAll<HTMLElement>('.aloud').forEach((b) => b.click());
+      expect(said).toEqual(["Daily Mix. Today's practice, picked for you.",
+        'My subjects. Maths, Test Book. Chapter 2. Chapter 2.']);
     });
   });
 

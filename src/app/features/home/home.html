@@ -1,93 +1,108 @@
-<main class="card">
-  <h1>ScholarSprout</h1>
+<main class="card" [class.child]="isStudent()">
+  @if (!isStudent()) {
+    <h1>ScholarSprout</h1>
+  }
 
   @if (!isAuthenticated()) {
     <p>Sign in to start learning.</p>
     <button type="button" (click)="login()">Sign in</button>
   } @else {
     @if (isStudent()) {
-      <app-points-bar class="points" />
-    }
-    @if (me(); as me) {
+      <header>
+        <div class="who">
+          <h1>Hello, {{ me()?.name ?? me()?.username ?? 'there' }}!</h1>
+          @if (catalog(); as c) {
+            <p class="muted">{{ gradeLabel(c.grade) }}</p>
+          }
+        </div>
+        <app-points-bar class="points" />
+      </header>
+    } @else if (me(); as me) {
       <p class="hello">Hello, {{ me.name ?? me.username ?? 'there' }}!</p>
     }
 
-    @if (isStudent()) {
-      @if (exams(); as ex) {
-        @if (ex.examMode) {
-          @if (nextMission(); as m) {
-            <section class="mix learn" aria-labelledby="learn-title">
-              <h2 id="learn-title">Learn first</h2>
-              <p class="when">🤖 {{ m.title }}</p>
-              <a class="start" [routerLink]="['/mission', m.code]">Play mission</a>
-              <p class="muted">About {{ m.minutes }} minutes</p>
-            </section>
-          }
-          <section class="mix" aria-labelledby="quest-title">
-            <h2 id="quest-title">Exam quest</h2>
-            @for (s of comingExams(); track s.subject) {
-              <p class="when">{{ subjectLabel[s.subject] }} {{ whenLabel(s.examDate) }}</p>
-            }
-            @if (ex.questToday === 'DONE') {
-              <p class="over">🎉 Today's quest is done. Come back tomorrow!</p>
-            } @else {
-              <a class="start" routerLink="/play/exam">{{ ex.questToday === 'IN_PROGRESS' ? 'Keep going' : 'Start' }}</a>
-            }
-          </section>
-          @if (book(); as b) {
-            <a class="exam" routerLink="/my-book">{{ bookLabel(b) }}</a>
-          }
-          @for (s of comingExams(); track s.subject) {
-            <section [attr.aria-label]="subjectLabel[s.subject] + ' chapters'">
-              <h2>{{ subjectLabel[s.subject] }} chapters</h2>
-              <app-chapter-list [chapters]="s.chapters" />
-            </section>
-          }
-        } @else {
-          @if (book(); as b) {
-            <section class="mix learn" aria-labelledby="book-title">
-              <h2 id="book-title">{{ bookLabel(b) }}</h2>
-              @if (bookChapter(); as c) {
-                <p class="when">{{ c.number }}. {{ c.title }}</p>
-                @if (c.progress !== undefined) {
-                  <p><app-chapter-stars [progress]="c.progress" /></p>
-                }
-                <div class="two">
-                  @if (learnLink(); as link) {
-                    <a class="start" [routerLink]="link">Learn</a>
-                  }
-                  @if (c.skillsInApp > 0) {
-                    <a class="start" [routerLink]="['/play/chapter', c.code]">Practise</a>
-                  }
-                </div>
-                @if (!learnLink() && !c.skillsInApp) {
-                  <p>Use your book for this chapter.</p>
-                }
-              } @else {
-                <p>Which chapter is your class on?</p>
-                <a class="start" routerLink="/my-book">Choose</a>
+    @if (isStudent() && catalog(); as catalog) {
+      <div class="today" [class.junior]="band.isJunior()">
+        <div class="first">
+          @if (exams(); as ex) {
+            @if (ex.examMode) {
+              @if (nextMission(); as m) {
+                <section class="mix learn" aria-labelledby="learn-title">
+                  <div class="head">
+                    <div>
+                      <h2 id="learn-title">Learn first</h2>
+                      <p>🤖 {{ m.title }} <span class="muted">(about {{ m.minutes }} minutes)</span></p>
+                    </div>
+                    <ng-container [ngTemplateOutlet]="aloud" [ngTemplateOutletContext]="{ what: 'Learn first', text: 'Learn first. ' + m.title }" />
+                  </div>
+                  <a class="button" [routerLink]="['/mission', m.code]">Play mission</a>
+                </section>
               }
+              <section class="mix" aria-labelledby="quest-title">
+                <div class="head">
+                  <div>
+                    <h2 id="quest-title">Exam quest</h2>
+                    @for (s of comingExams(); track s.subject) {
+                      <p class="when">{{ subjectLabel[s.subject] }} {{ whenLabel(s.examDate) }}</p>
+                    }
+                    @if (ex.questToday === 'DONE') {
+                      <p class="over">🎉 Today's quest is done. Come back tomorrow!</p>
+                    }
+                  </div>
+                  <ng-container [ngTemplateOutlet]="aloud" [ngTemplateOutletContext]="{ what: 'Exam quest', text: questAloud() }" />
+                </div>
+                @if (ex.questToday !== 'DONE') {
+                  <a class="start" routerLink="/play/exam">{{ ex.questToday === 'IN_PROGRESS' ? 'Keep going' : 'Start' }}</a>
+                }
+              </section>
+            } @else {
+              <section class="mix" aria-labelledby="mix-title">
+                <div class="head">
+                  <div>
+                    <h2 id="mix-title">Daily Mix</h2>
+                    <p>Today's practice, picked for you.</p>
+                  </div>
+                  <ng-container [ngTemplateOutlet]="aloud"
+                                [ngTemplateOutletContext]="{ what: 'Daily Mix', text: 'Daily Mix. Today\'s practice, picked for you.' }" />
+                </div>
+                <a class="start" routerLink="/play/mix">Start</a>
+              </section>
+            }
+          } @else if (examsFailed()) {
+            <p class="error" role="alert">Today's practice did not load.</p>
+            <button type="button" (click)="loadExams()">Try again</button>
+          } @else {
+            <p class="muted" role="status">Loading…</p>
+          }
+        </div>
+
+        <div class="subjects">
+          @if (book(); as b) {
+            <section aria-labelledby="subjects-title">
+              <div class="head">
+                <h2 id="subjects-title">My subjects</h2>
+                <ng-container [ngTemplateOutlet]="aloud" [ngTemplateOutletContext]="{ what: 'My subjects', text: subjectsAloud() }" />
+              </div>
+              <app-maths-card [book]="b" />
             </section>
           }
-          <section class="mix" aria-labelledby="mix-title">
-            <h2 id="mix-title">Daily Mix</h2>
-            <p>Today's practice, picked for you.</p>
-            <a class="start" routerLink="/play/mix">Start</a>
-          </section>
-        }
-      } @else if (examsFailed()) {
-        <p class="error" role="alert">Today's practice did not load.</p>
-        <button type="button" (click)="loadExams()">Try again</button>
-      }
-      @if (catalog(); as catalog) {
-        <app-review-list [catalog]="catalog" [mastery]="mastery()" [powerUp]="shownPowerUp()" />
-        @if (exams()?.examMode === false && book(); as b) {
-          <a class="exam" routerLink="/my-book">{{ bookLabel(b) }}</a>
-        }
-        @if (band.isJunior()) {
-          <a class="exam" routerLink="/topics">All topics</a>
-        }
-      }
+          @if (exams()?.examMode) {
+            @for (s of comingExams(); track s.subject) {
+              <section [attr.aria-label]="subjectLabel[s.subject] + ' chapters'">
+                <h2>{{ subjectLabel[s.subject] }} chapters</h2>
+                <app-chapter-list [chapters]="s.chapters" />
+              </section>
+            }
+          }
+        </div>
+
+        <div class="side">
+          <app-review-list [catalog]="catalog" [mastery]="mastery()" [powerUp]="shownPowerUp()" />
+          @if (band.isJunior()) {
+            <a class="exam" routerLink="/topics">All topics</a>
+          }
+        </div>
+      </div>
     }
 
     @if (children(); as kids) {
@@ -142,3 +157,11 @@
     }
   }
 </main>
+
+<!-- Junior's Read aloud (docs#144); the others read for themselves. -->
+<ng-template #aloud let-what="what" let-text="text">
+  @if (band.isJunior()) {
+    <button type="button" class="tap aloud" [disabled]="!speech.available()" (click)="speech.speak(text)"
+            [attr.aria-label]="'Read ' + what + ' aloud'">🔊</button>
+  }
+</ng-template>

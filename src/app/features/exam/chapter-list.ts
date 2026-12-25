@@ -31,7 +31,8 @@ import { ChapterStars } from './chapter-stars';
     </ul>
   `,
   styles: `
-    .chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
+    .chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem;
+      grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr)); }
     a { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: var(--ss-tap);
       box-sizing: border-box; padding: 0.5rem 0.75rem; border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius);
       background: var(--ss-cream); color: var(--ss-ink); text-decoration: none; }

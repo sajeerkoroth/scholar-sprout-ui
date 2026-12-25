@@ -13,7 +13,7 @@ const STARS = 5;
     <span class="num">{{ count() }}/${STARS}</span>
   </span>`,
   styles: `
-    .stars { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 1.3rem; line-height: 1; white-space: nowrap; }
+    .stars { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.15rem; font-size: 1.3rem; line-height: 1; }
     .num { margin-inline-start: 0.25rem; font-size: 1rem; font-weight: 700; }
   `,
 })
