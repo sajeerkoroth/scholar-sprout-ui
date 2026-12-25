@@ -1,15 +1,18 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   booleanAttribute,
   computed,
   DestroyRef,
+  ElementRef,
   HostListener,
   inject,
   input,
   OnDestroy,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -32,6 +35,7 @@ import { AnswerMcq } from './answer-mcq';
 import { AnswerNumber } from './answer-number';
 import { PointsBar } from '../points-bar/points-bar';
 import { Feedback } from './feedback';
+import { LookBack, PastAnswer } from './look-back';
 import { Summary } from './summary';
 import { MediaUrlPipe } from '../../core/api/media-url';
 import { DiagramSrcPipe } from '../../core/api/diagram-src';
@@ -47,12 +51,13 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'ove
  * and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
+ * The points at the top open the questions answered since the player opened, to look at only (an answer counts once).
  * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
  */
 @Component({
   selector: 'app-play',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
+  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, LookBack, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
   templateUrl: './play.html',
   styleUrl: './play.scss',
 })
@@ -102,9 +107,27 @@ export class Play implements OnInit, OnDestroy {
     const total = this.session()?.itemCount ?? this.answered() + 1;
     const done = this.answered();
     return Array.from({ length: total }, (_, i) =>
-      i < done ? 'done' : i === done ? 'now' : 'todo',
+      i < done ? 'done' : i === done ? 'live' : 'todo',
     );
   });
+
+  /**
+   * Questions answered since the player opened, by their point. A resumed quest has none for the answers given
+   * before: the API sends only their number, so those points stay closed.
+   */
+  private readonly history = signal<Readonly<Record<number, PastAnswer>>>({});
+  /** The point of the earlier question being looked at; null on the question to answer now. */
+  private readonly pastIndex = signal<number | null>(null);
+  protected readonly past = computed(() => {
+    const i = this.pastIndex();
+    return i === null ? null : (this.history()[i] ?? null);
+  });
+  protected readonly shown = computed(() => this.past()?.item ?? this.item());
+  /** The point of the question on screen; during feedback that is the one just answered. */
+  protected readonly shownIndex = computed(
+    () => this.pastIndex() ?? this.answered() - (this.phase() === 'feedback' ? 1 : 0),
+  );
+  private readonly strip = viewChild<ElementRef<HTMLElement>>('strip');
   protected readonly canCheck = computed(
     () => this.phase() === 'question' && this.value().trim().length > 0,
   );
@@ -113,6 +136,15 @@ export class Play implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
   /** What "Try again" repeats after an error. */
   private retryAction: () => void = () => this.start();
+
+  constructor() {
+    // Keeps the point of the question on screen in the middle of the row.
+    afterRenderEffect(() => {
+      const row = this.strip()?.nativeElement;
+      const point = row?.children[this.shownIndex()] as HTMLElement | undefined;
+      if (row && point) row.scrollLeft = point.offsetLeft - (row.clientWidth - point.offsetWidth) / 2;
+    });
+  }
 
   /** No API resumes a session yet: a reload would start a new one, so the browser asks first. */
   @HostListener('window:beforeunload', ['$event'])
@@ -137,6 +169,7 @@ export class Play implements OnInit, OnDestroy {
   protected start() {
     this.reset();
     this.answered.set(0);
+    this.history.set({});
     this.summary.set(null);
     this.session.set(null);
     this.phase.set('loading');
@@ -183,8 +216,34 @@ export class Play implements OnInit, OnDestroy {
     this.finish();
   }
 
+  protected wasPlayedHere(index: number): boolean {
+    return index in this.history();
+  }
+
+  /** An answered question opens to look at; the question to answer now (or its feedback) is always open. */
+  protected canOpen(index: number): boolean {
+    if ((this.phase() !== 'question' && this.phase() !== 'feedback') || this.hintLoading()) return false;
+    return index === this.answered() ? this.phase() === 'question' : this.wasPlayedHere(index);
+  }
+
+  protected goTo(index: number) {
+    if (!this.canOpen(index) || index === this.shownIndex()) return;
+    // The question just answered shows its feedback again, not a look back.
+    const current = this.answered() - (this.phase() === 'feedback' ? 1 : 0);
+    if (index === current) return this.closePast();
+    this.speech.stop();
+    this.pastIndex.set(index);
+    window.scrollTo?.({ top: 0 });
+  }
+
+  /** Back to the question to answer now, just as it was left. */
+  protected closePast() {
+    this.speech.stop();
+    this.pastIndex.set(null);
+  }
+
   protected readAloud() {
-    const it = this.item();
+    const it = this.shown();
     if (it) this.speech.speak(it.speak ?? it.stem.text);
   }
 
@@ -212,14 +271,16 @@ export class Play implements OnInit, OnDestroy {
     const s = this.session();
     const it = this.item();
     if (!s || !it || !this.canCheck()) return;
+    const response = this.value().trim();
     this.phase.set('checking');
     this.speech.stop();
     this.api
-      .attempt(s.id, it.slot, this.value().trim(), this.attemptId)
+      .attempt(s.id, it.slot, response, this.attemptId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {
           this.result.set(r);
+          this.history.update((h) => ({ ...h, [this.answered()]: { item: it, response, result: r } }));
           this.answered.update((n) => n + 1);
           if (r.pointsAwarded > 0) this.points.refresh();
           this.phase.set('feedback');
@@ -330,6 +391,7 @@ export class Play implements OnInit, OnDestroy {
 
   private reset() {
     this.item.set(null);
+    this.pastIndex.set(null);
     this.value.set('');
     this.hint.set(null);
     this.result.set(null);

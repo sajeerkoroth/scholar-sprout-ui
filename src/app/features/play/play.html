@@ -2,12 +2,20 @@
   <header class="top">
     <app-points-bar class="points" />
     @if (phase() !== 'summary' && phase() !== 'over') {
-      <ol class="dots" role="progressbar" aria-label="Progress" [attr.aria-valuenow]="answered()"
-          [attr.aria-valuemin]="0" [attr.aria-valuemax]="session()?.itemCount ?? null">
-        @for (d of dots(); track $index) {
-          <li [class]="d"></li>
+      <div class="progress">
+        @if (session()?.itemCount; as total) {
+          <p class="count">{{ answered() }} of {{ total }} done</p>
         }
-      </ol>
+        <nav class="dots" #strip aria-label="Questions">
+          @for (d of dots(); track $index) {
+            <button type="button" [class]="d" [class.shut]="d === 'done' && !wasPlayedHere($index)"
+                    [class.now]="$index === shownIndex()" [disabled]="!canOpen($index)"
+                    [attr.aria-current]="$index === shownIndex() ? 'step' : null"
+                    [attr.aria-label]="'Question ' + ($index + 1) + (d === 'done' ? ', done' : '')"
+                    (click)="goTo($index)"></button>
+          }
+        </nav>
+      </div>
       @if (session() && (phase() === 'question' || phase() === 'feedback')) {
         <button type="button" class="tap ghost stop" (click)="stop()">Stop</button>
       }
@@ -38,7 +46,7 @@
         }
       }
       @default {
-        @if (item(); as it) {
+        @if (shown(); as it) {
           <section class="stem" aria-live="polite">
             <p class="q">{{ it.stem.text }}</p>
             @if (it.stem.media; as m) {
@@ -52,19 +60,23 @@
                 <button type="button" class="tap ghost" [disabled]="!speech.available()" (click)="readAloud()"
                         aria-label="Read the question aloud">🔊</button>
               }
-              <button type="button" class="tap ghost" [disabled]="!!hint() || hintLoading() || phase() !== 'question'"
-                      (click)="askHint()">💡 Hint</button>
+              @if (!past()) {
+                <button type="button" class="tap ghost" [disabled]="!!hint() || hintLoading() || phase() !== 'question'"
+                        (click)="askHint()">💡 Hint</button>
+              }
             </div>
             @if (!speech.available()) {
               <p class="note" role="status">Sound is not working on this device{{ it.type === 'DICTATION'
                 ? ', so this listening question cannot play' : '' }}. Ask a grown-up to help.</p>
             }
-            @if (hint() && phase() !== 'feedback') {
+            @if (hint() && phase() !== 'feedback' && !past()) {
               <p class="hint"><strong>Clue:</strong> {{ hint() }}</p>
             }
           </section>
 
-          @if (phase() === 'feedback' && result(); as r) {
+          @if (past(); as p) {
+            <app-look-back [past]="p" />
+          } @else if (phase() === 'feedback' && result(); as r) {
             <app-feedback [result]="r" [itemType]="it.type" [why]="why()" (next)="next()" />
           } @else {
             @switch (it.type) {
@@ -89,7 +101,9 @@
 
   @if (phase() === 'question' || phase() === 'checking' || phase() === 'feedback') {
     <footer class="bar">
-      @if (phase() === 'feedback' && result(); as r) {
+      @if (past()) {
+        <button type="button" class="tap primary" (click)="closePast()">Keep going</button>
+      } @else if (phase() === 'feedback' && result(); as r) {
         @if (!r.correct && !why()) {
           <button type="button" class="tap" (click)="showWhy()">Why?</button>
         }
