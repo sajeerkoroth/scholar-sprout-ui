@@ -70,13 +70,13 @@ interface ReviewRow {
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
     li { display: flex; align-items: center; gap: 0.25rem; }
     a { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem;
-      min-height: var(--ss-tap); box-sizing: border-box; padding: 0.5rem 0.75rem; border-radius: 0.75rem;
+      min-height: var(--ss-tap); box-sizing: border-box; padding: 0.5rem 0.75rem; border: 2px solid var(--ss-line-strong);
+      border-radius: var(--ss-radius);
       background: var(--ss-cream); color: var(--ss-ink); text-decoration: none; }
-    a:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
     .title { flex: 1 1 8rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
     .tap.ghost { flex: none; padding: 0; }
     .more { inline-size: 100%; margin-top: 0.5rem; }
-    .power { margin-top: 0.75rem; padding: 1rem; border-radius: 1rem; background: #e3f4f1; }
+    .power { margin-top: 0.75rem; padding: 1rem; border-radius: var(--ss-radius-md); background: var(--ss-teal-soft); }
     .power h3 { margin: 0 0 0.25rem; font-size: 1.25rem; color: var(--ss-teal); }
     .power p { margin: 0 0 0.75rem; }
     .power .note { margin: 0.5rem 0 0; color: var(--ss-slate); font-size: 0.9rem; }

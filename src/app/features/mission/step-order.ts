@@ -23,7 +23,7 @@ type Item = components['schemas']['MissionOrderItem'];
   styles: `
     .items { display: grid; gap: 0.75rem; }
     .tap { display: flex; align-items: center; gap: 0.75rem; font-size: 1.2rem; text-align: start; }
-    .tap.on { opacity: 1; background: #dff3e4; color: var(--ss-ink); border-color: var(--ss-green); }
+    .tap.on { opacity: 1; background: var(--ss-green-soft); color: var(--ss-ink); border-color: var(--ss-green); }
     .icon { font-size: 1.8rem; line-height: 1; }
     .text { flex: 1; }
     .place { font-size: 1.4rem; font-weight: 700; color: var(--ss-green); }

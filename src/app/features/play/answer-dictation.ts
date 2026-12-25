@@ -36,7 +36,7 @@ const MAX_LETTERS = 20;
     .listen { inline-size: 100%; margin-block-end: 0.75rem; font-size: 1.2rem; }
     .field { display: block; margin-block-end: 0.75rem; }
     .typed { box-sizing: border-box; inline-size: 100%; min-block-size: var(--ss-tap); font-size: 1.8rem;
-      text-align: center; letter-spacing: 0.1em; border: 3px solid var(--ss-blue); border-radius: 1rem;
+      text-align: center; letter-spacing: 0.1em; border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius);
       background: #fff; color: var(--ss-ink); }
     .shown { display: flex; align-items: center; justify-content: center; margin-block-end: 0.75rem;
       font-weight: 700; overflow-wrap: anywhere; }

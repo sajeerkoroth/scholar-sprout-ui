@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { AnsweredItem } from '../../core/api/practice.service';
 import { SpeechService } from '../../core/speech/speech.service';
+import { Star } from '../stars/star';
 
 /** A question answered in this session, as it was answered. */
 export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
@@ -13,9 +14,10 @@ export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
 @Component({
   selector: 'app-look-back',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Star],
   template: `
     <section class="panel" [class.yes]="past().result.correct">
-      <p class="big">{{ past().result.correct ? '★ You got it!' : 'Nearly!' }}</p>
+      <p class="big">@if (past().result.correct) {<app-star /> You got it!} @else {Nearly!}</p>
       @if (past().item.type === 'DICTATION') {
         <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
       } @else {
@@ -28,9 +30,9 @@ export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
     </section>
   `,
   styles: `
-    .panel { display: grid; justify-items: center; gap: 0.5rem; padding: 1.25rem; border-radius: 1.25rem;
-      background: #fff3d6; text-align: center; }
-    .yes { background: #e8f6ec; }
+    .panel { display: grid; justify-items: center; gap: 0.5rem; padding: 1.25rem; border-radius: var(--ss-radius-lg);
+      background: var(--ss-sun-soft); text-align: center; }
+    .yes { background: var(--ss-green-soft); }
     p { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
     .big { font-size: 1.6rem; font-weight: 700; }
   `,

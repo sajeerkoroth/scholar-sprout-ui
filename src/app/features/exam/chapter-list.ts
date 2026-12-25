@@ -33,13 +33,12 @@ import { ChapterStars } from './chapter-stars';
   styles: `
     .chapters { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; }
     a { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; min-height: var(--ss-tap);
-      box-sizing: border-box; padding: 0.5rem 0.75rem; border: 3px solid transparent; border-radius: 0.75rem;
+      box-sizing: border-box; padding: 0.5rem 0.75rem; border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius);
       background: var(--ss-cream); color: var(--ss-ink); text-decoration: none; }
-    a.current { border-color: var(--ss-blue); background: #e8eefc; }
-    a:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
+    a.current { border: 3px solid var(--ss-blue); background: var(--ss-blue-soft); }
     .title { flex: 1 1 100%; font-weight: 600; overflow-wrap: anywhere; }
     .muted { color: var(--ss-slate); }
-    .ready { font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; background: #dff3e4;
+    .ready { font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--ss-green-soft);
       color: var(--ss-green); }
     .here { font-size: 0.9rem; font-weight: 700; color: var(--ss-blue); }
   `,
