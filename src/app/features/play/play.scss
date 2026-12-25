@@ -5,10 +5,19 @@
   padding: calc(env(safe-area-inset-top) + 0.5rem) calc(env(safe-area-inset-right) + 1rem) 0.5rem
     calc(env(safe-area-inset-left) + 1rem); }
 .points { flex-basis: 100%; }
-.dots { flex: 1; display: flex; flex-wrap: wrap; gap: 0.3rem; list-style: none; margin: 0; padding: 0; }
-.dots li { inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; background: #dfe3f0; }
-.dots li.done { background: var(--ss-green); }
-.dots li.now { background: var(--ss-sun); outline: 2px solid var(--ss-ink); outline-offset: 1px; }
+.progress { flex: 1; min-inline-size: 0; }
+.count { margin: 0; font-size: 0.9rem; color: var(--ss-slate); }
+/* Small points, big targets. A quest can have 60, so the row scrolls sideways and follows the question on screen. */
+.dots { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; margin-inline-start: -0.75rem; }
+.dots button { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; padding: 0;
+  border: 0; background: none; cursor: pointer; }
+.dots button:disabled { cursor: default; }
+.dots button::before { content: ''; inline-size: 1.1rem; block-size: 1.1rem; border-radius: 50%; background: #dfe3f0; }
+.dots button.done::before { background: var(--ss-green); }
+.dots button.shut::before { opacity: 0.4; } /* answered before a resume: it cannot open */
+.dots button.live::before { background: var(--ss-sun); }
+.dots button.now::before { outline: 2px solid var(--ss-ink); outline-offset: 1px; }
+.dots button:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: -3px; border-radius: 0.75rem; }
 .stop { flex: none; color: var(--ss-slate); }
 .body { flex: 1; padding: 0.5rem calc(env(safe-area-inset-right) + 1rem) 1rem calc(env(safe-area-inset-left) + 1rem); }
 .stem { margin-block-end: 1rem; }

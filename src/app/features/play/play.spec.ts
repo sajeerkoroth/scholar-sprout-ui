@@ -110,7 +110,7 @@ describe('Play (S7–S9)', () => {
     expect(start.request.body).toEqual({ kind: 'DAILY_MIX' });
     start.flush(mix);
     f.detectChanges();
-    expect(el().querySelectorAll('.dots li')).toHaveLength(3);
+    expect(el().querySelectorAll('.dots button')).toHaveLength(3);
 
     // MCQ: Check is off until a choice is made; the raw option id goes to the server.
     const check = () => [...el().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Check')!;
@@ -181,6 +181,66 @@ describe('Play (S7–S9)', () => {
     expect(http.expectOne(API).request.body).toEqual({ kind: 'DAILY_MIX' });
   });
 
+  it('the points open answered questions to look at, and the question to answer now is kept as it was', () => {
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, kind: 'EXAM', itemCount: 4, answered: 1 }); // resumed: one answered before
+    f.detectChanges();
+    const points = () => [...el().querySelectorAll<HTMLButtonElement>('.dots button')];
+    const open = () => points().map((b) => !b.disabled);
+    const press = (i: number) => { points()[i].click(); f.detectChanges(); };
+    expect(el().querySelector('.count')?.textContent).toBe('1 of 4 done');
+    expect(open()).toEqual([false, true, false, false]); // the server sends no earlier answers
+
+    tap('trayn');
+    tap('Check');
+    http.expectOne(`${API}/${SID}/attempts`).flush({ ...result(0, false, 0),
+      feedback: { hint: 'Long a.', explanation: 'Train has ai in the middle.', correctAnswer: 'train' } });
+    f.detectChanges();
+    expect(points()[1].getAttribute('aria-current')).toBe('step'); // its feedback is on screen
+    tap('Next');
+    http.expectOne(`${API}/${SID}/next`).flush(num);
+    f.detectChanges();
+    tap('4');
+    expect(open()).toEqual([false, true, true, false]);
+    expect(points().map((b) => b.classList.contains('shut'))).toEqual([true, false, false, false]);
+
+    press(1);
+    expect(points()[1].getAttribute('aria-current')).toBe('step');
+    const text = el().querySelector('.body')!.textContent;
+    expect(text).toContain('Which spelling is right?');
+    expect(text).toContain('Your answer: trayn');
+    expect(text).toContain('The answer is train');
+    expect(el().querySelector('app-answer-mcq')).toBeNull(); // to look at only
+    expect(text).not.toContain('Hint');
+
+    press(2);
+    expect(el().querySelector('.q')?.textContent).toBe('6 × 7 = ?');
+    expect(el().querySelector('.shown')?.textContent?.trim()).toBe('4'); // the half-typed answer is kept
+    press(1);
+    tap('Keep going');
+    expect(el().querySelector('.q')?.textContent).toBe('6 × 7 = ?');
+    // afterEach checks that looking back sent nothing to the server
+  });
+
+  it('looking back at a dictation never shows the word', () => {
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, item: { ...dict, slot: 0 } });
+    f.detectChanges();
+    for (const k of ['r', 'a', 'i', 'n']) tap(k);
+    tap('Check');
+    http.expectOne(`${API}/${SID}/attempts`).flush(result(0, true, 3));
+    f.detectChanges();
+    tap('Next');
+    http.expectOne(`${API}/${SID}/next`).flush(num);
+    f.detectChanges();
+    el().querySelector<HTMLButtonElement>('.dots button')!.click();
+    f.detectChanges();
+    expect(el().querySelector('.q')?.textContent).toBe('Listen and spell the word.');
+    expect(el().textContent).not.toMatch(/rain/i);
+    tap('🔊 Hear why');
+    expect(speech.spoken.at(-1)).toBe('Rain has ai in the middle.');
+  });
+
   it('asks the server for a hint and keeps the same attemptId when an answer must be retried', () => {
     grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, item: mcq });
@@ -248,7 +308,7 @@ describe('Play (S7–S9)', () => {
       expect(start.request.body).toEqual({ kind: 'EXAM' });
       start.flush(quest);
       f.detectChanges();
-      expect(el().querySelectorAll('.dots li.done')).toHaveLength(1);
+      expect(el().querySelectorAll('.dots button.done')).toHaveLength(1);
       tap('4');
       tap('Check');
       http.expectOne(`${API}/${SID}/attempts`).flush(result(2, true, 3));
