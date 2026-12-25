@@ -1,13 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
-import { AttemptResult, ServedItem } from '../../core/api/practice.service';
+import { AnsweredItem } from '../../core/api/practice.service';
 import { SpeechService } from '../../core/speech/speech.service';
 
 /** A question answered in this session, as it was answered. */
-export interface PastAnswer {
-  item: ServedItem;
-  response: string;
-  result: AttemptResult;
-}
+export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
 
 /**
  * An earlier question opened from the points at the top (docs#138): the child's answer and the explanation, to look at only.

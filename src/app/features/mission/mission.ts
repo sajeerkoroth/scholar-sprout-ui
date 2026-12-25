@@ -22,7 +22,8 @@ import { StepShade } from './step-shade';
  * Plays a chapter mission (docs#107), /mission/:code. The robot says one short thing for each step, read aloud to
  * Junior. The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
  * quick check, /play/mission/:mission, which the server grades. The points at the top
- * open any step played before, and the next one. Leaving starts the mission over next time.
+ * open any step played before, and the next one. A mission left part-way goes on at the next step, and one done before
+ * starts at the first step with every point open (docs#138).
  */
 @Component({
   selector: 'app-mission',
@@ -104,8 +105,8 @@ export class MissionPage implements OnDestroy {
     this.band.load().pipe(switchMap(() => this.api.get(this.code())), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (m) => {
         this.mission.set(m);
-        this.played.set(0);
-        this.open(0);
+        this.played.set(m.playedSteps);
+        this.open(m.done ? 0 : Math.min(m.playedSteps, m.steps.length - 1));
       },
       error: (e) => this.error.set(
         e.status === 0 ? 'No connection. Check the internet, then try again.'
@@ -152,7 +153,11 @@ export class MissionPage implements OnDestroy {
 
   private markPlayed() {
     this.solved.set(true);
-    this.played.update((n) => Math.max(n, this.index() + 1));
+    const played = this.index() + 1;
+    if (played <= this.played()) return;
+    this.played.set(played);
+    // Not cancelled when the child leaves at once. If it fails, only the place in the mission is lost.
+    this.api.saveProgress(this.code(), played).subscribe({ error: () => {} });
   }
 
   private open(index: number) {

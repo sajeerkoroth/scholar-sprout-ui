@@ -277,6 +277,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/missions/{missionCode}/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remember how many steps of a mission the child has played (STUDENT only)
+         * @description docs#138. So a mission left part-way goes on where it stopped. It only opens steps: it earns nothing and does
+         *     not complete the mission. The number never goes down; a lower one changes nothing, and one above the mission's
+         *     steps counts as all of them.
+         */
+        put: operations["saveMyMissionProgress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/books": {
         parameters: {
             query?: never;
@@ -836,7 +858,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * The questions answered in this session, to look back at (STUDENT only, own sessions only)
+         * @description docs#138. In the order answered, for an active or finished session. Reading changes nothing: nothing is graded or
+         *     paid again and the current item's timer keeps running. A question that can no longer be built (its content or
+         *     generator changed) is left out, so number has a gap there. The question still open is never in the list.
+         */
+        get: operations["getSessionAnswers"];
         put?: never;
         /**
          * Answer the current item (STUDENT only, own sessions only)
@@ -1192,11 +1220,19 @@ export interface components {
             /** @description The child has completed it at least once */
             done: boolean;
         };
+        MissionProgress: {
+            /** @description Steps played, counted from the first one */
+            playedSteps: number;
+        };
         Mission: {
             code: string;
             chapterCode: string;
             title: string;
             minutes: number;
+            /** @description The child has completed it at least once */
+            done: boolean;
+            /** @description Steps the child has played, counted from the first one (docs#138); all of them once it is done */
+            playedSteps: number;
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
@@ -1601,8 +1637,9 @@ export interface components {
             /** @description Daily Mix, exam quest, mission and chapter practice only, the answers that complete it */
             itemCount?: number;
             /**
-             * @description Exam quest only (docs#66), the answers given so far out of itemCount: 0 on a new quest, more on a resumed
-             *     one. An item's slot is not this count, because stopping on an open item skips its slot.
+             * @description Exam quest (docs#66) and placement (docs#138), the sessions that can be resumed: the answers given so far, 0
+             *     on a new one. getSessionAnswers has them. An item's slot is not this count, because stopping on an open item
+             *     skips its slot.
              */
             answered?: number;
             questPhase?: components["schemas"]["QuestPhase"];
@@ -1676,6 +1713,14 @@ export interface components {
             /** @description Points this answer earned, after every guardrail and the daily cap (see submitAttempt) */
             pointsAwarded: number;
             feedback: components["schemas"]["Feedback"];
+        };
+        AnsweredItem: {
+            /** @description Which answer of the session this was, from 1 */
+            number: number;
+            item: components["schemas"]["ServedItem"];
+            /** @description What the child answered; an option id for MCQ */
+            response: string;
+            result: components["schemas"]["AttemptResult"];
         };
         Feedback: {
             hint: string;
@@ -2232,6 +2277,59 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Mission"];
                 };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile, or the mission is unknown, retired or of a grade above the child's */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    saveMyMissionProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example NCERT.MM5.C02.M1 */
+                missionCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MissionProgress"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description playedSteps is missing or below 1 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Missing, expired or wrong-audience token */
             401: {
@@ -3494,6 +3592,49 @@ export interface operations {
              *     the content
              */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getSessionAnswers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sessionId: components["parameters"]["SessionId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answered questions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnsweredItem"][];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such session for this child */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

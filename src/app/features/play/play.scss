@@ -14,7 +14,7 @@
 .dots button:disabled { cursor: default; }
 .dots button::before { content: ''; inline-size: 1.1rem; block-size: 1.1rem; border-radius: 50%; background: #dfe3f0; }
 .dots button.done::before { background: var(--ss-green); }
-.dots button.shut::before { opacity: 0.4; } /* answered before a resume: it cannot open */
+.dots button.shut::before { opacity: 0.4; } /* answered, but not loaded or no longer available: it cannot open */
 .dots button.live::before { background: var(--ss-sun); }
 .dots button.now::before { outline: 2px solid var(--ss-ink); outline-offset: 1px; }
 .dots button:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: -3px; border-radius: 0.75rem; }

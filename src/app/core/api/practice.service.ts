@@ -9,6 +9,7 @@ export type SessionStart = components['schemas']['SessionStart'];
 export type PracticeSession = components['schemas']['PracticeSession'];
 export type ServedItem = components['schemas']['ServedItem'];
 export type AttemptResult = components['schemas']['AttemptResult'];
+export type AnsweredItem = components['schemas']['AnsweredItem'];
 export type Hint = components['schemas']['Hint'];
 export type SessionSummary = components['schemas']['SessionSummary'];
 
@@ -35,6 +36,11 @@ export class PracticeService {
       slot,
       response,
     });
+  }
+
+  /** The questions answered in this session so far, to look back at (docs#138). */
+  answers(sessionId: string) {
+    return this.http.get<AnsweredItem[]>(`${this.base}/${encodeURIComponent(sessionId)}/attempts`);
   }
 
   hint(sessionId: string) {
