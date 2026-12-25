@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnDestroy, output, signal } from '@angular/core';
 import { AttemptResult, ServedItem } from '../../core/api/practice.service';
 import { SpeechService } from '../../core/speech/speech.service';
+import { Star } from '../stars/star';
 
 const CELEBRATE_MS = 1600;
 const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
@@ -13,10 +14,11 @@ const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
 @Component({
   selector: 'app-feedback',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Star],
   template: `
     @if (result().correct) {
       <button type="button" class="panel yes" (click)="next.emit()" aria-live="assertive">
-        <span class="star" aria-hidden="true">★</span>
+        <app-star class="star" />
         <span class="big">{{ cheer() }}</span>
         @if (result().pointsAwarded > 0) {
           <span class="pts">+{{ result().pointsAwarded }} {{ result().pointsAwarded === 1 ? 'point' : 'points' }}</span>
@@ -41,11 +43,11 @@ const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
   `,
   styles: `
     .panel { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; inline-size: 100%;
-      box-sizing: border-box; padding: 1.25rem; border-radius: 1.25rem; border: 0; font: inherit; color: var(--ss-ink);
+      box-sizing: border-box; padding: 1.25rem; border-radius: var(--ss-radius-lg); border: 0; font: inherit; color: var(--ss-ink);
       text-align: center; }
-    .yes { background: #e8f6ec; cursor: pointer; }
-    .soft { background: #fff3d6; }
-    .star { font-size: 4rem; color: var(--ss-sun); line-height: 1; animation: pop 0.5s ease-out; }
+    .yes { background: var(--ss-green-soft); cursor: pointer; }
+    .soft { background: var(--ss-sun-soft); }
+    .star { font-size: 4rem; animation: pop 0.5s ease-out; }
     .big { font-size: 1.6rem; font-weight: 700; margin: 0; }
     .pts { font-size: 1.3rem; font-weight: 700; color: var(--ss-green); }
     .skip { font-size: 0.9rem; color: var(--ss-slate); }

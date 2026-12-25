@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
 import { PointsService } from '../../core/api/points.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
+import { Star } from '../stars/star';
 
 /** Junior's star bar: each star stands for an equal share of the weekly target. */
 export const STARS = 10;
@@ -13,6 +14,7 @@ export const STARS = 10;
 @Component({
   selector: 'app-points-bar',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Star],
   template: `
     @if (points(); as p) {
       <div class="week" role="progressbar" [attr.aria-valuenow]="p.thisWeek" aria-valuemin="0"
@@ -21,7 +23,7 @@ export const STARS = 10;
         @if (band.isJunior()) {
           <span class="stars" aria-hidden="true">
             @for (s of stars(); track $index) {
-              <span [class.on]="s">★</span>
+              <app-star [on]="s" />
             }
           </span>
           <span class="num" aria-hidden="true">{{ p.thisWeek }}</span>
@@ -36,11 +38,12 @@ export const STARS = 10;
   styles: `
     :host { display: block; }
     .week { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; min-block-size: 44px; }
-    .stars { display: flex; flex-wrap: wrap; gap: 0.1rem; font-size: 1.6rem; line-height: 1; color: #dfe3f0; }
-    .stars .on { color: var(--ss-sun); text-shadow: 0 0 1px var(--ss-ink); }
+    .stars { display: flex; min-inline-size: 0; gap: 0.1rem; font-size: 1.4rem; line-height: 1; }
+    .stars app-star { flex: 0 1 1em; min-inline-size: 0; block-size: auto; } /* ten stay on one line: they shrink to fit */
     .label { font-size: 0.9rem; color: var(--ss-slate); }
-    .track { flex: 1; block-size: 0.9rem; border-radius: 1rem; background: #dfe3f0; overflow: hidden; }
-    .fill { display: block; block-size: 100%; background: var(--ss-sun); border-radius: inherit; }
+    .track { flex: 1; block-size: 1rem; box-sizing: border-box; border: 2px solid var(--ss-star-edge);
+      border-radius: var(--ss-radius-full); background: #fff; overflow: hidden; }
+    .fill { display: block; block-size: 100%; background: var(--ss-sun); }
     .num { white-space: nowrap; }
   `,
 })

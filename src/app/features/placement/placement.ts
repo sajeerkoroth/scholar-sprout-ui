@@ -44,7 +44,7 @@ const SUBJECT_LABEL: Record<PlacementSubject, string> = { MATHS: 'Maths', ENGLIS
           <a class="start" [routerLink]="['/play/placement', cur.subject]">
             {{ cur.status === 'IN_PROGRESS' ? 'Keep going' : 'Start' }}
           </a>
-          <button type="button" class="ghost" [disabled]="!speech.available()" (click)="readAloud()"
+          <button type="button" class="secondary" [disabled]="!speech.available()" (click)="readAloud()"
                   aria-label="Read this aloud">🔊</button>
         </div>
       } @else {
@@ -55,22 +55,15 @@ const SUBJECT_LABEL: Record<PlacementSubject, string> = { MATHS: 'Maths', ENGLIS
   styles: `
     :host { display: block; min-height: 100dvh; padding: 1rem;
       padding-bottom: calc(1rem + env(safe-area-inset-bottom)); box-sizing: border-box; }
-    .card { width: min(36rem, 100%); margin: 0 auto; background: #fff; border-radius: 1rem; padding: 1.25rem;
-      box-shadow: 0 8px 24px rgb(27 31 59 / 0.12); box-sizing: border-box; text-align: center; }
+    .card { text-align: center; }
     h1 { margin: 0 0 0.75rem; color: var(--ss-blue); font-size: 1.6rem; }
     .step { margin: 0 0 0.5rem; color: var(--ss-slate); font-weight: 600; }
     .intro { margin: 0 0 1.25rem; font-size: 1.15rem; line-height: 1.5; }
     .row { display: flex; gap: 0.75rem; align-items: stretch; }
-    .start { flex: 1; display: flex; align-items: center; justify-content: center;
-      min-block-size: max(var(--ss-tap), 56px); border-radius: 1rem; background: var(--ss-blue); color: #fff;
-      font-size: 1.5rem; font-weight: 700; text-decoration: none; }
-    .start:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
-    button { font: inherit; font-weight: 600; border: 0; border-radius: 0.75rem; padding: 0.75rem 1.25rem;
-      min-height: max(var(--ss-tap), 44px); min-width: max(var(--ss-tap), 44px); cursor: pointer;
-      background: var(--ss-blue); color: #fff; }
-    button.ghost { background: transparent; color: var(--ss-ink); outline: 2px solid var(--ss-slate); }
+    .start { flex: 1; }
+    button { min-height: var(--ss-tap); min-width: var(--ss-tap); }
     .muted { color: var(--ss-slate); }
-    @media (min-width: 768px) { :host { padding: 2rem; } .card { padding: 2rem; } }
+    @media (min-width: 768px) { :host { padding: 2rem; } }
   `,
 })
 export class Placement implements OnInit, OnDestroy {

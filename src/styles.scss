@@ -1,30 +1,91 @@
-/* ScholarSprout palette (see the Screens tab of the design doc). */
+/* Shared style from the Stitch designs (docs#140). Pages use these tokens and rules; do not copy them. */
+
+/* Bundled fonts, never loaded from another website. One family: normal text is ABeeZee, and since ABeeZee has no bold,
+   anything of weight 500 or more (headings, buttons, labels, <strong>) is Nunito. Latin only until there is Hindi content. */
+@font-face { font-family: 'ScholarSprout'; font-weight: 400; font-style: normal; font-display: swap;
+  src: url('@fontsource/abeezee/files/abeezee-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'ScholarSprout'; font-weight: 500 1000; font-style: normal; font-display: swap;
+  src: url('@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2') format('woff2'); }
+
 :root {
   --ss-blue: #3b5bdb;   /* Stride Blue */
-  --ss-sun: #ffb703;    /* Bright Sun */
+  --ss-blue-dark: #2a43a8; /* bottom lip of a primary button */
+  --ss-sun: #ffb703;    /* Bright Sun: a fill, never a line or text on a light background */
+  --ss-star-edge: #8a5a00; /* the dark edge of anything filled with Bright Sun */
   --ss-coral: #e76f51;  /* Coral */
   --ss-green: #237a3b;  /* Leaf Green */
   --ss-teal: #0b7a7c;   /* Lagoon Teal */
+  --ss-danger: #b3261e; /* errors and stopping something, on parent screens */
   --ss-ink: #1b1f3b;    /* Night Ink */
   --ss-slate: #5c6380;  /* Slate */
   --ss-cream: #fff9ee;  /* Cream */
+
+  /* Soft backgrounds */
+  --ss-blue-soft: #f0efff;
+  --ss-sun-soft: #ffeed8;
+  --ss-coral-soft: #ffede9;
+  --ss-green-soft: #e9f7ec;
+  --ss-teal-soft: #e6f8f8;
+  --ss-grey-soft: #f4f6fc;
+
+  /* Borders. --ss-line is decoration only; --ss-line-strong (3:1) is for anything tapped or typed in. */
+  --ss-line-white: #dce1ff;
+  --ss-line-cream: #efe2c8;
+  --ss-line-strong-white: #7c86b2;
+  --ss-line-strong-cream: #8f7440;
+
+  --ss-radius-sm: 8px;
+  --ss-radius: 12px;    /* rows and inputs */
+  --ss-radius-md: 16px; /* buttons and inner cards */
+  --ss-radius-lg: 20px; /* page cards */
+  --ss-radius-full: 9999px;
+
+  --ss-space-xs: 0.25rem;
+  --ss-space-sm: 0.5rem;
+  --ss-space-md: 1rem;
+  --ss-space-lg: 1.5rem;
+  --ss-space-xl: 2rem;
 }
-html, body { margin: 0; background: var(--ss-bg); color: var(--ss-ink);
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
 
 /* Grade bands (#18, design doc Screens "Junior versus Explorer"); GradeBandService sets data-band on <html>.
    Junior (Grades 1–3): 20 px text, 64 px tap targets, Cream. Explorer (Grades 4–6): 16 px text, 48 px, White.
    Percent font sizes so the child's system font size still applies. No band (parents, admins): 16 px text, 64 px. */
-:root { --ss-tap: 64px; --ss-bg: var(--ss-cream); }
+:root { --ss-tap: 64px; --ss-bg: var(--ss-cream); --ss-line: var(--ss-line-cream); --ss-line-strong: var(--ss-line-strong-cream); }
 :root[data-band='junior'] { font-size: 125%; }
-:root[data-band='explorer'] { --ss-tap: 48px; --ss-bg: #fff; font-size: 100%; }
+:root[data-band='explorer'] { --ss-tap: 48px; --ss-bg: #fff; --ss-line: var(--ss-line-white);
+  --ss-line-strong: var(--ss-line-strong-white); font-size: 100%; }
+
+html, body { margin: 0; background: var(--ss-bg); color: var(--ss-ink); line-height: 1.5;
+  font-family: 'ScholarSprout', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+/* :where() has no weight, so any rule in a component wins over these. */
+:where(h1, h2, h3, h4) { font-weight: 800; line-height: 1.3; }
+
+:focus-visible { outline: 3px solid var(--ss-ink); outline-offset: 2px; }
+
+/* The white card a page sits in. */
+:where(main.card) { width: min(36rem, 100%); margin: 0 auto; padding: 1.25rem; box-sizing: border-box; background: #fff;
+  border: 2px solid var(--ss-line); border-radius: var(--ss-radius-lg); }
+@media (min-width: 768px) { :where(main.card) { padding: var(--ss-space-xl); } }
+
+/* Buttons on card pages: primary unless they say secondary. .start is the one big action of a card. */
+:where(.card) :where(button:not(.tap), .button, .start) { display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; min-height: 48px; padding: 0.6rem 1.25rem; border: 2px solid var(--ss-blue);
+  border-bottom: 3px solid var(--ss-blue-dark); border-radius: var(--ss-radius-md); background: var(--ss-blue); color: #fff;
+  font: inherit; font-weight: 700; line-height: 1.3; text-align: center; text-decoration: none; cursor: pointer; }
+:where(.card) :where(.start) { display: flex; min-block-size: max(var(--ss-tap), 56px); font-size: 1.5rem; }
+:where(.card) :where(.secondary) { border: 2px solid var(--ss-line-strong); background: #fff; color: var(--ss-ink); }
 
 /* Practice controls (S7–S9). --ss-tap is the tap-target size. */
-.tap { min-block-size: var(--ss-tap); min-inline-size: var(--ss-tap); padding: 0.5rem 1rem; border-radius: 1rem;
-  border: 3px solid var(--ss-blue); background: #fff; color: var(--ss-ink); font: inherit; font-weight: 600;
-  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-.tap.on { background: var(--ss-blue); color: #fff; }
-.tap.primary { background: var(--ss-blue); color: #fff; font-size: 1.4rem; }
-.tap.ghost { border-color: transparent; background: transparent; }
+.tap { min-block-size: var(--ss-tap); min-inline-size: var(--ss-tap); padding: 0.5rem 1rem; box-sizing: border-box;
+  border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius-md); background: #fff; color: var(--ss-ink);
+  font: inherit; font-weight: 700; line-height: 1.3; cursor: pointer; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent; }
+.tap.on { border-color: var(--ss-blue); background: var(--ss-blue); color: #fff; }
+.tap.primary { border-color: var(--ss-blue); border-bottom: 3px solid var(--ss-blue-dark); background: var(--ss-blue);
+  color: #fff; font-size: 1.4rem; }
+.tap.ghost { background: transparent; }
 .tap:disabled { opacity: 0.45; cursor: default; }
-.tap:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
+
+/* A main button that cannot be used yet: flat and grey, still readable. */
+.tap.primary:disabled, :where(.card) button:not(.tap):disabled { opacity: 1; border: 2px solid var(--ss-line);
+  background: var(--ss-grey-soft); color: var(--ss-slate); cursor: default; }

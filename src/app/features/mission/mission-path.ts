@@ -28,12 +28,11 @@ import { MissionSummary } from '../../core/api/mission.service';
     ol { list-style: none; margin: 0 0 1.25rem; padding: 0; display: grid; gap: 0.75rem; }
     li { position: relative; }
     li + li::before { content: ''; position: absolute; inset-inline-start: 2rem; inset-block-start: -0.75rem;
-      block-size: 0.75rem; inline-size: 4px; background: #dfe3f0; }
+      block-size: 0.75rem; inline-size: 4px; background: var(--ss-line-strong); }
     a { display: flex; align-items: center; gap: 0.75rem; box-sizing: border-box; min-block-size: var(--ss-tap);
-      padding: 0.5rem 0.75rem; border: 3px solid transparent; border-radius: 1rem; background: var(--ss-cream);
+      padding: 0.5rem 0.75rem; border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius-md); background: var(--ss-cream);
       color: var(--ss-ink); text-decoration: none; }
-    a.next { border-color: var(--ss-blue); background: #e8eefc; }
-    a:focus-visible { outline: 3px solid var(--ss-sun); outline-offset: 2px; }
+    a.next { border: 3px solid var(--ss-blue); background: var(--ss-blue-soft); }
     .spot { flex: none; display: grid; place-items: center; inline-size: 2.25rem; block-size: 2.25rem; border-radius: 50%;
       background: var(--ss-blue); color: #fff; font-weight: 700; }
     .done .spot { background: var(--ss-green); }

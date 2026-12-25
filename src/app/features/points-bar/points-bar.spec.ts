@@ -44,7 +44,7 @@ describe('PointsBar (S4)', () => {
   it('shows Junior a star bar: one star per tenth of the target, never more than ten', () => {
     TestBed.inject(GradeBandService).set('junior');
     let el = render(299);
-    expect(el.querySelectorAll('.stars span')).toHaveLength(10);
+    expect(el.querySelectorAll('.stars app-star')).toHaveLength(10);
     expect(el.querySelectorAll('.stars .on')).toHaveLength(2);
     expect(el.querySelector('.track')).toBeNull();
     el = render(1250);

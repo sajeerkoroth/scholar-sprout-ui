@@ -21,8 +21,8 @@ export const STATE_BADGE: Partial<Record<MasteryState, Badge>> = {
   styles: `
     :host { flex: none; }
     .state { display: block; font-size: 0.85rem; font-weight: 700; padding: 0.2rem 0.6rem; border-radius: 999px; }
-    .state.due { background: #fff3d6; color: #7a4b00; }
-    .state.rusty { background: #fde4dc; color: #9a3412; }
+    .state.due { background: var(--ss-sun-soft); color: #7a4b00; }
+    .state.rusty { background: var(--ss-coral-soft); color: #9a3412; }
   `,
 })
 export class StateBadge {
