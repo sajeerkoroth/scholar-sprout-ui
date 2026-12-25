@@ -5,7 +5,7 @@ import { switchMap } from 'rxjs';
 import { BookProgress, BookService } from '../../core/api/book.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
-import { failText } from '../exam/exam-text';
+import { bookLabel, failText } from '../exam/exam-text';
 
 /** My book (docs#121): every chapter of the child's school textbook in book order, with stars. */
 @Component({
@@ -16,8 +16,7 @@ import { failText } from '../exam/exam-text';
     <main class="card">
       <a class="back" routerLink="/">‹ Home</a>
       @if (book(); as b) {
-        <h1>My book</h1>
-        <p class="muted">{{ b.book }}</p>
+        <h1>{{ bookLabel(b) }}</h1>
         @if (!b.currentChapter) {
           <p>Which chapter is your class on? Open it, then tap “We're on this chapter”.</p>
         }
@@ -39,6 +38,7 @@ export class MyBook implements OnInit {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly bookLabel = bookLabel;
   protected readonly book = signal<BookProgress | null>(null);
   protected readonly error = signal<string | null>(null);
 

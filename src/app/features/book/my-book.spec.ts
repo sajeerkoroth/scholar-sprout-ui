@@ -44,6 +44,7 @@ describe('My book (#121)', () => {
     });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('h1')!.textContent).toBe('Maths (Test Book)');
     const rows = [...el.querySelectorAll('a[href^="/chapter/"]')];
     expect(rows.map((r) => r.getAttribute('href')))
       .toEqual(['/chapter/NCERT.TB5.C01', '/chapter/NCERT.TB5.C02', '/chapter/NCERT.TB5.C03']);
