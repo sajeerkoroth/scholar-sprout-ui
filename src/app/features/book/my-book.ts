@@ -1,46 +1,96 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs';
 import { BookProgress, BookService } from '../../core/api/book.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
-import { ChapterList } from '../exam/chapter-list';
-import { bookLabel, failText } from '../exam/exam-text';
+import { WideScreen } from '../../core/layout/wide-screen';
+import { ChapterStars } from '../exam/chapter-stars';
+import { failText } from '../exam/exam-text';
+import { currentChapterOf } from '../home/maths-card';
+import { BookChapters } from './book-chapters';
+import { BookTitle } from './book-title';
+import { ClassHere } from './class-here';
 
-/** My book (docs#121): every chapter of the child's school textbook in book order, with stars. */
+/**
+ * My book (docs#121, #148): the chapter the class is on first, then every chapter of the child's school textbook in book
+ * order, with stars. A wide screen opens the class's chapter at once: its page has the same list beside it.
+ */
 @Component({
   selector: 'app-my-book',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ChapterList],
+  imports: [RouterLink, BookChapters, BookTitle, ChapterStars, ClassHere],
   template: `
-    <main class="card">
+    <main class="card" [class.wide]="wide.on()">
       <a class="back" routerLink="/">‹ Home</a>
-      @if (book(); as b) {
-        <h1>{{ bookLabel(b) }}</h1>
-        @if (!b.currentChapter) {
-          <p>Which chapter is your class on? Open it, then tap “We're on this chapter”.</p>
-        }
-        <app-chapter-list [chapters]="b.chapters" [current]="b.currentChapter?.code" />
+      @if (shown(); as b) {
+        <h1><app-book-title [book]="b" /></h1>
+        <div [class.split]="wide.on()">
+          @if (wide.on()) {
+            <app-book-chapters [chapters]="b.chapters" />
+          }
+          <section class="soft top" aria-labelledby="top-title">
+            @if (current(); as c) {
+              <app-class-here />
+              <h2 id="top-title">{{ c.number }}. {{ c.title }}</h2>
+              @if (c.progress !== undefined) {
+                <app-chapter-stars [progress]="c.progress" />
+              } @else {
+                <p class="muted">Use your book</p>
+              }
+              <a class="start" [routerLink]="['/chapter', c.code]">Continue</a>
+            } @else {
+              <h2 id="top-title">Which chapter is your class on?</h2>
+              <p>Open it, then tap “We're on this chapter”.</p>
+            }
+          </section>
+          @if (!wide.on()) {
+            <app-book-chapters [chapters]="b.chapters" [current]="current()?.code" />
+          }
+        </div>
       } @else if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
-        <button type="button" (click)="load()">Try again</button>
+        <button type="button" class="again" (click)="load()">Try again</button>
       } @else {
         <p class="muted" role="status">Loading…</p>
       }
     </main>
   `,
-  styleUrl: '../exam/exam.scss',
-  styles: `.back { min-height: var(--ss-tap); }`,
+  styleUrl: './book.scss',
+  styles: `
+    .top { display: grid; justify-items: start; gap: 0.5rem; background: var(--ss-blue-soft); border-color: var(--ss-line-white); }
+    .top h2 { font-size: 1.4rem; }
+    .start { justify-self: stretch; margin-top: 0.25rem; }
+    .card:not(.wide) .top { margin-block: 1rem 1.5rem; }
+    .again { min-height: var(--ss-tap); margin-top: 1rem; }
+  `,
 })
 export class MyBook implements OnInit {
   private readonly api = inject(BookService);
   private readonly band = inject(GradeBandService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly wide = inject(WideScreen);
 
-  protected readonly bookLabel = bookLabel;
-  protected readonly book = signal<BookProgress | null>(null);
+  private readonly book = signal<BookProgress | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly current = computed(() => {
+    const b = this.book();
+    return b ? currentChapterOf(b) : undefined;
+  });
+  /** Nothing while a wide screen goes on to the class's chapter. */
+  protected readonly shown = computed(() => (this.wide.on() && this.current() ? null : this.book()));
+
+  constructor() {
+    effect(() => {
+      const c = this.current();
+      // Replaced, so Back leaves Maths instead of coming here again.
+      if (c && this.wide.on()) {
+        this.router.navigateByUrl(this.router.createUrlTree(['/chapter', c.code]), { replaceUrl: true })
+          .catch(() => this.error.set(failText(0))); // the page itself did not load
+      }
+    });
+  }
 
   ngOnInit() {
     this.load();
@@ -48,6 +98,7 @@ export class MyBook implements OnInit {
 
   protected load() {
     this.error.set(null);
+    this.book.set(null);
     this.band.load().pipe(switchMap(() => this.api.mine()), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (b) => (b ? this.book.set(b) : this.router.navigateByUrl('/')),
       error: (e) => {

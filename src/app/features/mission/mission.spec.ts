@@ -40,7 +40,7 @@ describe('Mission player (#107)', () => {
       f.detectChanges();
     }
   };
-  const robot = () => el().querySelector('.bubble')?.textContent;
+  const robot = () => el().querySelector('.says')?.textContent;
   const nextOpen = () => !el().querySelector<HTMLButtonElement>('.bar button')!.disabled;
 
   beforeEach(() => {
@@ -159,7 +159,7 @@ describe('Mission player (#107)', () => {
   it('is silent for Explorer until 🔊 is tapped', () => {
     open([story]);
     expect(speech.spoken).toEqual([]);
-    tap('Read aloud');
+    tap('🔊 Read aloud');
     expect(speech.spoken).toEqual(['Hello there!']);
   });
 
@@ -287,6 +287,16 @@ describe('Mission player (#107)', () => {
     speech.available.set(false);
     open([story], 2);
     expect(el().textContent).toContain('Sound is not working');
+  });
+
+  it('says which step this is and keeps Read aloud with the words (#148)', () => {
+    open([story, story, story]);
+    const where = () => el().querySelector('.where')?.textContent;
+    expect(where()).toBe('Step 1 of 3');
+    tap('Next');
+    expect(where()).toBe('Step 2 of 3');
+    expect(button('🔊 Read aloud').closest('.bubble')).not.toBeNull();
+    expect(el().querySelector('[aria-live] button')).toBeNull();
   });
 
   it('offers Try again when the mission does not load', () => {

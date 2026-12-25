@@ -1,0 +1,44 @@
+/* The mission page (docs#148). Phone: Stop and "Step 2 of 6" on one row, the points below, then one column. */
+.top { justify-content: space-between; }
+.where { margin: 0; color: var(--ss-slate); font-weight: 600; white-space: nowrap; }
+/* Small points, big targets: always 44px, on a second row when a mission has too many for one. */
+.steps { order: 1; flex: 1 0 100%; display: flex; flex-wrap: wrap; justify-content: center; min-inline-size: 0; }
+.steps button { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0; border: 0;
+  background: none; cursor: pointer; }
+.steps button:disabled { cursor: default; }
+.steps button::before { content: ''; inline-size: 18px; block-size: 18px; border-radius: 50%; background: var(--ss-line); }
+.steps button.done::before { background: var(--ss-green); }
+.steps button.now::before { background: var(--ss-sun); outline: 2px solid var(--ss-ink); outline-offset: 1px; }
+.steps button:focus-visible { outline-offset: -3px; border-radius: var(--ss-radius); }
+
+h1 { margin: 0; font-size: 1.2rem; color: var(--ss-blue); }
+.robot { display: flex; align-items: flex-start; gap: 0.5rem; }
+.face { font-size: 2.75rem; line-height: 1; }
+.bubble { flex: 1; min-inline-size: 0; display: grid; justify-items: start; gap: 0.5rem; padding: 0.75rem 1rem;
+  border: 2px solid var(--ss-line-white); border-radius: 0.25rem 1.25rem 1.25rem; background: var(--ss-blue-soft); }
+.bubble.yes { border-color: var(--ss-green); background: var(--ss-green-soft); }
+.says { margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+
+/* The activity and Next are one block only when they stand beside the words. */
+.lesson { display: flex; flex-direction: column; gap: 0.75rem; padding-block-end: 0; }
+.work { display: contents; }
+.activity { padding: 0.75rem; border: 2px solid var(--ss-line); border-radius: var(--ss-radius-lg); background: #fff; }
+:host-context([data-band='explorer']) .activity { background: var(--ss-grey-soft); }
+.activity:not(:has(> *)) { display: none; } /* a step of words only */
+.work .bar { margin: auto calc(-1rem - env(safe-area-inset-right)) 0 calc(-1rem - env(safe-area-inset-left)); }
+
+@media (min-width: 768px) {
+  .wide .top { flex-wrap: nowrap; gap: 1rem; }
+  .steps { order: 0; flex: 1; }
+  .activity { padding: 1.25rem; }
+}
+
+/* Two halves. The rem part keeps one column when large system text leaves no room for two. */
+@media (min-width: 1024px) and (min-width: 56rem) {
+  .wide { max-inline-size: 1200px; inline-size: 100%; }
+  .lesson { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; align-items: start;
+    align-content: start; padding-block: 1rem; }
+  h1 { grid-column: 1 / -1; }
+  .work { display: block; }
+  .work .bar { margin: 0; padding: 0.75rem 0 calc(env(safe-area-inset-bottom) + 0.75rem); box-shadow: none; }
+}

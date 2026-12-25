@@ -2,6 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
+import { WideScreen } from '../../core/layout/wide-screen';
 import { MyBook } from './my-book';
 
 /** Synthetic data only. */
@@ -44,8 +45,8 @@ describe('My book (#121)', () => {
     });
     f.detectChanges();
     const el = f.nativeElement as HTMLElement;
-    expect(el.querySelector('h1')!.textContent).toBe('Maths (Test Book)');
-    const rows = [...el.querySelectorAll('a[href^="/chapter/"]')];
+    expect(el.querySelector('h1')!.textContent!.trim()).toBe('Maths (Test Book)');
+    const rows = [...el.querySelectorAll('app-book-chapters a')];
     expect(rows.map((r) => r.getAttribute('href')))
       .toEqual(['/chapter/NCERT.TB5.C01', '/chapter/NCERT.TB5.C02', '/chapter/NCERT.TB5.C03']);
     expect(rows.map((r) => /Our class is here/.test(r.textContent!))).toEqual([false, true, false]);
@@ -64,6 +65,63 @@ describe('My book (#121)', () => {
     http.expectOne('/api/v1/me/books/MATHS').flush({ ...BOOK, chapters: [chapter(1)] });
     f.detectChanges();
     expect(el.textContent).toContain('Which chapter is your class on?');
+  });
+
+  it('puts the chapter the class is on first, with Continue (#148)', () => {
+    const f = open([BOOK]);
+    http.expectOne('/api/v1/me/books/MATHS').flush({
+      ...BOOK, currentChapter: { code: 'NCERT.TB5.C02', number: 2, title: 'Chapter 2' }, chapters: [chapter(1), chapter(2)],
+    });
+    f.detectChanges();
+    const top = (f.nativeElement as HTMLElement).querySelector('.top')!;
+    expect(top.textContent).toContain('2. Chapter 2');
+    expect(top.querySelector('.stars')?.getAttribute('aria-label')).toBe('3 of 5 stars');
+    expect(top.querySelector('a')?.textContent).toBe('Continue');
+    expect(top.querySelector('a')?.getAttribute('href')).toBe('/chapter/NCERT.TB5.C02');
+    expect(go).toEqual([]);
+  });
+
+  describe('on a wide screen (#148)', () => {
+    beforeEach(() => TestBed.inject(WideScreen).on.set(true));
+
+    it('opens the chapter the class is on', () => {
+      const f = open([BOOK]);
+      http.expectOne('/api/v1/me/books/MATHS').flush({
+        ...BOOK, currentChapter: { code: 'NCERT.TB5.C02', number: 2, title: 'Chapter 2' }, chapters: [chapter(1), chapter(2)],
+      });
+      f.detectChanges();
+      expect(go).toEqual(['/chapter/NCERT.TB5.C02']);
+    });
+
+    it('offers Try again when the chapter page does not load', async () => {
+      const book = { ...BOOK, currentChapter: { code: 'NCERT.TB5.C01', number: 1, title: 'Chapter 1' }, chapters: [chapter(1)] };
+      TestBed.inject(Router).navigateByUrl = () => Promise.reject(new Error('offline'));
+      const f = open([BOOK]);
+      http.expectOne('/api/v1/me/books/MATHS').flush(book);
+      f.detectChanges();
+      await f.whenStable();
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('[role=alert]')?.textContent).toContain('No connection');
+      TestBed.inject(Router).navigateByUrl = (url) => { go.push(String(url)); return Promise.resolve(true); };
+      el.querySelector('button')!.click();
+      f.detectChanges();
+      http.expectOne('/api/v1/me/books').flush([BOOK]);
+      http.expectOne('/api/v1/me/books/MATHS').flush(book);
+      f.detectChanges();
+      expect(go).toEqual(['/chapter/NCERT.TB5.C01']);
+    });
+
+    it.each([['none is set', undefined], ['it is not in the book', { code: 'NCERT.TB5.C09', number: 9, title: 'Gone' }]])(
+      'lists the chapters and asks when %s', (_, currentChapter) => {
+        const f = open([BOOK]);
+        http.expectOne('/api/v1/me/books/MATHS').flush({ ...BOOK, currentChapter, chapters: [chapter(1), chapter(2)] });
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(go).toEqual([]);
+        expect(el.querySelectorAll('app-book-chapters a')).toHaveLength(2);
+        expect(el.textContent).toContain('Which chapter is your class on?');
+      });
   });
 
   it('goes Home without a book', () => {

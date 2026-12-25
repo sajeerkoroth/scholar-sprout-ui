@@ -16,9 +16,6 @@ export function booksOf(chapters: Pick<Chapter, 'publisher' | 'book'>[]): Book[]
   return [...new Map(chapters.map((c) => [bookKey(c), { key: bookKey(c), publisher: c.publisher, name: c.book }])).values()];
 }
 
-/** A child's textbook as they see it: subject, then book name, e.g. "Maths (Maths Mela)". */
-export const bookLabel = (b: { subject: ExamSubjectName; book: string }) => `${SUBJECT_LABEL[b.subject]} (${b.book})`;
-
 export function childLabel(grade: number) {
   return grade === 0 ? 'KG child' : `Grade ${grade} child`;
 }

@@ -1,6 +1,7 @@
-<div class="play">
+<div class="play" [class.wide]="mission()">
   @if (mission(); as m) {
     <header class="top">
+      <button type="button" class="tap stop" (click)="stop()">Stop</button>
       <nav class="steps" aria-label="Steps">
         @for (s of m.steps; track $index) {
           <button type="button" [class.done]="$index < played()" [class.now]="$index === index()"
@@ -8,48 +9,52 @@
                   [attr.aria-label]="'Step ' + ($index + 1) + ' of ' + m.steps.length" (click)="goTo($index)"></button>
         }
       </nav>
-      <button type="button" class="tap ghost stop" (click)="stop()">Stop</button>
+      <p class="where">Step {{ index() + 1 }} of {{ m.steps.length }}</p>
     </header>
 
-    <main class="body">
+    <main class="body lesson">
       <h1>{{ m.title }}</h1>
-      <div class="robot">
-        <div class="side">
+      <div class="words">
+        <div class="robot">
           <span class="face" aria-hidden="true">🤖</span>
-          <button type="button" class="tap ghost" [disabled]="!speech.available()" (click)="readAloud()"
-                  aria-label="Read aloud">🔊</button>
+          <div class="bubble" [class.yes]="solved() && !talks()">
+            <p class="says" aria-live="polite">{{ says() }}</p>
+            <button type="button" class="tap" [disabled]="!speech.available()" (click)="readAloud()">🔊 Read aloud</button>
+          </div>
         </div>
-        <p class="bubble" [class.yes]="solved() && !talks()" aria-live="polite">{{ says() }}</p>
+        @if (!speech.available()) {
+          <p class="note" role="status">Sound is not working on this device. Ask a grown-up to help.</p>
+        }
       </div>
-      @if (!speech.available()) {
-        <p class="note" role="status">Sound is not working on this device. Ask a grown-up to help.</p>
-      }
 
-      @for (v of [view()]; track v?.index) {
-        @if (v) {
-          @let step = v.step;
-          @switch (step.kind) {
-            @case ('cut') { <app-step-cut [step]="step" (solved)="finishStep(step.done)" /> }
-            @case ('shade') { <app-step-shade [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
-            @case ('choose') { <app-step-choose [step]="step" (reply)="say($event)" (solved)="finishStep()" /> }
-            @case ('jump') { <app-step-jump [step]="step" (solved)="finishStep(step.done)" /> }
-            @case ('balance') { <app-step-balance [step]="step" (solved)="finishStep(step.done)" /> }
-            @case ('measure') { <app-step-measure [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
-            @case ('pour') { <app-step-pour [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
-            @case ('order') { <app-step-order [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
-            @default {
-              @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
+      <div class="work">
+        <div class="activity">
+          @for (v of [view()]; track v?.index) {
+            @if (v) {
+              @let step = v.step;
+              @switch (step.kind) {
+                @case ('cut') { <app-step-cut [step]="step" (solved)="finishStep(step.done)" /> }
+                @case ('shade') { <app-step-shade [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
+                @case ('choose') { <app-step-choose [step]="step" (reply)="say($event)" (solved)="finishStep()" /> }
+                @case ('jump') { <app-step-jump [step]="step" (solved)="finishStep(step.done)" /> }
+                @case ('balance') { <app-step-balance [step]="step" (solved)="finishStep(step.done)" /> }
+                @case ('measure') { <app-step-measure [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
+                @case ('pour') { <app-step-pour [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
+                @case ('order') { <app-step-order [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
+                @default {
+                  @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
+                }
+              }
             }
           }
-        }
-      }
+        </div>
+        <footer class="bar">
+          <button type="button" class="tap primary" [disabled]="!nextOpen()" (click)="next()">
+            {{ isLast() ? 'Quick check' : 'Next' }}
+          </button>
+        </footer>
+      </div>
     </main>
-
-    <footer class="bar">
-      <button type="button" class="tap primary" [disabled]="!nextOpen()" (click)="next()">
-        {{ isLast() ? 'Quick check' : 'Next' }}
-      </button>
-    </footer>
   } @else {
     <main class="body">
       @if (error()) {
