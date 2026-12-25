@@ -114,6 +114,34 @@ describe('App shell and menu (#142)', () => {
     expect(el().querySelector('nav')).toBeNull();
   });
 
+  it('asks for the book again on the next page when it could not be read', async () => {
+    await go('/');
+    me('STUDENT');
+    http.expectOne('/api/v1/me/books').flush(null, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+    f.detectChanges();
+    expect(items()).toEqual(['Home', 'All topics', 'Log out']);
+    await go('/topics');
+    me('STUDENT');
+    http.expectOne('/api/v1/me/books').flush([{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }]);
+    f.detectChanges();
+    expect(items()).toContain('Maths');
+  });
+
+  it('shows Log out when the server does not answer', async () => {
+    vi.useFakeTimers();
+    try {
+      await go('/');
+      expect(items()).toEqual([]);
+      vi.advanceTimersByTime(8000);
+      f.detectChanges();
+      expect(items()).toEqual(['Home', 'Log out']);
+      expect(http.expectOne('/api/v1/me').cancelled).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('still offers Home and Log out when the reads fail, and tries again on the next page', async () => {
     await go('/');
     http.expectOne('/api/v1/me').flush(null, { status: 500, statusText: 'Error' });

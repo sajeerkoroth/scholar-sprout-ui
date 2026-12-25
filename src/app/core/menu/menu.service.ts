@@ -17,6 +17,8 @@ export interface MenuItem {
 
 /** The menu does not wait longer than this to learn whether the child has a Maths book. */
 const BOOK_WAIT_MS = 4000;
+/** Nor longer than this for anything: Log out must not wait for a server that does not answer. */
+const LOAD_WAIT_MS = 8000;
 
 const HOME: MenuItem = { key: 'home', label: 'Home', link: '/' };
 
@@ -83,21 +85,21 @@ export class MenuService {
     if (child) this.child.set(child);
   }
 
-  /** Once per app load. When it fails, Home and Log out still show. */
+  /** Once per app load, or again on the next page when something failed. Home and Log out show either way. */
   private load() {
     if (this.state !== 'idle') return;
     this.state = 'loading';
     this.meApi.getMe().pipe(switchMap((me) => {
       if (!me.roles.includes('STUDENT')) {
-        return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null, hasBook: false });
+        return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null, hasBook: false as boolean | null });
       }
-      const book = this.bookApi.hasMine().pipe(timeout(BOOK_WAIT_MS), catchError(() => of(false)));
+      const book = this.bookApi.hasMine().pipe(timeout(BOOK_WAIT_MS), catchError(() => of(null)));
       return forkJoin([book, this.band.load()]).pipe(map(([hasBook]) => ({ role: 'STUDENT' as const, hasBook })));
-    })).subscribe({
+    }), timeout(LOAD_WAIT_MS)).subscribe({
       next: ({ role, hasBook }) => {
-        this.state = 'done';
+        this.state = hasBook === null ? 'idle' : 'done'; // a book that could not be read is asked for again
         this.role.set(role);
-        this.hasBook.set(hasBook);
+        this.hasBook.set(!!hasBook);
         this.ready.set(true);
       },
       error: () => {
