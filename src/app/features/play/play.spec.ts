@@ -91,6 +91,9 @@ describe('Play (S7–S9)', () => {
     f.detectChanges();
   };
 
+  /** A resumed session asks for its earlier answers (docs#138); here there are none to show. */
+  const noEarlier = () => http.expectOne({ method: 'GET', url: `${API}/${SID}/attempts` }).flush([]);
+
   it('shows a drawn diagram as an image with its alt text, never as markup (docs#61)', () => {
     grade(GRADE_5);
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 80" role="img"><title>½</title>'
@@ -184,12 +187,13 @@ describe('Play (S7–S9)', () => {
   it('the points open answered questions to look at, and the question to answer now is kept as it was', () => {
     grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, kind: 'EXAM', itemCount: 4, answered: 1 }); // resumed: one answered before
+    noEarlier();
     f.detectChanges();
     const points = () => [...el().querySelectorAll<HTMLButtonElement>('.dots button')];
     const open = () => points().map((b) => !b.disabled);
     const press = (i: number) => { points()[i].click(); f.detectChanges(); };
     expect(el().querySelector('.count')?.textContent).toBe('1 of 4 done');
-    expect(open()).toEqual([false, true, false, false]); // the server sends no earlier answers
+    expect(open()).toEqual([false, true, false, false]); // the earlier one can no longer be built
 
     tap('trayn');
     tap('Check');
@@ -220,6 +224,24 @@ describe('Play (S7–S9)', () => {
     tap('Keep going');
     expect(el().querySelector('.q')?.textContent).toBe('6 × 7 = ?');
     // afterEach checks that looking back sent nothing to the server
+  });
+
+  it('a resumed quest loads its earlier answers, and one that is gone stays closed (docs#138)', () => {
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, kind: 'EXAM', itemCount: 4, answered: 2, item: num });
+    f.detectChanges();
+    const points = () => [...el().querySelectorAll<HTMLButtonElement>('.dots button')];
+    expect(points().map((b) => !b.disabled)).toEqual([false, false, true, false]); // the quest does not wait for them
+    tap('4');
+    http.expectOne(`${API}/${SID}/attempts`).flush([{ number: 2, item: mcq, response: 'a', result: result(0, false, 0) }]);
+    f.detectChanges();
+    expect(points().map((b) => !b.disabled)).toEqual([false, true, true, false]);
+    expect(points()[0].classList).toContain('shut');
+    points()[1].click();
+    f.detectChanges();
+    expect(el().querySelector('.body')!.textContent).toContain('Your answer: trayn');
+    tap('Keep going');
+    expect(el().querySelector('.shown')?.textContent?.trim()).toBe('4');
   });
 
   it('looking back at a dictation never shows the word', () => {
@@ -307,6 +329,7 @@ describe('Play (S7–S9)', () => {
       const start = http.expectOne(API);
       expect(start.request.body).toEqual({ kind: 'EXAM' });
       start.flush(quest);
+      noEarlier();
       f.detectChanges();
       expect(el().querySelectorAll('.dots button.done')).toHaveLength(1);
       tap('4');
@@ -325,6 +348,7 @@ describe('Play (S7–S9)', () => {
 
     it('a stopped quest can go on', () => {
       http.expectOne(API).flush(quest);
+      noEarlier();
       f.detectChanges();
       tap('Stop');
       http.expectOne(`${API}/${SID}/finish`).flush(sum({ complete: false }));
@@ -345,6 +369,7 @@ describe('Play (S7–S9)', () => {
 
     it('ends with its summary when the quest closes midway', () => {
       http.expectOne(API).flush(quest);
+      noEarlier();
       f.detectChanges();
       tap('4');
       tap('Check');

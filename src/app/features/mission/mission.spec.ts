@@ -53,7 +53,14 @@ describe('Mission player (#107)', () => {
     go = [];
     TestBed.inject(Router).navigate = (...args) => { go.push(args); return Promise.resolve(true); };
   });
+  /** Takes the saved progress sent so far; returns the step counts. */
+  const saved = () => http.match((r) => r.method === 'PUT' && r.url.endsWith('/progress')).map((r) => {
+    if (!r.cancelled) r.flush(null, { status: 204, statusText: 'No Content' });
+    return r.request.body.playedSteps;
+  });
+
   afterEach(() => {
+    saved();
     http.verify();
     delete document.documentElement.dataset['band'];
   });
@@ -64,13 +71,13 @@ describe('Mission player (#107)', () => {
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade, skills: [] });
   };
-  const open = (steps: MissionStep[], grade = 5) => {
+  const open = (steps: MissionStep[], grade = 5, before = { done: false, playedSteps: 0 }) => {
     create(grade);
-    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'Test mission', minutes: 4, steps });
+    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'Test mission', minutes: 4, ...before, steps });
     f.detectChanges();
   };
 
-  it('goes from the last step to the quick check, sending nothing about the steps', () => {
+  it('goes from the last step to the quick check', () => {
     open([story, { kind: 'recap', say: 'Well done.' }]);
     expect(robot()).toBe('Hello there!');
     expect(el().querySelector('[role="img"]')?.getAttribute('aria-label')).toBe('A bar with 4 equal parts, 1 coloured');
@@ -102,6 +109,37 @@ describe('Mission player (#107)', () => {
     expect(robot()).toBe('Second cut.');
     expect(nextOpen()).toBe(false);
     expect(point(4).disabled).toBe(true);
+  });
+
+  const four: MissionStep[] = [story, { kind: 'story', say: 'Second.' }, { kind: 'story', say: 'Third.' }, { kind: 'recap', say: 'Bye.' }];
+
+  it('saves each newly played step once (docs#138)', () => {
+    open(four);
+    expect(saved()).toEqual([1]);
+    tap('Next');
+    expect(saved()).toEqual([2]);
+    tap('Step 1 of 4');
+    expect(saved()).toEqual([]); // played already
+  });
+
+  it('goes on at the next step after leaving, with the played ones open (docs#138)', () => {
+    open(four, 5, { done: false, playedSteps: 2 });
+    expect(robot()).toBe('Third.');
+    expect([1, 2, 3, 4].map((n) => !button(`Step ${n} of 4`).disabled)).toEqual([true, true, true, true]); // a story counts as played when it opens
+    expect(saved()).toEqual([3]);
+    tap('Step 1 of 4');
+    expect(robot()).toBe('Hello there!');
+  });
+
+  it('a mission done before starts at the first step with every point open', () => {
+    const cut: MissionStep = { kind: 'cut', say: 'Cut it.', done: 'Cut!', parts: 2, shaded: 1, times: 2 };
+    open([story, cut, { kind: 'recap', say: 'Bye.' }], 5, { done: true, playedSteps: 3 });
+    expect(robot()).toBe('Hello there!');
+    tap('Step 3 of 3');
+    expect(robot()).toBe('Bye.');
+    tap('Step 2 of 3');
+    expect(nextOpen()).toBe(true);
+    expect(saved()).toEqual([]);
   });
 
   it('Stop goes back to the chapter', () => {
@@ -240,7 +278,7 @@ describe('Mission player (#107)', () => {
     f.componentRef.setInput('code', 'NCERT.TB5.C01.M2');
     f.detectChanges();
     http.expectOne('/api/v1/me/missions/NCERT.TB5.C01.M2').flush({
-      code: 'NCERT.TB5.C01.M2', chapterCode: 'NCERT.TB5.C01', title: 'Second', minutes: 4, steps: [story] });
+      code: 'NCERT.TB5.C01.M2', chapterCode: 'NCERT.TB5.C01', title: 'Second', minutes: 4, done: false, playedSteps: 0, steps: [story] });
     f.detectChanges();
     expect(el().querySelector('h1')?.textContent).toBe('Second');
   });
@@ -257,7 +295,7 @@ describe('Mission player (#107)', () => {
     f.detectChanges();
     expect(el().querySelector('[role="alert"]')).not.toBeNull();
     tap('Try again');
-    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'T', minutes: 4, steps: [story] });
+    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'T', minutes: 4, done: false, playedSteps: 0, steps: [story] });
     f.detectChanges();
     expect(robot()).toBe('Hello there!');
   });

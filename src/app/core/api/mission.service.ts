@@ -25,4 +25,9 @@ export class MissionService {
   get(code: string) {
     return this.http.get<Mission>(`${this.base}/${encodeURIComponent(code)}`);
   }
+
+  /** Remembers how many steps are played, so a mission left part-way goes on there (docs#138). */
+  saveProgress(code: string, playedSteps: number) {
+    return this.http.put<void>(`${this.base}/${encodeURIComponent(code)}/progress`, { playedSteps });
+  }
 }

@@ -51,7 +51,7 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'ove
  * and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
- * The points at the top open the questions answered since the player opened, to look at only (an answer counts once).
+ * The points at the top open the questions already answered, to look at only (an answer counts once, docs#138).
  * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
  */
 @Component({
@@ -112,8 +112,8 @@ export class Play implements OnInit, OnDestroy {
   });
 
   /**
-   * Questions answered since the player opened, by their point. A resumed quest has none for the answers given
-   * before: the API sends only their number, so those points stay closed.
+   * Answered questions by their point. For a resumed quest or placement the earlier ones come from the API; until they
+   * arrive, or for one that can no longer be built, the point stays closed.
    */
   private readonly history = signal<Readonly<Record<number, PastAnswer>>>({});
   /** The point of the earlier question being looked at; null on the question to answer now. */
@@ -189,6 +189,7 @@ export class Play implements OnInit, OnDestroy {
         next: (s) => {
           this.session.set(s);
           this.answered.set(s.answered ?? 0); // a resumed quest goes on where it stopped
+          if (s.answered) this.loadAnswers(s.id);
           s.item ? this.show(s.item) : this.finish();
         },
         // 409 on placement: this subject is already done, so the placement screen shows what is next.
@@ -199,6 +200,20 @@ export class Play implements OnInit, OnDestroy {
           else if (this.exam()) this.questOver();
           else this.home();
         },
+      });
+  }
+
+  /** Never holds up the quest: without them the earlier points just stay closed. */
+  private loadAnswers(sessionId: string) {
+    this.api
+      .answers(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (past) => {
+          if (this.session()?.id !== sessionId) return;
+          this.history.update((h) => ({ ...Object.fromEntries(past.map((p) => [p.number - 1, p])), ...h }));
+        },
+        error: () => {},
       });
   }
 
