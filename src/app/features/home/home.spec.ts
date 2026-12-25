@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { of } from 'rxjs';
+import { MenuService } from '../../core/menu/menu.service';
 import { examToday } from '../exam/exam-text';
 import { Home } from './home';
 
@@ -43,7 +44,7 @@ describe('Home (S4 Today)', () => {
     if (body.examMode) missions(mine);
   };
 
-  it('shows a child the points bar, the Daily Mix Start and Log out', () => {
+  it('shows a child the points bar and the Daily Mix Start', () => {
     const f = TestBed.createComponent(Home);
     f.detectChanges();
     http.expectOne('/api/v1/me').flush({ sub: 's-1', name: 'Test Student', roles: ['STUDENT'] });
@@ -59,7 +60,7 @@ describe('Home (S4 Today)', () => {
     expect(el.textContent).toContain('Hello, Test Student!');
     expect(el.querySelector('a.start')?.getAttribute('href')).toBe('/play/mix');
     expect(el.textContent).toContain('120 / 1000'); // Grade 5 is Explorer
-    expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Log out')).toBe(true);
+    expect(el.textContent).not.toMatch(/Log out|All topics/); // both are in the menu (#142)
   });
 
   it('sends a child whose placement is not done to /placement', () => {
@@ -80,7 +81,7 @@ describe('Home (S4 Today)', () => {
     http.expectNone('/api/v1/me/mastery');
   });
 
-  it('shows the open Power-up in friendly words and Due and Rusty badges on skills', () => {
+  it('shows the open Power-up in friendly words, and Due and Rusty skills to review', () => {
     const f = TestBed.createComponent(Home);
     f.detectChanges();
     http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
@@ -118,7 +119,7 @@ describe('Home (S4 Today)', () => {
     const rows = [...el.querySelectorAll('li')].map((li) => li.textContent?.replace(/\s+/g, ' ').trim());
     expect(rows.find((r) => r?.startsWith('ai and ay'))).toContain('Due');
     expect(rows.find((r) => r?.startsWith('Times tables 3 and 4'))).toContain('Rusty');
-    expect(rows.find((r) => r?.startsWith('Times tables 6-9'))).not.toMatch(/Due|Rusty/);
+    expect(rows).toHaveLength(2);
   });
 
   describe('exam mode (#66)', () => {
@@ -313,15 +314,15 @@ describe('Home (S4 Today)', () => {
     const links = (el: HTMLElement) => [...el.querySelectorAll('app-review-list a')].map((a) => a.getAttribute('href'));
     const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-    it('sits between the Daily Mix and the unchanged full list, with one Power-up', () => {
+    it('sits between the Daily Mix and the link to all topics, with one Power-up', () => {
       const el = open(NO_EXAM, DUE, POWER);
       expect(links(el)).toEqual(['/play/skill/M.TWO']);
       expect(el.querySelectorAll('.power')).toHaveLength(1);
       const review = el.querySelector('app-review-list')!;
-      const list = el.querySelector('app-skill-list')!;
+      const topics = el.querySelector('a[href="/topics"]')!; // Junior: the menu has no All topics
       expect(before(el.querySelector('a.start')!, review)).toBe(true);
-      expect(before(review, list)).toBe(true);
-      expect([...list.querySelectorAll('.title')].map((t) => t.textContent)).toEqual(['Skill one', 'Skill two']);
+      expect(before(review, topics)).toBe(true);
+      expect(el.querySelector('app-skill-list')).toBeNull();
     });
 
     it('keeps the quest first and the Power-up hidden in exam mode', () => {
@@ -351,10 +352,10 @@ describe('Home (S4 Today)', () => {
       expect(el.querySelector('.power')).toBeNull();
     });
 
-    it('is hidden, with the full list still there, when both reads fail', () => {
+    it('is hidden, with the link to all topics still there, when both reads fail', () => {
       const el = open(NO_EXAM, null, null);
       expect(el.textContent).not.toContain('To review');
-      expect(el.querySelectorAll('app-skill-list li')).toHaveLength(2);
+      expect(el.querySelector('a[href="/topics"]')).not.toBeNull();
     });
   });
 
@@ -374,8 +375,6 @@ describe('Home (S4 Today)', () => {
       http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
       http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [{ code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 5 }] });
       http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
-      f.detectChanges();
-      expect(f.nativeElement.querySelector('app-skill-list')).toBeNull(); // not shown and taken away again
       const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
       http.expectOne('/api/v1/me/books').flush([base]);
       http.expectOne('/api/v1/me/books/MATHS').flush(book && { ...base, chapters: [chapter(1), chapter(2)], ...book },
@@ -392,20 +391,13 @@ describe('Home (S4 Today)', () => {
     const links = (el: HTMLElement) =>
       [...el.querySelectorAll('a.start, a.exam')].map((a) => `${a.textContent!.trim()} ${a.getAttribute('href')}`);
 
-    it('opens on the current chapter, then the Daily Mix and the book by name; All topics opens the full list', () => {
+    it('opens on the current chapter, then the Daily Mix and the book by name', () => {
       const f = open({ currentChapter: CURRENT }, path(mission(1, true), mission(2, false)));
       const el = f.nativeElement as HTMLElement;
       expect(el.querySelector('#book-title')!.textContent).toBe('Maths (Test Book)');
       expect(el.querySelector('.learn')!.textContent).toContain('2. Chapter 2');
       expect(links(el)).toEqual(['Learn /mission/NCERT.TB5.C02.M2', 'Practise /play/chapter/NCERT.TB5.C02',
         'Start /play/mix', 'Maths (Test Book) /my-book']);
-      expect(el.querySelector('app-skill-list')).toBeNull();
-      const topics = [...el.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'All topics')!;
-      expect(topics.getAttribute('aria-expanded')).toBe('false');
-      topics.click();
-      f.detectChanges();
-      expect(topics.getAttribute('aria-expanded')).toBe('true');
-      expect(el.querySelector('app-skill-list')!.textContent).toContain('Skill one');
     });
 
     it('sends Learn to the chapter when its missions are all done, and leaves it out when there are none', () => {
@@ -432,26 +424,12 @@ describe('Home (S4 Today)', () => {
       const el = open({ currentChapter: CURRENT }, path(mission(1, false)),
         { examMode: true, questToday: 'NOT_STARTED', seasons: [] }).nativeElement as HTMLElement;
       expect(links(el)).toEqual(['Start /play/exam', 'Maths (Test Book) /my-book']);
-      expect(el.querySelector('app-skill-list')).not.toBeNull();
-    });
-
-    it('offers the full list without All topics when the exams cannot be read again', () => {
-      const f = open({ currentChapter: CURRENT }, path(mission(1, false)), { examMode: true, questToday: 'DONE', seasons: [] });
-      document.dispatchEvent(new Event('visibilitychange'));
-      http.expectOne('/api/v1/me/books').flush([]);
-      http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
-      f.detectChanges();
-      const el = f.nativeElement as HTMLElement;
-      expect(el.textContent).toContain('did not load');
-      expect(el.textContent).not.toContain('All topics');
-      expect(el.querySelector('app-skill-list')).not.toBeNull();
     });
 
     it('is Home as before when the book cannot be read', () => {
       const el = open(null, null).nativeElement as HTMLElement;
       expect(links(el)).toEqual(['Start /play/mix']);
-      expect(el.querySelector('app-skill-list')).not.toBeNull();
-      expect(el.textContent).not.toMatch(/Test Book|All topics/);
+      expect(el.textContent).not.toContain('Test Book');
     });
   });
 
@@ -464,5 +442,40 @@ describe('Home (S4 Today)', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('app-points-bar')).toBeNull();
     expect(el.querySelector('a.start')).toBeNull();
+  });
+
+  describe("a parent's child (#142)", () => {
+    const open = (...ids: string[]) => {
+      const f = TestBed.createComponent(Home);
+      f.detectChanges();
+      http.expectOne('/api/v1/me').flush({ sub: 'p-1', roles: ['PARENT'] });
+      http.expectOne('/api/v1/children').flush(ids.map((id, i) => ({ id, grade: i ? 2 : 5 })));
+      f.detectChanges();
+      return f.nativeElement as HTMLElement;
+    };
+    const skills = (id: string) => http.expectOne(`/api/v1/children/${id}/skills`).flush({ grade: 5, skills: [] });
+
+    it('is picked without asking when there is only one', () => {
+      const el = open('c-1');
+      skills('c-1');
+      expect(el.querySelector('.kids .selected')?.textContent).toContain('Grade 5 child');
+      expect(TestBed.inject(MenuService).child()).toBe('c-1');
+    });
+
+    it('is not picked when there are several, and is remembered after that', () => {
+      let el = open('c-1', 'c-2');
+      expect(el.querySelector('.selected')).toBeNull();
+      (el.querySelectorAll('.kids button')[1] as HTMLElement).click();
+      skills('c-2');
+      el = open('c-1', 'c-2');
+      skills('c-2');
+      expect(el.querySelector('.kids .selected')?.textContent).toContain('Grade 2 child');
+    });
+
+    it('is forgotten when it is not one of theirs', () => {
+      TestBed.inject(MenuService).child.set('c-9');
+      expect(open('c-1', 'c-2').querySelector('.selected')).toBeNull();
+      expect(TestBed.inject(MenuService).child()).toBeNull();
+    });
   });
 });

@@ -43,6 +43,13 @@ describe('GradeBandService', () => {
     expect(svc.readEveryQuestion()).toBe(true);
   });
 
+  it('a failed read keeps a band that is already known', () => {
+    svc.load().subscribe();
+    svc.set('explorer');
+    http.expectOne('/api/v1/me/skills').flush(null, { status: 500, statusText: 'Error' });
+    expect(svc.band()).toBe('explorer');
+  });
+
   it('a failed read gives Junior and asks again next time', () => {
     let got = '';
     svc.load().subscribe((b) => (got = b));

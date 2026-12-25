@@ -11,6 +11,7 @@ import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery
 import { Me, MeService } from '../../core/api/me.service';
 import { MissionOverview, MissionService } from '../../core/api/mission.service';
 import { PlacementService } from '../../core/api/placement.service';
+import { MenuService } from '../../core/menu/menu.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
 import { ChapterStars } from '../exam/chapter-stars';
@@ -26,13 +27,13 @@ const EXTRAS_WAIT_MS = 4000;
 
 /**
  * Home (S4 Today): after sign-in, a child sees the points bar, the Daily Mix card, a "To review" group (docs#54:
- * Due and Rusty skills, then the open Power-up) and their skills (their grade and below) with Due and Rusty
- * badges; while exam mode is on, the exam quest with a countdown
+ * Due and Rusty skills, then the open Power-up); all their skills are on /topics, linked from here for Junior and from
+ * the menu for Explorer (docs#142); while exam mode is on, the exam quest with a countdown
  * and chapter stars takes the place of the Daily Mix and its Power-up (docs#66), with Start, Keep going or a
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
- * a child with a school book sees its current chapter first, then the Daily Mix, the book by name and All topics (docs#121); in
+ * a child with a school book sees its current chapter first, then the Daily Mix and the book by name (docs#121); in
  * exam mode the quest stays first, with the book below it;
  * a parent picks one of their children to see that child's skills and open their school book (docs#119) and exam prep (docs#65);
  * an admin picks an item of the active content pack to preview it.
@@ -50,7 +51,7 @@ export class Home {
   private readonly meService = inject(MeService);
   private readonly family = inject(FamilyService);
   private readonly content = inject(ContentService);
-  private readonly band = inject(GradeBandService);
+  protected readonly band = inject(GradeBandService);
   private readonly placement = inject(PlacementService);
   private readonly masteryApi = inject(MasteryService);
   private readonly examApi = inject(ExamService);
@@ -65,7 +66,8 @@ export class Home {
   protected readonly me = signal<Me | null>(null);
   protected readonly catalog = signal<SkillCatalog | null>(null);
   protected readonly children = signal<ChildSummary[] | null>(null);
-  protected readonly selectedChild = signal<string | null>(null);
+  /** Shared with the menu, whose School book and Exam prep belong to this child. */
+  protected readonly selectedChild = inject(MenuService).child;
   protected readonly items = signal<ItemSummary[] | null>(null);
   protected readonly preview = signal<ItemPreview | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -99,10 +101,6 @@ export class Home {
     const next = missions.find((m) => !m.done);
     return next ? ['/mission', next.code] : missions.length ? ['/chapter', code] : null;
   });
-  protected readonly topicsOpen = signal(false);
-  /** A child with a book opens the full list with All topics. It waits for the book, so it does not come and go. */
-  protected readonly topicsShown = computed(() => !this.isStudent() || this.examsFailed()
-    || (!!this.exams() && (!this.book() || this.exams()!.examMode || this.topicsOpen())));
   /** Chapter missions, read in exam mode or for a book's current chapter; null when there are none to offer or they cannot be read. */
   private readonly missions = signal<MissionOverview | null>(null);
   /** "Learn first": the mission the API says is next, until one is done today. */
@@ -131,10 +129,6 @@ export class Home {
     this.oidc.authorize();
   }
 
-  logout() {
-    this.oidc.logoff().subscribe();
-  }
-
   load() {
     this.loading.set(true);
     this.error.set(null);
@@ -158,7 +152,10 @@ export class Home {
           });
         } else if (me.roles.includes('PARENT')) {
           this.family.listMyChildren().subscribe({
-            next: (kids) => this.done(() => this.children.set(kids)),
+            next: (kids) => {
+              this.loading.set(false);
+              this.showChildren(kids);
+            },
             error: (e) => this.fail(e),
           });
         } else if (me.roles.includes('ADMIN')) {
@@ -226,6 +223,14 @@ export class Home {
       next: (o) => this.powerUp.set(o.powerUps.find((p) => p.status !== 'DONE') ?? null),
       error: () => {},
     });
+  }
+
+  /** Opens on the child looked at before, or on an only child. */
+  private showChildren(kids: ChildSummary[]) {
+    this.children.set(kids);
+    const kid = kids.find((k) => k.id === this.selectedChild()) ?? (kids.length === 1 ? kids[0] : null);
+    if (kid) this.showChild(kid);
+    else this.selectedChild.set(null);
   }
 
   showChild(child: ChildSummary) {

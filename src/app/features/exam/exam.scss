@@ -1,5 +1,5 @@
 /* Shared by the parent's exam screens (docs#65). */
-:host { display: block; min-height: 100dvh; padding: 1rem;
+:host { display: block; min-height: var(--ss-page-height, 100dvh); padding: 1rem;
   padding-bottom: calc(1rem + env(safe-area-inset-bottom)); box-sizing: border-box; }
 .card { width: min(44rem, 100%); overflow-wrap: anywhere; }
 h1 { margin: 0.25rem 0 0.5rem; color: var(--ss-blue); font-size: 1.6rem; }

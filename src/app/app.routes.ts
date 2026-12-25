@@ -1,7 +1,8 @@
 import { Routes } from '@angular/router';
 
+/** `menu` names the menu item a page belongs to; a page without it has no menu (docs#142). */
 export const routes: Routes = [
-  { path: '', loadComponent: () => import('./features/home/home').then((m) => m.Home) },
+  { path: '', data: { menu: 'home' }, loadComponent: () => import('./features/home/home').then((m) => m.Home) },
   { path: 'play/mix', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'play/exam', data: { exam: true }, loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'play/skill/:code', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
@@ -11,10 +12,11 @@ export const routes: Routes = [
   { path: 'mission/:code', loadComponent: () => import('./features/mission/mission').then((m) => m.MissionPage) },
   { path: 'placement', loadComponent: () => import('./features/placement/placement').then((m) => m.Placement) },
   { path: 'play/placement/:subject', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
-  { path: 'chapter/:code', loadComponent: () => import('./features/exam/exam-chapter').then((m) => m.ExamChapter) },
-  { path: 'my-book', loadComponent: () => import('./features/book/my-book').then((m) => m.MyBook) },
-  { path: 'book/:childId', loadComponent: () => import('./features/book/school-book').then((m) => m.SchoolBook) },
-  { path: 'exam/:childId', loadComponent: () => import('./features/exam/exam-season').then((m) => m.ExamSeasonPage) },
-  { path: 'exam/:childId/setup', loadComponent: () => import('./features/exam/exam-setup').then((m) => m.ExamSetup) },
+  { path: 'chapter/:code', data: { menu: 'maths' }, loadComponent: () => import('./features/exam/exam-chapter').then((m) => m.ExamChapter) },
+  { path: 'topics', data: { menu: 'topics' }, loadComponent: () => import('./features/topics/topics').then((m) => m.Topics) },
+  { path: 'my-book', data: { menu: 'maths' }, loadComponent: () => import('./features/book/my-book').then((m) => m.MyBook) },
+  { path: 'book/:childId', data: { menu: 'book' }, loadComponent: () => import('./features/book/school-book').then((m) => m.SchoolBook) },
+  { path: 'exam/:childId', data: { menu: 'exam' }, loadComponent: () => import('./features/exam/exam-season').then((m) => m.ExamSeasonPage) },
+  { path: 'exam/:childId/setup', data: { menu: 'exam' }, loadComponent: () => import('./features/exam/exam-setup').then((m) => m.ExamSetup) },
   { path: '**', redirectTo: '' },
 ];

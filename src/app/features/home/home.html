@@ -8,12 +8,9 @@
     @if (isStudent()) {
       <app-points-bar class="points" />
     }
-    <div class="actions">
-      @if (me(); as me) {
-        <p class="hello">Hello, {{ me.name ?? me.username ?? 'there' }}!</p>
-      }
-      <button type="button" class="secondary" (click)="logout()">Log out</button>
-    </div>
+    @if (me(); as me) {
+      <p class="hello">Hello, {{ me.name ?? me.username ?? 'there' }}!</p>
+    }
 
     @if (isStudent()) {
       @if (exams(); as ex) {
@@ -86,8 +83,9 @@
         <app-review-list [catalog]="catalog" [mastery]="mastery()" [powerUp]="shownPowerUp()" />
         @if (exams()?.examMode === false && book(); as b) {
           <a class="exam" routerLink="/my-book">{{ bookLabel(b) }}</a>
-          <button type="button" class="secondary topics" [attr.aria-expanded]="topicsOpen()"
-                  (click)="topicsOpen.set(!topicsOpen())">All topics</button>
+        }
+        @if (band.isJunior()) {
+          <a class="exam" routerLink="/topics">All topics</a>
         }
       }
     }
@@ -136,8 +134,8 @@
     @if (loading()) {
       <p class="muted">Loading…</p>
     }
-    @if (topicsShown() && catalog(); as catalog) {
-      <app-skill-list [catalog]="catalog" [mastery]="mastery()" />
+    @if (!isStudent() && catalog(); as catalog) {
+      <app-skill-list [catalog]="catalog" />
     }
     @if (error(); as error) {
       <p class="error" role="alert">{{ error }}</p>

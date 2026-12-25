@@ -39,7 +39,7 @@ export class GradeBandService {
       map((c) => bandForGrade(c.grade)),
       catchError(() => {
         this.loaded$ = undefined; // try again next time
-        return of<Band>('junior');
+        return of(this.band()); // Junior, unless the grade is already known from another read
       }),
       tap((b) => this.set(b)),
       shareReplay(1),
