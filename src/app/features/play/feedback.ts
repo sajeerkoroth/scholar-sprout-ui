@@ -26,7 +26,7 @@ const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
         <span class="skip">Tap to go on</span>
       </button>
     } @else {
-      <section class="panel soft" aria-live="assertive">
+      <section class="panel" aria-live="assertive">
         <p class="big">Nearly! Let's look together.</p>
         <p class="hint"><strong>Clue:</strong> {{ result().feedback.hint }}</p>
         @if (why() && itemType() === 'DICTATION') {
@@ -41,17 +41,12 @@ const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
       </section>
     }
   `,
+  styleUrl: './panel.scss',
   styles: `
-    .panel { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; inline-size: 100%;
-      box-sizing: border-box; padding: 1.25rem; border-radius: var(--ss-radius-lg); border: 0; font: inherit; color: var(--ss-ink);
-      text-align: center; }
-    .yes { background: var(--ss-green-soft); cursor: pointer; }
-    .soft { background: var(--ss-sun-soft); }
+    .panel.yes { cursor: pointer; }
     .star { font-size: 4rem; animation: pop 0.5s ease-out; }
-    .big { font-size: 1.6rem; font-weight: 700; margin: 0; }
-    .pts { font-size: 1.3rem; font-weight: 700; color: var(--ss-green); }
+    .pts { padding: 0.25rem 1rem; border-radius: var(--ss-radius-full); background: var(--ss-green); color: #fff; font-weight: 700; }
     .skip { font-size: 0.9rem; color: var(--ss-slate); }
-    .hint, .why { font-size: 1.2rem; margin: 0; }
     @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     @media (prefers-reduced-motion: reduce) { .star { animation: none; } }
   `,

@@ -29,13 +29,7 @@ export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
       }
     </section>
   `,
-  styles: `
-    .panel { display: grid; justify-items: center; gap: 0.5rem; padding: 1.25rem; border-radius: var(--ss-radius-lg);
-      background: var(--ss-sun-soft); text-align: center; }
-    .yes { background: var(--ss-green-soft); }
-    p { margin: 0; font-size: 1.2rem; overflow-wrap: anywhere; }
-    .big { font-size: 1.6rem; font-weight: 700; }
-  `,
+  styleUrl: './panel.scss',
 })
 export class LookBack {
   readonly past = input.required<PastAnswer>();

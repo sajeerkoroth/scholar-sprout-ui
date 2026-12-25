@@ -1,25 +1,34 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { SessionSummary } from '../../core/api/practice.service';
+import { GradeBandService } from '../../core/band/grade-band.service';
+import { SpeechService } from '../../core/speech/speech.service';
+import { Star } from '../stars/star';
 
 /**
  * S9 summary: the points the server says this session earned, the items done, then Done or One more
- * (a stopped quest: Keep going; a stopped mission check: Try again).
+ * (a stopped quest: Keep going; a stopped mission check: Try again). Junior can hear it.
  */
 @Component({
   selector: 'app-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [Star],
   template: `
     <section class="sum" aria-labelledby="sum-title">
       <span class="trophy" aria-hidden="true">🏆</span>
       <h1 id="sum-title">{{ title() }}</h1>
-      <p class="pts"><strong>{{ total() }}</strong> {{ total() === 1 ? 'point' : 'points' }}</p>
-      @if (summary().bonusPoints > 0) {
-        <p class="note">including a {{ summary().bonusPoints }}-point {{ bonusName() }}</p>
-      }
-      <p class="done">{{ summary().attempts }} {{ summary().attempts === 1 ? 'question' : 'questions' }} done ·
-        {{ summary().correct }} right</p>
+      <div class="earned">
+        <p class="pts"><app-star /> <strong>{{ total() }}</strong> {{ total() === 1 ? 'point' : 'points' }}</p>
+        @if (bonus(); as text) {
+          <p>{{ text }}</p>
+        }
+      </div>
+      <p class="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12.5l3.5 3.5L17 9M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z" /></svg>
+        <span>{{ answers() }}</span></p>
       @if (isMission() && !summary().complete) {
         <p class="note">Answer all the questions to finish your mission.</p>
+      }
+      @if (band.isJunior()) {
+        <button type="button" class="tap" [disabled]="!speech.available()" (click)="readAloud()">🔊 Read aloud</button>
       }
       <div class="go">
         <button type="button" class="tap primary" (click)="done.emit()">Done</button>
@@ -36,20 +45,27 @@ import { SessionSummary } from '../../core/api/practice.service';
     </section>
   `,
   styles: `
-    .sum { text-align: center; padding-block: 1rem; }
-    .trophy { font-size: 4rem; }
-    h1 { margin: 0.25rem 0 0.75rem; font-size: 1.8rem; color: var(--ss-blue); }
-    .pts { font-size: 1.4rem; margin: 0; }
-    .pts strong { font-size: 3rem; color: var(--ss-green); }
-    .note { margin: 0.25rem 0 0; color: var(--ss-teal); }
-    .done { color: var(--ss-slate); font-size: 1.1rem; }
-    .go { display: grid; gap: 0.75rem; margin-block-start: 1.5rem; }
+    .sum { text-align: center; }
+    .trophy { font-size: 4rem; line-height: 1.2; }
+    h1 { margin: 0 0 0.75rem; font-size: 1.8rem; }
+    p { margin: 0; }
+    .earned { padding: 0.75rem 1rem; border: 2px solid var(--ss-star-edge); border-radius: var(--ss-radius-lg); background: var(--ss-sun-soft); }
+    .pts, .pts strong { font-size: 1.8rem; font-weight: 800; }
+    .pts app-star { margin-inline-end: 0.25rem; }
+    .done { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-block: 0.75rem; padding: 0.75rem 0.5rem;
+      border: 2px solid var(--ss-line); border-radius: var(--ss-radius-md); background: #fff; font-size: 0.95rem; font-weight: 700; }
+    .done svg { flex: none; inline-size: 1.5em; block-size: 1.5em; }
+    .done path { fill: none; stroke: var(--ss-green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .note { margin-block-end: 0.75rem; }
+    .go { display: grid; gap: 0.75rem; margin-block-start: 1rem; }
   `,
 })
 export class Summary {
   readonly summary = input.required<SessionSummary>();
   readonly done = output<void>();
   readonly again = output<void>();
+  protected readonly band = inject(GradeBandService);
+  protected readonly speech = inject(SpeechService);
 
   /** One quest a day: a finished one offers no second, a stopped one goes on. */
   protected readonly isQuest = computed(() => this.summary().kind === 'EXAM');
@@ -62,6 +78,20 @@ export class Summary {
   protected readonly bonusName = computed(() =>
     this.isMission() ? 'mission bonus' : this.isQuest() ? 'bonus for keeping up your quests' : 'Daily Mix bonus');
 
+  protected readonly bonus = computed(() => {
+    const points = this.summary().bonusPoints;
+    return points > 0 ? `including a ${points}-point ${this.bonusName()}` : '';
+  });
+  protected readonly answers = computed(() => {
+    const { attempts, correct } = this.summary();
+    return `${attempts} ${attempts === 1 ? 'question' : 'questions'} done · ${correct} right`;
+  });
+
   /** Shown as the API reports it: answer points plus any bonus, nothing computed here. */
   protected readonly total = computed(() => this.summary().pointsAwarded + this.summary().bonusPoints);
+
+  protected readAloud() {
+    const points = `${this.total()} ${this.total() === 1 ? 'point' : 'points'}`;
+    this.speech.speak(`${this.title()} ${points}${this.bonus() ? ', ' + this.bonus() : ''}. ${this.answers().replace(' ·', ',')}.`);
+  }
 }

@@ -1,0 +1,7 @@
+/* Shared by feedback and look back (docs#146): soft green when right, the page's own look with a coral edge when not yet. */
+.panel { display: grid; gap: 0.5rem; inline-size: 100%; box-sizing: border-box; padding: 1.25rem; border: 2px solid var(--ss-line);
+  border-inline-start: 6px solid var(--ss-coral); border-radius: var(--ss-radius-lg); background: #fff; color: var(--ss-ink);
+  font: inherit; font-size: 1.2rem; overflow-wrap: anywhere; }
+.panel.yes { justify-items: center; border: 2px solid var(--ss-green); background: var(--ss-green-soft); text-align: center; }
+.panel p { margin: 0; }
+.panel .big { font-size: 1.6rem; font-weight: 800; line-height: 1.3; }

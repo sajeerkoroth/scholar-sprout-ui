@@ -19,10 +19,11 @@ const MAX_DIGITS = 6;
     </div>
   `,
   styles: `
-    .shown { display: block; text-align: center; font-size: 2.25rem; font-weight: 700; min-height: 3rem;
-      margin-block-end: 0.75rem; letter-spacing: 0.08em; }
+    .shown { display: block; box-sizing: border-box; max-inline-size: 26rem; margin: 0 auto 0.75rem; padding: 0.25rem 1rem;
+      border: 2px solid var(--ss-line); border-radius: var(--ss-radius-md); background: #fff; text-align: center;
+      font-size: 2rem; font-weight: 700; letter-spacing: 0.08em; }
     .unit { font-size: 1.25rem; font-weight: 400; color: var(--ss-slate); letter-spacing: 0; }
-    .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; max-inline-size: 20rem; margin-inline: auto; }
+    .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem; max-inline-size: 26rem; margin-inline: auto; }
     .key { font-size: 1.6rem; }
     .key:nth-child(10) { grid-column: 2; }
   `,
