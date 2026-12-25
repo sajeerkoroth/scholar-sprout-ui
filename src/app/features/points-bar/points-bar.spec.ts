@@ -51,6 +51,19 @@ describe('PointsBar (S4)', () => {
     expect(el.querySelectorAll('.stars .on')).toHaveLength(10);
   });
 
+  it('is one star and the number for both bands when compact (#146)', () => {
+    TestBed.inject(GradeBandService).set('junior');
+    const f = TestBed.createComponent(PointsBar);
+    f.componentRef.setInput('compact', true);
+    f.detectChanges();
+    http.expectOne(POINTS).flush(week(47));
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    expect(el.querySelector('.pill')?.getAttribute('aria-label')).toBe('47 points this week');
+    expect(el.textContent?.trim()).toBe('47');
+    expect(el.querySelectorAll('app-star')).toHaveLength(1);
+  });
+
   it('shows nothing until the server answers, and keeps the last total if a later read fails', () => {
     const f = TestBed.createComponent(PointsBar);
     f.detectChanges();

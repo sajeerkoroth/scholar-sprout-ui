@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, OnInit } from '@angular/core';
 import { PointsService } from '../../core/api/points.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { Star } from '../stars/star';
@@ -9,6 +9,7 @@ export const STARS = 10;
 /**
  * The points bar on top of every student screen (design doc S4): this week's points out of the weekly
  * target, both from `GET /me/points`. Junior sees a row of stars, Explorer a bar with numbers.
+ * `compact` (question screens, docs#146) is one star and this week's number.
  * Points only until M5 (no money).
  */
 @Component({
@@ -17,22 +18,26 @@ export const STARS = 10;
   imports: [Star],
   template: `
     @if (points(); as p) {
-      <div class="week" role="progressbar" [attr.aria-valuenow]="p.thisWeek" aria-valuemin="0"
-           [attr.aria-valuemax]="p.weeklyCap"
-           [attr.aria-label]="p.thisWeek + ' of ' + p.weeklyCap + ' points this week'">
-        @if (band.isJunior()) {
-          <span class="stars" aria-hidden="true">
-            @for (s of stars(); track $index) {
-              <app-star [on]="s" />
-            }
-          </span>
-          <span class="num" aria-hidden="true">{{ p.thisWeek }}</span>
-        } @else {
-          <span class="label" aria-hidden="true">This week</span>
-          <span class="track" aria-hidden="true"><span class="fill" [style.inline-size.%]="percent()"></span></span>
-          <span class="num" aria-hidden="true">{{ p.thisWeek }} / {{ p.weeklyCap }}</span>
-        }
-      </div>
+      @if (compact()) {
+        <span class="pill" role="img" [attr.aria-label]="p.thisWeek + ' points this week'"><app-star /> {{ p.thisWeek }}</span>
+      } @else {
+        <div class="week" role="progressbar" [attr.aria-valuenow]="p.thisWeek" aria-valuemin="0"
+             [attr.aria-valuemax]="p.weeklyCap"
+             [attr.aria-label]="p.thisWeek + ' of ' + p.weeklyCap + ' points this week'">
+          @if (band.isJunior()) {
+            <span class="stars" aria-hidden="true">
+              @for (s of stars(); track $index) {
+                <app-star [on]="s" />
+              }
+            </span>
+            <span class="num" aria-hidden="true">{{ p.thisWeek }}</span>
+          } @else {
+            <span class="label" aria-hidden="true">This week</span>
+            <span class="track" aria-hidden="true"><span class="fill" [style.inline-size.%]="percent()"></span></span>
+            <span class="num" aria-hidden="true">{{ p.thisWeek }} / {{ p.weeklyCap }}</span>
+          }
+        </div>
+      }
     }
   `,
   styles: `
@@ -44,12 +49,16 @@ export const STARS = 10;
     .track { flex: 1; block-size: 1rem; box-sizing: border-box; border: 2px solid var(--ss-star-edge);
       border-radius: var(--ss-radius-full); background: #fff; overflow: hidden; }
     .fill { display: block; block-size: 100%; background: var(--ss-sun); }
+    .pill { display: inline-block; padding: 0.15rem 0.75rem; border: 2px solid var(--ss-star-edge);
+      border-radius: var(--ss-radius-full); background: var(--ss-sun); font-weight: 700; white-space: nowrap; }
+    .pill app-star { margin-inline-end: 0.15rem; }
     .num { white-space: nowrap; }
   `,
 })
 export class PointsBar implements OnInit {
   private readonly service = inject(PointsService);
   protected readonly band = inject(GradeBandService);
+  readonly compact = input(false, { transform: booleanAttribute });
   protected readonly points = this.service.points;
 
   /** Share of the weekly target, 0–100 (the server may let a week go past the target). */

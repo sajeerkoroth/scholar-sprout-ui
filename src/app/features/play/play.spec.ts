@@ -119,6 +119,10 @@ describe('Play (S7–S9)', () => {
     const check = () => [...el().querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Check')!;
     expect(check().disabled).toBe(true);
     tap('train');
+    const chosen = el().querySelector('[aria-checked=true]')!;
+    expect(chosen.textContent).toContain('train');
+    expect(chosen.querySelector('.tick')).not.toBeNull(); // not shown by colour alone
+    expect(el().querySelectorAll('.tick')).toHaveLength(1);
     tap('Check');
     const a1 = http.expectOne(`${API}/${SID}/attempts`);
     expect(a1.request.body).toMatchObject({ slot: 0, response: 'b' });
@@ -178,7 +182,8 @@ describe('Play (S7–S9)', () => {
     expect(points.refreshes).toBe(3); // wrong answers earned nothing; the finish (with its bonus) re-reads
     expect(el().querySelector('.pts strong')?.textContent).toBe('33');
     expect(el().textContent).toContain('30-point Daily Mix bonus');
-    expect(el().textContent).toContain('3 questions done');
+    expect(el().textContent).toContain('3 questions done · 1 right');
+    expect(el().textContent).not.toContain('Read aloud'); // Explorer reads it
 
     tap('One more');
     expect(http.expectOne(API).request.body).toEqual({ kind: 'DAILY_MIX' });
@@ -493,6 +498,21 @@ describe('Play (S7–S9)', () => {
       f.detectChanges();
       expect(speech.spoken.at(-1)).toBe('Listen for the long a.');
       expect(el().textContent).not.toMatch(/rain/i);
+    });
+
+    it('Junior can hear the summary (#146)', () => {
+      grade(GRADE_2);
+      http.expectOne(API).flush(mix);
+      f.detectChanges();
+      tap('Stop');
+      http.expectOne(`${API}/${SID}/finish`).flush({
+        id: SID, kind: 'DAILY_MIX', itemCount: 3, complete: true, bonusPoints: 30, status: 'FINISHED',
+        startedAt: mix.startedAt, attempts: 3, correct: 1, pointsAwarded: 3,
+      });
+      f.detectChanges();
+      tap('🔊 Read aloud');
+      expect(speech.spoken.at(-1)).toBe(
+        'Daily Mix done! 33 points, including a 30-point Daily Mix bonus. 3 questions done, 1 right.');
     });
 
     it('Explorer (Grade 5): reads only dictation aloud and offers a typing field', () => {

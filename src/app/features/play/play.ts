@@ -59,7 +59,7 @@ type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'ove
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, LookBack, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
   templateUrl: './play.html',
-  styleUrl: './play.scss',
+  styleUrls: ['./play.scss', './question.scss'],
 })
 export class Play implements OnInit, OnDestroy {
   private readonly api = inject(PracticeService);
@@ -100,6 +100,10 @@ export class Play implements OnInit, OnDestroy {
   protected readonly overText = signal('');
   protected readonly hintLoading = signal(false);
 
+  /** A question is on screen, to answer, to look at or with its feedback. */
+  protected readonly asking = computed(() => ['question', 'checking', 'feedback'].includes(this.phase()));
+  /** Between the start and the summary: the top row shows progress and the points as a small pill (docs#146). */
+  protected readonly playing = computed(() => this.phase() !== 'summary' && this.phase() !== 'over');
   protected readonly isMix = computed(() => this.session()?.kind === 'DAILY_MIX');
   protected readonly isPlacement = computed(() => !!this.subject());
   /** Mix: one dot per item it needs. Skill session (open-ended): the answered ones plus the current one. */
@@ -167,6 +171,7 @@ export class Play implements OnInit, OnDestroy {
   }
 
   protected start() {
+    this.speech.stop(); // the summary may still be read aloud
     this.reset();
     this.answered.set(0);
     this.history.set({});

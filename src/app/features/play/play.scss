@@ -1,31 +1,11 @@
-/* Mobile first: one column, the Check button in a bar at the bottom (thumb reach), safe-area insets. */
+/* Shared by the player and the mission page. Mobile first: one column, the Check button in a bar at the bottom (thumb reach), safe-area insets. */
 :host { display: block; }
 .play { display: flex; flex-direction: column; min-block-size: 100dvh; max-inline-size: 40rem; margin-inline: auto; }
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
   padding: calc(env(safe-area-inset-top) + 0.5rem) calc(env(safe-area-inset-right) + 1rem) 0.5rem
     calc(env(safe-area-inset-left) + 1rem); }
-.points { flex-basis: 100%; }
-.progress { flex: 1; min-inline-size: 0; }
-.count { margin: 0; font-size: 0.9rem; color: var(--ss-slate); }
-/* Small points, big targets. A quest can have 60, so the row scrolls sideways and follows the question on screen. */
-.dots { position: relative; display: flex; overflow-x: auto; scrollbar-width: none; margin-inline-start: -0.75rem; }
-.dots button { flex: none; display: grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem; padding: 0;
-  border: 0; background: none; cursor: pointer; }
-.dots button:disabled { cursor: default; }
-.dots button::before { content: ''; inline-size: 1.1rem; block-size: 1.1rem; border-radius: 50%; background: var(--ss-line); }
-.dots button.done::before { background: var(--ss-green); }
-.dots button.shut::before { opacity: 0.4; } /* answered, but not loaded or no longer available: it cannot open */
-.dots button.live::before { background: var(--ss-sun); box-shadow: inset 0 0 0 2px var(--ss-star-edge); }
-.dots button.now::before { outline: 2px solid var(--ss-ink); outline-offset: 1px; }
-.dots button:focus-visible { outline-offset: -3px; border-radius: var(--ss-radius); }
 .stop { flex: none; color: var(--ss-slate); }
 .body { flex: 1; padding: 0.5rem calc(env(safe-area-inset-right) + 1rem) 1rem calc(env(safe-area-inset-left) + 1rem); }
-.stem { margin-block-end: 1rem; }
-.q { font-size: 1.6rem; font-weight: 700; line-height: 1.3; margin: 0.25rem 0 0.75rem; }
-img { display: block; inline-size: 100%; max-inline-size: 20rem; block-size: auto; margin: 0 auto 0.75rem; }
-img.diagram { box-sizing: border-box; padding: 0.5rem; background: #fff; border-radius: var(--ss-radius); }
-.aids { display: flex; gap: 0.5rem; }
-.aids .tap { font-size: 1.2rem; }
 .hint, .note { margin: 0.75rem 0 0; padding: 0.75rem 1rem; border-radius: var(--ss-radius-md); font-size: 1.15rem;
   background: var(--ss-sun-soft); }
 .note { background: var(--ss-blue-soft); }
