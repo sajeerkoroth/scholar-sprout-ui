@@ -1,0 +1,9 @@
+:host { display: block; min-height: var(--ss-page-height, 100dvh); padding: 1rem;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom)); box-sizing: border-box; }
+.card { width: min(44rem, 100%); overflow-wrap: anywhere; }
+h1 { margin: 0.25rem 0 0.5rem; color: var(--ss-blue); font-size: 1.6rem; }
+p { margin: 0 0 0.75rem; }
+.muted { color: var(--ss-slate); }
+.error { color: var(--ss-danger); }
+.back { display: inline-flex; align-items: center; min-height: var(--ss-tap); color: var(--ss-blue); font-weight: 600; }
+@media (min-width: 768px) { :host { padding: 2rem; } }

@@ -240,6 +240,23 @@ describe('Exam prep for a parent (#65)', () => {
       expect(el().textContent).toContain('No exam season yet');
     });
 
+    it('says so beside what failed: the switch, then End season (#150)', () => {
+      const fail = (url: string) => {
+        http.expectOne(url).flush(null, { status: 500, statusText: 'Error' });
+        f.detectChanges();
+      };
+      open(ExamSeasonPage);
+      answer(true, [season('ACTIVE')]);
+      click(el().querySelector<HTMLElement>('[role=switch]')!);
+      fail(`${URL}/exam-mode`);
+      expect(el().querySelector('.season [role=alert]')!.textContent).toContain('try again');
+      click(button('End season'));
+      click(button('End season'));
+      fail(`${URL}/exam-seasons/s-1/archive`);
+      expect(el().querySelector('.confirm [role=alert]')!.textContent).toContain('try again');
+      expect(el().querySelectorAll('[role=alert]')).toHaveLength(1);
+    });
+
     it('lists the carry-over skills after the exam', () => {
       open(ExamSeasonPage);
       answer(false, [season('FINISHED')], [{ skillCode: 'M.X', title: 'Adding tens', subject: 'MATHS', state: 'NEW', mastery: 0 }]);

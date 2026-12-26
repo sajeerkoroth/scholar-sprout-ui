@@ -49,10 +49,11 @@
 
 /* Grade bands (#18, design doc Screens "Junior versus Explorer"); GradeBandService sets data-band on <html>.
    Junior (Grades 1–3): 20 px text, 64 px tap targets, Cream. Explorer (Grades 4–6): 16 px text, 48 px, White.
-   Percent font sizes so the child's system font size still applies. No band (parents, admins): 16 px text, 64 px. */
+   Percent font sizes so the child's system font size still applies. Parents (docs#150, MenuService sets data-role) look like
+   Explorer but have no band. Neither (signed out, admins): 16 px text, 64 px. */
 :root { --ss-tap: 64px; --ss-bg: var(--ss-cream); --ss-line: var(--ss-line-cream); --ss-line-strong: var(--ss-line-strong-cream); }
 :root[data-band='junior'] { font-size: 125%; }
-:root[data-band='explorer'] { --ss-tap: 48px; --ss-bg: #fff; --ss-line: var(--ss-line-white);
+:root[data-band='explorer'], :root[data-role='parent'] { --ss-tap: 48px; --ss-bg: #fff; --ss-line: var(--ss-line-white);
   --ss-line-strong: var(--ss-line-strong-white); font-size: 100%; }
 
 html, body { margin: 0; background: var(--ss-bg); color: var(--ss-ink); line-height: 1.5;

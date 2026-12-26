@@ -12,7 +12,6 @@ import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery
 import { Me, MeService } from '../../core/api/me.service';
 import { MissionOverview, MissionService } from '../../core/api/mission.service';
 import { PlacementService } from '../../core/api/placement.service';
-import { MenuService } from '../../core/menu/menu.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
 import { examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
@@ -20,9 +19,9 @@ import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
 import { ReviewList } from '../review/review-list';
-import { SkillList } from '../skills/skill-list';
 import { SpeechService } from '../../core/speech/speech.service';
 import { currentChapterOf, MathsCard } from './maths-card';
+import { ParentHome } from './parent-home';
 
 /** Today's practice does not wait longer than this for the child's book, nor for the missions. */
 const EXTRAS_WAIT_MS = 4000;
@@ -37,13 +36,13 @@ const EXTRAS_WAIT_MS = 4000;
  * (docs#38);
  * below that, "My subjects" has the child's school book, whose card opens the current chapter (docs#144), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
- * a parent picks one of their children to see that child's skills and open their school book (docs#119) and exam prep (docs#65);
+ * a parent sees one of their children at a time (`ParentHome`);
  * an admin picks an item of the active content pack to preview it.
  */
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SkillList, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, MathsCard, ReviewList],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, MathsCard, ReviewList],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -69,13 +68,12 @@ export class Home {
   protected readonly me = signal<Me | null>(null);
   protected readonly catalog = signal<SkillCatalog | null>(null);
   protected readonly children = signal<ChildSummary[] | null>(null);
-  /** Shared with the menu, whose School book and Exam prep belong to this child. */
-  protected readonly selectedChild = inject(MenuService).child;
   protected readonly items = signal<ItemSummary[] | null>(null);
   protected readonly preview = signal<ItemPreview | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly loading = signal(false);
   protected readonly isStudent = signal(false);
+  protected readonly isParent = signal(false);
   protected readonly mastery = signal<MasteryOverview | null>(null);
   /** The open Power-up (CHECKING or ACTIVE); the API sends at most one. */
   protected readonly powerUp = signal<PowerUp | null>(null);
@@ -155,11 +153,9 @@ export class Home {
             error: (e) => this.fail(e, 'Your profile is not set up yet. Ask a grown-up.'),
           });
         } else if (me.roles.includes('PARENT')) {
+          this.isParent.set(true);
           this.family.listMyChildren().subscribe({
-            next: (kids) => {
-              this.loading.set(false);
-              this.showChildren(kids);
-            },
+            next: (kids) => this.done(() => this.children.set(kids)),
             error: (e) => this.fail(e),
           });
         } else if (me.roles.includes('ADMIN')) {
@@ -226,24 +222,6 @@ export class Home {
     this.masteryApi.getMyPowerUps().subscribe({
       next: (o) => this.powerUp.set(o.powerUps.find((p) => p.status !== 'DONE') ?? null),
       error: () => {},
-    });
-  }
-
-  /** Opens on the child looked at before, or on an only child. */
-  private showChildren(kids: ChildSummary[]) {
-    this.children.set(kids);
-    const kid = kids.find((k) => k.id === this.selectedChild()) ?? (kids.length === 1 ? kids[0] : null);
-    if (kid) this.showChild(kid);
-    else this.selectedChild.set(null);
-  }
-
-  showChild(child: ChildSummary) {
-    this.selectedChild.set(child.id);
-    this.catalog.set(null);
-    this.loading.set(true);
-    this.family.getChildSkills(child.id).subscribe({
-      next: (c) => this.done(() => this.catalog.set(c)),
-      error: (e) => this.fail(e),
     });
   }
 

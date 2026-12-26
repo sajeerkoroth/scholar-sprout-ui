@@ -1,0 +1,92 @@
+<header>
+  <h1>Parent overview</h1>
+  @if (children().length > 1) {
+    <div class="kids" role="group" aria-label="Your children">
+      @for (kid of children(); track kid.id) {
+        <button type="button" [class.selected]="selected() === kid.id" [attr.aria-pressed]="selected() === kid.id"
+                (click)="show(kid.id)">{{ childLabel(kid.grade) }}</button>
+      }
+    </div>
+  } @else if (children()[0]; as kid) {
+    <p class="kid">{{ childLabel(kid.grade) }}</p>
+  } @else {
+    <p>No children are linked to your account yet.</p>
+  }
+</header>
+
+@if (selected(); as id) {
+  <div class="layout">
+    <section class="book" aria-labelledby="book-title">
+      <h2 id="book-title">School book</h2>
+      @if (book().data; as b) {
+        <a class="tile" [routerLink]="['/book', id]">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 17h2M14 17h2" /></svg>
+          <span class="text">
+            @if (b.maths; as m) {
+              <span><strong>{{ subjectLabel[m.subject] }}</strong> ({{ m.book }})</span>
+              <span class="muted">
+                @if (m.currentChapter; as c) { {{ c.number }}. {{ c.title }} } @else { Which chapter is the class on? }
+              </span>
+            } @else {
+              <strong>Maths</strong>
+              <span class="muted">Which textbook does the school use?</span>
+            }
+          </span>
+          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+        </a>
+      } @else if (book().failed) {
+        <p class="error" role="alert">The school book did not load.</p>
+        <button type="button" (click)="loadBook(id)">Try again</button>
+      } @else {
+        <p class="muted" role="status">Loading…</p>
+      }
+    </section>
+
+    <section class="exam" aria-labelledby="exam-title">
+      <h2 id="exam-title">Exam prep</h2>
+      @if (exams().data; as e) {
+        @if (season(); as s) {
+          <p><strong>{{ s.name }}</strong></p>
+          @if (s.status === 'ACTIVE') {
+            <p>Exam mode {{ e.examMode ? 'on' : 'off' }}</p>
+          } @else {
+            <p>The exams are over.</p>
+          }
+          @for (sub of s.subjects; track sub.subject) {
+            <p class="date">{{ subjectLabel[sub.subject] }} · {{ dateLabel(sub.examDate) }} · {{ whenLabel(sub.examDate) }}
+              @if (sub.behind) { <app-status-label status="behind" /> }
+            </p>
+            <ul>
+              @for (c of sub.chapters; track c.code) {
+                <li><app-chapter-readiness [chapter]="c" /></li>
+              }
+            </ul>
+          }
+          <a class="button" [routerLink]="['/exam', id]">Manage exam prep</a>
+        } @else {
+          <p>No exam season yet.</p>
+          <a class="button" [routerLink]="['/exam', id, 'setup']">Set up an exam season</a>
+        }
+      } @else if (exams().failed) {
+        <p class="error" role="alert">Exam prep did not load.</p>
+        <button type="button" (click)="loadExams(id)">Try again</button>
+      } @else {
+        <p class="muted" role="status">Loading…</p>
+      }
+    </section>
+
+    <section class="skills" aria-labelledby="skills-title">
+      <h2 id="skills-title">Skills</h2>
+      @if (skills().data; as c) {
+        <app-skill-list [catalog]="c" />
+      } @else if (skills().failed) {
+        <p class="error" role="alert">The skills did not load.</p>
+        <button type="button" (click)="loadSkills(id)">Try again</button>
+      } @else {
+        <p class="muted" role="status">Loading…</p>
+      }
+    </section>
+  </div>
+} @else if (children().length) {
+  <p>Pick a child to see their school book, exam prep and skills.</p>
+}

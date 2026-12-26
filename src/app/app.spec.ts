@@ -34,6 +34,7 @@ describe('App shell and menu (#142)', () => {
   afterEach(() => {
     http.verify();
     delete document.documentElement.dataset['band'];
+    delete document.documentElement.dataset['role'];
   });
 
   const go = async (url: string) => {
@@ -92,6 +93,34 @@ describe('App shell and menu (#142)', () => {
     expect(current()).toBe('Exam prep true');
     await go('/');
     expect([...el().querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/book/c-1', '/exam/c-1']);
+  });
+
+  it('gives a parent the parents\' look at once on their own pages, and never a grade band (#150)', async () => {
+    const look = document.documentElement.dataset;
+    await go('/exam/c-1');
+    expect(look['role']).toBe('parent');
+    me('PARENT');
+    await go('/');
+    expect(look['role']).toBe('parent');
+    expect(look['band']).toBeUndefined();
+    signedIn.next({ isAuthenticated: false });
+    f.detectChanges();
+    expect(look['role']).toBeUndefined();
+  });
+
+  it('keeps the look on a parent page when the role cannot be read (#150)', async () => {
+    await go('/book/c-1');
+    http.expectOne('/api/v1/me').flush(null, { status: 500, statusText: 'Error' });
+    f.detectChanges();
+    expect(document.documentElement.dataset['role']).toBe('parent');
+  });
+
+  it.each(['STUDENT', 'ADMIN'])('does not give %s the parents\' look (#150)', async (role) => {
+    await go('/');
+    if (role === 'STUDENT') child(5);
+    else me(role);
+    f.detectChanges();
+    expect(document.documentElement.dataset['role']).toBeUndefined();
   });
 
   it('gives a parent with no child picked, and an admin, only Home and Log out', async () => {

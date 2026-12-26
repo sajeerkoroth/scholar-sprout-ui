@@ -5,17 +5,16 @@ h1 { margin: 0 0 1rem; color: var(--ss-blue); overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin: 1.25rem 0 0.5rem; color: var(--ss-blue); }
 .items { display: grid; gap: 0.5rem; }
 .items button { justify-content: start; text-align: left; }
-.items button, .kids button { border: 2px solid var(--ss-line-strong); background: #fff; color: var(--ss-blue); }
-.items button.selected, .kids button.selected { border-color: var(--ss-blue); background: var(--ss-blue); color: #fff; }
-.kids { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
+.items button { border: 2px solid var(--ss-line-strong); background: #fff; color: var(--ss-blue); }
+.items button.selected { border-color: var(--ss-blue); background: var(--ss-blue); color: #fff; }
 .exam { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: var(--ss-tap); margin-top: 1rem;
   padding: 0.25rem 0.75rem; text-align: center;
   border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius); background: var(--ss-sun-soft); color: var(--ss-ink); font-weight: 700; text-decoration: none; }
 .muted { color: var(--ss-slate); }
 .error { color: var(--ss-danger); margin-top: 1rem; }
 
-/* The child's Home (docs#144): cards straight on the page, one column on a phone, two from 1024px. */
-.child { width: min(1200px, 100%); padding: 0; border: 0; background: none; container-type: inline-size; }
+/* A child's (docs#144) and a parent's Home (docs#150): cards straight on the page, one column on a phone, two from 1024px. */
+.plain { width: min(1200px, 100%); padding: 0; border: 0; background: none; container-type: inline-size; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; margin-bottom: 0.75rem; }
 .who { flex: 1 1 12rem; min-width: 0; }
 .who h1 { margin: 0; font-size: 1.5rem; }
@@ -45,5 +44,4 @@ header { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; mar
   .junior { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto auto 1fr; }
   .junior .first { grid-area: 1 / 1 / span 3; align-content: start; }
 } }
-app-skill-list { display: block; margin-top: 1rem; }
 @media (min-width: 768px) { :host { padding: 2rem; } }

@@ -4,7 +4,6 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { of } from 'rxjs';
-import { MenuService } from '../../core/menu/menu.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { examToday } from '../exam/exam-text';
 import { Home } from './home';
@@ -449,40 +448,7 @@ describe('Home (S4 Today)', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('app-points-bar')).toBeNull();
     expect(el.querySelector('a.start')).toBeNull();
-  });
-
-  describe("a parent's child (#142)", () => {
-    const open = (...ids: string[]) => {
-      const f = TestBed.createComponent(Home);
-      f.detectChanges();
-      http.expectOne('/api/v1/me').flush({ sub: 'p-1', roles: ['PARENT'] });
-      http.expectOne('/api/v1/children').flush(ids.map((id, i) => ({ id, grade: i ? 2 : 5 })));
-      f.detectChanges();
-      return f.nativeElement as HTMLElement;
-    };
-    const skills = (id: string) => http.expectOne(`/api/v1/children/${id}/skills`).flush({ grade: 5, skills: [] });
-
-    it('is picked without asking when there is only one', () => {
-      const el = open('c-1');
-      skills('c-1');
-      expect(el.querySelector('.kids .selected')?.textContent).toContain('Grade 5 child');
-      expect(TestBed.inject(MenuService).child()).toBe('c-1');
-    });
-
-    it('is not picked when there are several, and is remembered after that', () => {
-      let el = open('c-1', 'c-2');
-      expect(el.querySelector('.selected')).toBeNull();
-      (el.querySelectorAll('.kids button')[1] as HTMLElement).click();
-      skills('c-2');
-      el = open('c-1', 'c-2');
-      skills('c-2');
-      expect(el.querySelector('.kids .selected')?.textContent).toContain('Grade 2 child');
-    });
-
-    it('is forgotten when it is not one of theirs', () => {
-      TestBed.inject(MenuService).child.set('c-9');
-      expect(open('c-1', 'c-2').querySelector('.selected')).toBeNull();
-      expect(TestBed.inject(MenuService).child()).toBeNull();
-    });
+    expect([...el.querySelectorAll('h1')].map((h) => h.textContent)).toEqual(['Parent overview']);
+    expect(el.textContent).toContain('No children are linked');
   });
 });

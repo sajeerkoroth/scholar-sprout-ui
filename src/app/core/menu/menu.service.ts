@@ -1,3 +1,4 @@
+import { DOCUMENT } from '@angular/common';
 import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
@@ -49,6 +50,10 @@ export class MenuService {
   /** Junior has the large top menu at every width. */
   readonly large = computed(() => this.role() === 'STUDENT' && this.band.isJunior());
 
+  /** A parent is signed in; on a page only parents have, taken as true while the role is not known or could not be read. */
+  private readonly isParent = computed(() => this.signedIn() && (this.role() === 'PARENT'
+    || (this.role() === null && ['book', 'exam'].includes(this.page() ?? ''))));
+
   readonly items = computed<MenuItem[]>(() => {
     const items = [HOME];
     if (this.role() === 'STUDENT') {
@@ -64,6 +69,12 @@ export class MenuService {
   });
 
   constructor() {
+    const root = inject(DOCUMENT).documentElement;
+    // styles.scss turns this into the parents' look (docs#150); a child has data-band instead.
+    effect(() => {
+      if (this.isParent()) root.dataset['role'] = 'parent';
+      else delete root.dataset['role'];
+    });
     this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => {
       this.readPage();
       if (this.current()) this.load(); // after a failed read, the next page tries again
