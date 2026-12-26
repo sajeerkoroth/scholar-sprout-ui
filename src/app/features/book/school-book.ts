@@ -28,7 +28,7 @@ const NONE = '';
         <p class="muted">{{ childLabel(kid.grade) }}</p>
         <form (submit)="save($event)">
           <h2>Maths</h2>
-          <fieldset class="books" [disabled]="saving()">
+          <fieldset [disabled]="saving()">
             <legend>Which textbook does the school use?</legend>
             <ul class="plain">
               @for (b of books(); track b.key) {
@@ -58,21 +58,23 @@ const NONE = '';
             </label>
           }
           <p class="muted">You can change the book at any time. Your child keeps all their progress and points.</p>
-          <button type="submit" class="wide" [disabled]="saving()">Save</button>
-          <p role="status">{{ saved() ? '✓ Saved' : '' }}</p>
+          <div class="save">
+            @if (error(); as error) {
+              <p class="error" role="alert">{{ error }}</p>
+            }
+            <p role="status">{{ saved() ? '✓ Saved' : '' }}</p>
+            <button type="submit" [disabled]="saving()">Save</button>
+          </div>
         </form>
-      } @else if (!error()) {
+      } @else if (error()) {
+        <p class="error" role="alert">{{ error() }}</p>
+        <button type="button" (click)="load()">Try again</button>
+      } @else {
         <p class="muted" role="status">Loading…</p>
-      }
-      @if (error(); as error) {
-        <p class="error" role="alert">{{ error }}</p>
-        @if (!child()) {
-          <button type="button" (click)="load()">Try again</button>
-        }
       }
     </main>
   `,
-  styleUrl: '../exam/exam.scss',
+  styleUrl: '../exam/parent.scss',
 })
 export class SchoolBook implements OnInit {
   private readonly api = inject(BookService);

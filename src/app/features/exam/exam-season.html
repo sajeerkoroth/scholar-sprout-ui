@@ -1,115 +1,123 @@
-<main class="card">
+<main class="card wide">
   <a class="back" routerLink="/">‹ Home</a>
   <h1>Exam prep</h1>
   @if (view(); as v) {
     <p class="muted">{{ childLabel(v.child.grade) }}</p>
-    @if (v.season; as season) {
-      <h2>{{ season.name }}</h2>
-      @if (season.status === 'ACTIVE') {
-        <button type="button" class="switch" role="switch" [attr.aria-checked]="v.examMode" [disabled]="busy()"
-                (click)="setExamMode(!v.examMode)">
-          <span class="track" aria-hidden="true"></span>Exam mode {{ v.examMode ? 'on' : 'off' }}
-        </button>
-        <p class="muted small" style="margin: 0.5rem 0 1rem">
-          {{ v.examMode ? 'The daily exam quest replaces the Daily Mix.' : 'The Daily Mix goes on as usual.' }}
-        </p>
-      } @else {
-        <p>The exams are over.</p>
-      }
-
-      @for (s of season.subjects; track s.subject) {
-        <section>
-          <h2>{{ subjectLabel[s.subject] }}</h2>
-          <p>{{ dateLabel(s.examDate) }} · {{ whenLabel(s.examDate) }}
-            @if (s.behind) { <span class="tag risk">Behind</span> }
-          </p>
-          @if (s.behind) {
-            <p>Progress is behind the plan for this exam. {{ v.examMode ? 'A quest every day helps to catch up.' : 'Turn exam mode on for a daily exam quest.' }}</p>
-          }
-          <ul class="plain">
-            @for (c of s.chapters; track c.code) {
-              <li class="chapter">
-                <div class="row">
-                  <h3>{{ c.number }}. {{ c.title }}</h3>
-                  @if (c.notReady) {
-                    <span class="tag risk">Not ready</span>
-                  } @else if (c.readyAt) {
-                    <span class="tag ready">Chapter ready</span>
-                  }
-                </div>
-                @if (c.progress !== undefined) {
-                  <div class="meter" role="progressbar" [attr.aria-label]="'Progress in ' + c.title"
-                       [attr.aria-valuenow]="c.progress" aria-valuemin="0" aria-valuemax="100">
-                    <span [style.width.%]="c.progress"></span>
-                  </div>
-                  <p class="small muted">{{ c.progress }}% · {{ c.skillsMastered }} of {{ c.skillsInApp }} skills mastered</p>
-                } @else {
-                  <p class="small muted">No questions in the app yet. Use the book for this chapter.</p>
-                }
-                <details>
-                  <summary>Details and do at home</summary>
-                  <h4>What your child learns</h4>
-                  <ul>
-                    @for (o of c.outcomes; track o.id) {
-                      <li>{{ o.text }}@if (o.progress !== undefined) { <span class="muted"> · {{ o.progress }}%</span> }</li>
-                    }
-                  </ul>
-                  @if (v.atHome.get(c.code); as activities) {
-                    @if (activities.length) {
-                      <h4>Do at home</h4>
-                      <ul>@for (a of activities; track $index) { <li>{{ a }}</li> }</ul>
-                    }
-                  }
-                  @if (c.notInApp.length) {
-                    <h4>Not in the app yet</h4>
-                    <ul>@for (t of c.notInApp; track $index) { <li>{{ t }}</li> }</ul>
-                  }
-                  @if (c.sourceUrl) {
-                    <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
-                       [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
-                  }
-                </details>
-              </li>
+    <div class="layout" [class.split]="v.season">
+      <section class="season" aria-labelledby="season-title">
+        @if (v.season; as season) {
+          <h2 id="season-title">{{ season.name }}</h2>
+          @for (s of season.subjects; track s.subject) {
+            <p class="date">{{ subjectLabel[s.subject] }} · {{ dateLabel(s.examDate) }} · {{ whenLabel(s.examDate) }}
+              @if (s.behind) { <app-status-label status="behind" /> }
+            </p>
+            @if (s.behind) {
+              <p>Progress is behind the plan for this exam. {{ v.examMode ? 'A quest every day helps to catch up.' : 'Turn exam mode on for a daily exam quest.' }}</p>
             }
-          </ul>
-        </section>
-      }
-    } @else {
-      <p>No exam season yet. Choose the exam date and chapters, and your child gets a short exam quest every day.</p>
-    }
-
-    @if (v.carryOver.length) {
-      <section class="carry">
-        <h2>Still to master after the exam</h2>
-        <p class="small muted">The Daily Mix brings these back first.</p>
-        <ul>@for (k of v.carryOver; track k.skillCode) { <li>{{ k.title }}</li> }</ul>
+          }
+          @if (season.status === 'ACTIVE') {
+            <button type="button" class="switch" role="switch" [attr.aria-checked]="v.examMode" [disabled]="busy()"
+                    (click)="setExamMode(!v.examMode)">
+              Exam mode {{ v.examMode ? 'on' : 'off' }}<span class="track" aria-hidden="true"></span>
+            </button>
+            <p class="muted small">
+              {{ v.examMode ? 'The daily exam quest replaces the Daily Mix.' : 'The Daily Mix goes on as usual.' }}
+            </p>
+          } @else {
+            <p>The exams are over.</p>
+          }
+        } @else {
+          <h2 id="season-title">No exam season yet</h2>
+          <p>Choose the exam date and chapters, and your child gets a short exam quest every day.</p>
+        }
+        @if (!confirming()) {
+          <ng-container [ngTemplateOutlet]="failed" />
+        }
       </section>
-    } @else if (v.season?.status === 'FINISHED') {
-      <p>Every exam skill in the app is mastered. Nothing to carry over.</p>
-    }
 
-    <div class="row" style="margin-top: 1.5rem">
-      @if (v.season?.status === 'ACTIVE') {
-        <a class="button" [routerLink]="['/exam', childId, 'setup']">Change season</a>
-        <button type="button" class="secondary" [disabled]="busy()" (click)="confirming.set(true)">End season</button>
-      } @else {
-        <a class="button" [routerLink]="['/exam', childId, 'setup']">Set up an exam season</a>
-      }
-    </div>
-    @if (confirming()) {
-      <div class="confirm" role="group" aria-label="End this season?">
-        <p>End this season now? The Daily Mix comes back. An ended season cannot be opened again.</p>
-        <div class="row">
-          <button type="button" class="danger" [disabled]="busy()" (click)="archive()">End season</button>
-          <button type="button" class="secondary" [disabled]="busy()" (click)="confirming.set(false)">Keep it</button>
-        </div>
+      <div class="chapters">
+        @for (s of v.season?.subjects; track s.subject) {
+          <section>
+            <h2>{{ subjectLabel[s.subject] }} chapters</h2>
+            <ul class="plain">
+              @for (c of s.chapters; track c.code) {
+                <li>
+                  <app-chapter-readiness class="chapter" [chapter]="c">
+                    @if (c.progress !== undefined) {
+                      <p class="small muted">{{ c.progress }}% · {{ c.skillsMastered }} of {{ c.skillsInApp }} skills mastered</p>
+                    }
+                    <details>
+                      <summary>Details and do at home</summary>
+                      <h4>What your child learns</h4>
+                      <ul>
+                        @for (o of c.outcomes; track o.id) {
+                          <li>{{ o.text }}@if (o.progress !== undefined) { <span class="muted"> · {{ o.progress }}%</span> }</li>
+                        }
+                      </ul>
+                      @if (v.atHome.get(c.code); as activities) {
+                        @if (activities.length) {
+                          <h4>Do at home</h4>
+                          <ul>@for (a of activities; track $index) { <li>{{ a }}</li> }</ul>
+                        }
+                      }
+                      @if (c.notInApp.length) {
+                        <h4>Not in the app yet</h4>
+                        <ul>@for (t of c.notInApp; track $index) { <li>{{ t }}</li> }</ul>
+                      }
+                      @if (c.sourceUrl) {
+                        <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+                           [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
+                      }
+                    </details>
+                  </app-chapter-readiness>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+        @if (v.carryOver.length) {
+          <section class="carry">
+            <h2>Still to master after the exam</h2>
+            <p class="small muted">The Daily Mix brings these back first.</p>
+            <ul>@for (k of v.carryOver; track k.skillCode) { <li>{{ k.title }}</li> }</ul>
+          </section>
+        } @else if (v.season?.status === 'FINISHED') {
+          <section><p>Every exam skill in the app is mastered. Nothing to carry over.</p></section>
+        }
       </div>
-    }
-  } @else if (!error()) {
+
+      <div class="actions">
+        <div class="row">
+          @if (v.season?.status === 'ACTIVE') {
+            <a class="button" [routerLink]="['/exam', childId, 'setup']">Change season</a>
+            <button type="button" class="secondary" [disabled]="busy()" (click)="confirming.set(true)">End season</button>
+          } @else {
+            <a class="button" [routerLink]="['/exam', childId, 'setup']">Set up an exam season</a>
+          }
+        </div>
+        @if (confirming()) {
+          <div class="confirm" role="group" aria-label="End this season?">
+            <p>End this season now? The Daily Mix comes back. An ended season cannot be opened again.</p>
+            <div class="row">
+              <button type="button" class="danger" [disabled]="busy()" (click)="archive()">End season</button>
+              <button type="button" class="secondary" [disabled]="busy()" (click)="confirming.set(false)">Keep it</button>
+            </div>
+            <ng-container [ngTemplateOutlet]="failed" />
+          </div>
+        }
+      </div>
+    </div>
+  } @else if (error()) {
+    <ng-container [ngTemplateOutlet]="failed" />
+  } @else {
     <p class="muted" role="status">Loading…</p>
   }
+</main>
+
+<!-- Beside what was tapped, so it is on the screen: in the season card, or where End season asks first. -->
+<ng-template #failed>
   @if (error(); as error) {
     <p class="error" role="alert">{{ error }}</p>
     <button type="button" (click)="load()">Try again</button>
   }
-</main>
+</ng-template>

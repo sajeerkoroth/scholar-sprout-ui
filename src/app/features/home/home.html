@@ -1,5 +1,5 @@
-<main class="card" [class.child]="isStudent()">
-  @if (!isStudent()) {
+<main class="card" [class.plain]="isStudent() || isParent()">
+  @if (!isStudent() && !isParent()) {
     <h1>ScholarSprout</h1>
   }
 
@@ -17,8 +17,8 @@
         </div>
         <app-points-bar class="points" />
       </header>
-    } @else if (me(); as me) {
-      <p class="hello">Hello, {{ me.name ?? me.username ?? 'there' }}!</p>
+    } @else if (!isParent() && me()) {
+      <p class="hello">Hello, {{ me()?.name ?? me()?.username ?? 'there' }}!</p>
     }
 
     @if (isStudent() && catalog(); as catalog) {
@@ -106,22 +106,7 @@
     }
 
     @if (children(); as kids) {
-      @if (kids.length) {
-        <div class="kids" role="group" aria-label="Your children">
-          @for (kid of kids; track kid.id) {
-            <button type="button" [class.selected]="selectedChild() === kid.id"
-                    [attr.aria-pressed]="selectedChild() === kid.id" (click)="showChild(kid)">
-              {{ gradeLabel(kid.grade) }} child
-            </button>
-          }
-        </div>
-        @if (selectedChild(); as id) {
-          <a class="exam" [routerLink]="['/book', id]">School book</a>
-          <a class="exam" [routerLink]="['/exam', id]">Exam prep</a>
-        }
-      } @else {
-        <p>No children are linked to your account yet.</p>
-      }
+      <app-parent-home [children]="kids" />
     }
 
     @if (items(); as items) {
@@ -148,9 +133,6 @@
 
     @if (loading()) {
       <p class="muted">Loading…</p>
-    }
-    @if (!isStudent() && catalog(); as catalog) {
-      <app-skill-list [catalog]="catalog" />
     }
     @if (error(); as error) {
       <p class="error" role="alert">{{ error }}</p>

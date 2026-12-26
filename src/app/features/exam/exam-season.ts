@@ -1,9 +1,11 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { CarryOver, Chapter, ExamSeason, ExamService } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService } from '../../core/api/family.service';
+import { ChapterReadiness, StatusLabel } from './chapter-readiness';
 import { childLabel, dateLabel, failText, SUBJECT_LABEL, whenLabel } from './exam-text';
 
 interface View {
@@ -23,9 +25,9 @@ interface View {
 @Component({
   selector: 'app-exam-season',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink],
+  imports: [RouterLink, NgTemplateOutlet, ChapterReadiness, StatusLabel],
   templateUrl: './exam-season.html',
-  styleUrl: './exam.scss',
+  styleUrls: ['./parent.scss', './exam-season.scss'],
 })
 export class ExamSeasonPage implements OnInit {
   private readonly api = inject(ExamService);

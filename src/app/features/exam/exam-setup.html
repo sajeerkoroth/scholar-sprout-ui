@@ -13,7 +13,7 @@
         <input name="date" type="date" [min]="today" [value]="loadedDate()" (input)="date.set(text($event))" />
       </label>
       @if (books().length > 1) {
-        <fieldset class="books">
+        <fieldset>
           <legend>Which textbook does the school use?</legend>
           <ul class="plain">
             @for (b of books(); track b.key) {
@@ -30,12 +30,12 @@
         <p>Textbook: <strong>{{ only.name }}</strong> <span class="muted">({{ only.publisher }})</span></p>
       }
       @if (chapters().length) {
-        <fieldset>
-          <legend>Chapters in the exam</legend>
+        <div role="group" aria-labelledby="chapters-title">
+          <div class="head">
+            <h2 id="chapters-title">Chapters in the exam</h2>
+            <button type="button" class="secondary" (click)="toggleAll()">{{ allChosen() ? 'Clear all' : 'Choose all' }}</button>
+          </div>
           <p class="muted" aria-live="polite">{{ picked().length }} of {{ chapters().length }} chosen</p>
-          <p><button type="button" class="secondary" (click)="toggleAll()">
-            {{ allChosen() ? 'Clear all' : 'Choose all' }}
-          </button></p>
           <ul class="plain">
             @for (c of chapters(); track c.code) {
               <li class="pick">
@@ -50,25 +50,27 @@
               </li>
             }
           </ul>
-        </fieldset>
+        </div>
         @if (!season()) {
-          <p class="muted" style="margin-top: 1rem">Saving turns exam mode on: a daily exam quest replaces the Daily Mix
+          <p class="muted note">Saving turns exam mode on: a daily exam quest replaces the Daily Mix
             until the last exam. You can turn it off at any time.</p>
         }
-        <button type="submit" class="wide" [disabled]="!complete() || saving()">
-          {{ season() ? 'Save changes' : 'Start exam season' }}
-        </button>
+        <div class="save">
+          @if (error(); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+          <button type="submit" [disabled]="!complete() || saving()">
+            {{ season() ? 'Save changes' : 'Start exam season' }}
+          </button>
+        </div>
       } @else {
         <p>There are no Maths chapters for this grade yet.</p>
       }
     </form>
-  } @else if (!error()) {
+  } @else if (error()) {
+    <p class="error" role="alert">{{ error() }}</p>
+    <button type="button" (click)="load()">Try again</button>
+  } @else {
     <p class="muted" role="status">Loading…</p>
-  }
-  @if (error(); as error) {
-    <p class="error" role="alert">{{ error }}</p>
-    @if (!child()) {
-      <button type="button" (click)="load()">Try again</button>
-    }
   }
 </main>

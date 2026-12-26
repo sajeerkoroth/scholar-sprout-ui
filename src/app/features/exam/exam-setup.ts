@@ -24,7 +24,7 @@ type ChapterChoice = Pick<Chapter, 'code' | 'publisher' | 'book' | 'number' | 't
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   templateUrl: './exam-setup.html',
-  styleUrl: './exam.scss',
+  styleUrl: './parent.scss',
 })
 export class ExamSetup implements OnInit {
   private readonly api = inject(ExamService);

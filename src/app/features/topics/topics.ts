@@ -26,8 +26,7 @@ import { SkillList } from '../skills/skill-list';
       }
     </main>
   `,
-  styleUrl: '../exam/exam.scss',
-  styles: `.back { min-height: var(--ss-tap); }`,
+  styleUrl: './topics.scss',
 })
 export class Topics implements OnInit {
   private readonly family = inject(FamilyService);
