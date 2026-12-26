@@ -7,6 +7,7 @@ import { MissionStep } from '../../core/api/mission.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { MissionPage } from './mission';
 import { mixed, spoken, thingScale } from './mission-text';
+import { thinkRows, thinkSum } from './step-rows';
 
 /** Synthetic missions only. */
 const CODE = 'NCERT.TB5.C01.M1';
@@ -273,6 +274,137 @@ describe('Mission player (#107)', () => {
     expect(nextOpen()).toBe(true);
   });
 
+  /** Types a number on the keypad and checks it. */
+  const answer = (n: number) => {
+    for (const d of String(n)) tap(d);
+    tap('Check');
+  };
+  const sumCells = () => [...el().querySelectorAll('.sum tbody tr')].map((r) => [...r.children].map((c) => c.textContent?.trim()).join('|'));
+
+  it('garland, adding: ties 10 ones into a ten, the written sum follows, and mistakes get a way to think (#154)', () => {
+    open([{ kind: 'garland', say: 'Add.', done: '42 flowers!', icon: '🌼', start: 27, op: 'add', change: 15 }]);
+    expect(sumCells()).toEqual(['||', '|2|7', '+|1|5', '||']);
+    for (let i = 1; i <= 7; i++) tap(`Loose one ${i}`);
+    tap('Tie a ten');
+    expect(robot()).toBe('You have 7 on the string. A ten needs 10. How many more?');
+    for (let i = 8; i <= 11; i++) tap(`Loose one ${i}`);
+    expect(robot()).toContain('has 10 already');
+    tap('Tie a ten');
+    expect(sumCells()[0]).toBe('|1|');
+    expect(el().querySelectorAll('.string')).toHaveLength(4);
+    expect(el().querySelector('.things')?.getAttribute('aria-label')).not.toContain('4');
+    answer(32);
+    expect(robot()).toContain('32 forgets the new ten');
+    answer(41);
+    expect(robot()).toBe('4 tens make 40. Then add the 2 loose ones.');
+    expect(nextOpen()).toBe(false);
+    answer(42);
+    expect(robot()).toBe('42 flowers!');
+    expect(sumCells()[3]).toBe('|4|2');
+    expect(nextOpen()).toBe(true);
+  });
+
+  it('garland, taking away: too few loose ones lead to opening a ten (#154)', () => {
+    open([{ kind: 'garland', say: 'Take.', done: '27 left!', icon: '🌼', start: 42, op: 'take', change: 15 }]);
+    tap('Take 5 ones');
+    expect(robot()).toBe('We need to take 5, but only 2 are loose. Where can we get more?');
+    tap('Take 1 ten');
+    tap('Open a ten');
+    expect(robot()).toContain('12 loose ones');
+    expect(sumCells()[0]).toBe('|3|12');
+    tap('Take 5 ones');
+    answer(33);
+    expect(robot()).toContain('Look at the loose ones after you opened the ten');
+    answer(27);
+    expect(robot()).toBe('27 left!');
+    expect(nextOpen()).toBe(true);
+  });
+
+  it('garland: right ones but wrong tens is not sent back to the ones (#154)', () => {
+    open([{ kind: 'garland', say: 'Take.', done: '25 left!', icon: '🌼', start: 42, op: 'take', change: 17 }]);
+    tap('Open a ten');
+    tap('Take 7 ones');
+    tap('Take 1 ten');
+    answer(15);
+    expect(robot()).toBe('Not 15. Count the strings in tens first. Then count on the loose ones.');
+  });
+
+  it('garland: no tens to take, and none left (#154)', () => {
+    open([{ kind: 'garland', say: 'Take.', done: '3 left!', icon: '🌼', start: 12, op: 'take', change: 9 }]);
+    expect(buttons().some((b) => b.textContent?.includes('Take 0'))).toBe(false);
+    tap('Open a ten');
+    tap('Take 9 ones');
+    answer(13);
+    expect(robot()).toContain('forgets that you opened a ten');
+    answer(9);
+    expect(robot()).toBe('No tens are left. Count only the loose ones.');
+    answer(3);
+    expect(nextOpen()).toBe(true);
+  });
+
+  it('rows: Help me clears a half-typed answer (#154)', () => {
+    open([{ kind: 'rows', say: 'In your head!', done: 'Yes!', rows: 9, of: 7, known: [5, 10], picture: false }]);
+    tap('5');
+    tap('Help me');
+    tap('5 × 7 = 35');
+    answer(28);
+    expect(robot()).toBe('Yes, 28! Now put the two parts together.');
+  });
+
+  it('brings the words back into view when a reply comes while they are above the screen (#154)', () => {
+    open([{ kind: 'rows', say: 'Add.', done: 'Yes!', rows: 6, of: 7, known: [5] }]);
+    const words = el().querySelector<HTMLElement>('.words')!;
+    let scrolled = 0;
+    words.scrollIntoView = () => { scrolled++; };
+    answer(30);
+    expect(scrolled).toBe(0); // in view already
+    words.getBoundingClientRect = () => ({ top: -200 }) as DOMRect;
+    answer(31);
+    expect(scrolled).toBe(1);
+  });
+
+  it('rows: one more row from a given fact (#154)', () => {
+    open([{ kind: 'rows', say: 'Add.', done: 'Yes!', rows: 6, of: 7, known: [5] }]);
+    expect(el().querySelector('.ask')?.textContent).toBe('35 + 7 = ?');
+    answer(30);
+    expect(robot()).toBe('30 is too small. 5 rows already make 35.');
+    answer(36);
+    expect(robot()).toBe('Not 36. 35 + 5 = 40. Then add 2 more.');
+    answer(42);
+    expect(robot()).toBe('Yes!');
+    expect(el().querySelector('.goal')?.textContent).toBe('6 × 7 = 42');
+    expect(nextOpen()).toBe(true);
+  });
+
+  it('rows: picks a fact that is too big, then takes rows away (#154)', () => {
+    open([{ kind: 'rows', say: 'Pick.', done: 'Yes!', rows: 7, of: 8, known: [5, 10] }]);
+    expect(el().querySelector('app-answer-number')).toBeNull();
+    tap('10 × 8 = 80');
+    expect(robot()).toBe('That is 3 rows too many. How many in those 3 rows?');
+    answer(20);
+    expect(robot()).toBe('Not 20. 2 rows of 8 make 16. Add one more 8.');
+    answer(24);
+    expect(robot()).toBe('Yes, 24! Now take it away from 80.');
+    answer(80);
+    expect(robot()).toBe('80 is too big. We need fewer than 80.');
+    answer(56);
+    expect(nextOpen()).toBe(true);
+  });
+
+  it('rows: with no picture the rows come only as help (#154)', () => {
+    const step: MissionStep = { kind: 'rows', say: 'In your head!', done: 'Yes!', rows: 8, of: 6, known: [4], picture: false };
+    open([step, step]);
+    expect(el().querySelector('.floor')).toBeNull();
+    answer(48);
+    expect(robot()).toBe('Yes!');
+    tap('Next');
+    tap('Help me');
+    expect(robot()).toBe('4 rows of 6 make 24. The same again. Double it!');
+    expect(el().querySelectorAll('.strip')).toHaveLength(8);
+    answer(48);
+    expect(nextOpen()).toBe(true);
+  });
+
   it('loads the other mission when only the code changes', () => {
     open([story]);
     f.componentRef.setInput('code', 'NCERT.TB5.C01.M2');
@@ -315,6 +447,15 @@ describe('Mission helpers', () => {
   it('says fractions and signs in words', () => {
     expect(spoken('9/4 = 2 1/4')).toBe('9 over 4 equals 2 and 1 over 4');
     expect(spoken('1/4 + 1/4 = 2/4')).toBe('1 over 4 plus 1 over 4 equals 2 over 4');
+    expect(spoken('6 × 7 = 42, 80 − 24 = 56')).toBe('6 times 7 equals 42, 80 minus 24 equals 56');
+  });
+
+  it('gives a way to think for every rows sum', () => {
+    expect(thinkSum(70, 21, true)).toBe('Take 20 away from 70 first. Then take away 1 more.');
+    expect(thinkSum(60, 24, false)).toBe('Add the tens first: 60 + 20 = 80. Then add 4.');
+    expect(thinkSum(50, 20, false)).toBe('Start at 50 and add 20.');
+    expect(thinkRows(4, 6)).toBe('2 rows of 6 make 12. Double it.');
+    expect(thinkRows(2, 24)).toBe('1 row of 24 makes 24. Double it.');
   });
 
   it('draws things measured in the same unit to one scale', () => {

@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, HostListener, inject, input, OnDestroy, signal, untracked,
+  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, input, OnDestroy, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -12,10 +12,12 @@ import { spoken, thingScale } from './mission-text';
 import { StepBalance } from './step-balance';
 import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
+import { StepGarland } from './step-garland';
 import { StepJump } from './step-jump';
 import { StepMeasure } from './step-measure';
 import { StepOrder } from './step-order';
 import { StepPour } from './step-pour';
+import { StepRows } from './step-rows';
 import { StepShade } from './step-shade';
 
 /**
@@ -28,7 +30,7 @@ import { StepShade } from './step-shade';
 @Component({
   selector: 'app-mission',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepJump, StepMeasure, StepOrder, StepPour, StepShade],
+  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepGarland, StepJump, StepMeasure, StepOrder, StepPour, StepRows, StepShade],
   templateUrl: './mission.html',
   styleUrls: ['../play/play.scss', './mission.scss'],
 })
@@ -61,6 +63,8 @@ export class MissionPage implements OnDestroy {
   });
   protected readonly isLast = computed(() => this.index() === (this.mission()?.steps.length ?? 0) - 1);
   protected readonly talks = computed(() => ['story', 'recap'].includes(this.view()?.step.kind ?? ''));
+
+  private readonly words = viewChild<ElementRef<HTMLElement>>('words');
 
   constructor() {
     effect(() => {
@@ -97,6 +101,13 @@ export class MissionPage implements OnDestroy {
     });
   }
 
+  /** What an activity answers. On a phone the words may be above the screen by then, so they come back into view. */
+  protected reply(text: string) {
+    this.say(text);
+    const words = this.words()?.nativeElement;
+    if (words && words.getBoundingClientRect().top < 0) words.scrollIntoView?.({ block: 'start' });
+  }
+
   protected say(text: string) {
     this.says.set(text);
     if (this.band.readEveryQuestion()) this.readAloud();
@@ -109,7 +120,7 @@ export class MissionPage implements OnDestroy {
   /** `choose` has said its reply already; the others end with their "done" words. */
   protected finishStep(done?: string) {
     this.markPlayed();
-    if (done) this.say(done);
+    if (done) this.reply(done);
   }
 
   protected next() {
