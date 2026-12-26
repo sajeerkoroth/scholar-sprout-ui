@@ -14,7 +14,7 @@
 
     <main class="body lesson">
       <h1>{{ m.title }}</h1>
-      <div class="words">
+      <div class="words" #words>
         <div class="robot">
           <span class="face" aria-hidden="true">🤖</span>
           <div class="bubble" [class.yes]="solved() && !talks()">
@@ -34,13 +34,15 @@
               @let step = v.step;
               @switch (step.kind) {
                 @case ('cut') { <app-step-cut [step]="step" (solved)="finishStep(step.done)" /> }
-                @case ('shade') { <app-step-shade [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
-                @case ('choose') { <app-step-choose [step]="step" (reply)="say($event)" (solved)="finishStep()" /> }
+                @case ('shade') { <app-step-shade [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
+                @case ('choose') { <app-step-choose [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
                 @case ('jump') { <app-step-jump [step]="step" (solved)="finishStep(step.done)" /> }
                 @case ('balance') { <app-step-balance [step]="step" (solved)="finishStep(step.done)" /> }
                 @case ('measure') { <app-step-measure [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
                 @case ('pour') { <app-step-pour [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
-                @case ('order') { <app-step-order [step]="step" (reply)="say($event)" (solved)="finishStep(step.done)" /> }
+                @case ('order') { <app-step-order [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
+                @case ('garland') { <app-step-garland [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
+                @case ('rows') { <app-step-rows [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
                 @default {
                   @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
                 }

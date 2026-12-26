@@ -766,8 +766,9 @@ export interface paths {
          * Start a practice session on one skill, the Daily Mix or the day's exam quest (STUDENT only)
          * @description kind SKILL (the default): one skill the child may see (grade at or below theirs) that has a generator or
          *     static items in the active content pack. The session is open-ended. The response carries the first item.
-         *     When another skill of the child is Due, one hidden check (docs#35) slips into the session: its fourth item
-         *     is from that skill (foundations first), served like any other item and earning review points.
+         *     When another skill of the child in the same subject is Due (docs#152), one hidden check (docs#35) slips into
+         *     the session: its fourth item is from that skill (foundations first), served like any other item and
+         *     earning review points.
          *
          *     Daily Mix v2 (docs#35): about 30% of the Mix is reviews when any skill needs one. A Rusty or Relearning
          *     skill gets a refresher block first (3 items, the first with its hint shown); then Due skills, foundations
@@ -807,8 +808,8 @@ export interface paths {
          *
          *     kind BOOK (docs#120): needs chapterCode, a chapter of a textbook the child follows. Ten questions (fewer only
          *     when the chapter's skills have fewer) on its weakest skills, three each in turn, inside the chapter's question
-         *     limits. The fourth is a hidden check, as in kind SKILL, when a skill not already asked is Due. Answers earn their
-         *     normal points; there is no bonus. Exam mode does not matter.
+         *     limits. The fourth is a hidden check, as in kind SKILL, when a skill of the same subject not already
+         *     asked is Due. Answers earn their normal points; there is no bonus. Exam mode does not matter.
          *     With advanced true (docs#131): five of the chapter's advanced questions instead, multi-step ones that are served
          *     nowhere else, never the same kind twice, starting with kinds the child has not answered
          *     yet, then those answered longest ago. They ignore the working
@@ -1236,7 +1237,7 @@ export interface components {
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
-        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"];
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"];
         MissionTalkStep: {
             /** @enum {string} */
             kind: "story" | "recap";
@@ -1362,6 +1363,40 @@ export interface components {
             done: string;
             /** @description In the right order; the client mixes them */
             items: components["schemas"]["MissionOrderItem"][];
+        };
+        /** @description Add or take away with garlands of ten and loose ones (docs#154). Adding always ties 10 ones into one new ten, and taking away always opens one ten. The answer is never above 99 or below 0. */
+        MissionGarlandStep: {
+            /** @enum {string} */
+            kind: "garland";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Emoji of one thing on the garland */
+            icon: string;
+            /** @description The number to start from */
+            start: number;
+            /** @enum {string} */
+            op: "add" | "take";
+            /** @description How many are added or taken away */
+            change: number;
+        };
+        /** @description Work out rows × of from a fact the child knows, by adding, doubling or taking away rows (docs#154). Rows are strips with no single squares to count. */
+        MissionRowsStep: {
+            /** @enum {string} */
+            kind: "rows";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description How many rows */
+            rows: number;
+            /** @description How many in each row */
+            of: number;
+            /** @description Rows of the helper facts, never the answer itself. One is given to the child; of several, the child picks. */
+            known: number[];
+            /** @description False asks for the answer first and shows the rows only when the child needs help. True when absent. */
+            picture?: boolean;
         };
         MissionOption: {
             text: string;

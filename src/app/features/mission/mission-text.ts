@@ -6,7 +6,9 @@ export function spoken(text: string) {
     .replace(/(\d) (\d+\/\d+)/g, '$1 and $2')
     .replace(/(\d+)\/(\d+)/g, '$1 over $2')
     .replace(/ = /g, ' equals ')
-    .replace(/ \+ /g, ' plus ');
+    .replace(/ \+ /g, ' plus ')
+    .replace(/(\d) × (?=\d)/g, '$1 times ')
+    .replace(/(\d) [−-] (?=\d)/g, '$1 minus ');
 }
 
 /**

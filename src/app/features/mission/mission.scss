@@ -12,6 +12,8 @@
 .steps button:focus-visible { outline-offset: -3px; border-radius: var(--ss-radius); }
 
 h1 { margin: 0; font-size: 1.2rem; color: var(--ss-blue); }
+/* Room for the header when a reply scrolls back into view. */
+.words { scroll-margin-block-start: 1rem; }
 .robot { display: flex; align-items: flex-start; gap: 0.5rem; }
 .face { font-size: 2.75rem; line-height: 1; }
 .bubble { flex: 1; min-inline-size: 0; display: grid; justify-items: start; gap: 0.5rem; padding: 0.75rem 1rem;
