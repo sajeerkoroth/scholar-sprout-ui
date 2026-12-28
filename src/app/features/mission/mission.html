@@ -13,7 +13,10 @@
     </header>
 
     <main class="body lesson">
-      <h1>{{ m.title }}</h1>
+      <div class="title">
+        <h1>{{ m.title }}</h1>
+        <p class="worth">{{ worth() }}</p>
+      </div>
       <div class="words" #words>
         <div class="robot">
           <span class="face" aria-hidden="true">🤖</span>

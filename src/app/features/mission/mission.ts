@@ -64,6 +64,14 @@ export class MissionPage implements OnDestroy {
   protected readonly isLast = computed(() => this.index() === (this.mission()?.steps.length ?? 0) - 1);
   protected readonly talks = computed(() => ['story', 'recap'].includes(this.view()?.step.kind ?? ''));
 
+  /** What the lesson pays now, as the server says (docs#156). */
+  protected readonly worth = computed(() => {
+    const m = this.mission();
+    if (!m) return '';
+    if (m.done) return 'Done. Play again for practice.';
+    return m.points ? `Pass the quick check to earn ${m.points} points.` : 'For practice: you know this already.';
+  });
+
   private readonly words = viewChild<ElementRef<HTMLElement>>('words');
 
   constructor() {

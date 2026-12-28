@@ -418,7 +418,7 @@ describe('Play (S7–S9)', () => {
     const CODE = 'NCERT.TB5.C01.M1';
     const check: PracticeSession = { ...mix, kind: 'MISSION', missionCode: CODE, itemCount: 1, item: num };
     const sum = (extra: object) => ({
-      id: SID, kind: 'MISSION', itemCount: 1, complete: true, bonusPoints: 15, status: 'FINISHED',
+      id: SID, kind: 'MISSION', itemCount: 1, complete: true, rightNeeded: 1, passed: true, bonusPoints: 15, status: 'FINISHED',
       startedAt: mix.startedAt, attempts: 1, correct: 1, pointsAwarded: 3, ...extra,
     });
     const labels = () => [...el().querySelectorAll('button')].map((b) => b.textContent?.trim());
@@ -450,10 +450,26 @@ describe('Play (S7–S9)', () => {
       http.expectOne(API).flush(check);
       f.detectChanges();
       tap('Stop');
-      http.expectOne(`${API}/${SID}/finish`).flush(sum({ complete: false, bonusPoints: 0, attempts: 0, correct: 0 }));
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({ complete: false, passed: false, bonusPoints: 0, attempts: 0, correct: 0 }));
       f.detectChanges();
       expect(el().textContent).not.toContain('Mission done!');
       expect(el().textContent).toContain('Answer all the questions to finish your mission.');
+      tap('Try again');
+      expect(http.expectOne(API).request.body).toEqual({ kind: 'MISSION', missionCode: CODE });
+    });
+
+    it('a check with too few right is not done: new questions, or the lesson again (#156)', () => {
+      http.expectOne(API).flush(check);
+      f.detectChanges();
+      tap('Stop');
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({
+        itemCount: 3, attempts: 3, correct: 1, rightNeeded: 2, passed: false, bonusPoints: 0 }));
+      f.detectChanges();
+      expect(el().textContent).not.toContain('Mission done!');
+      expect(el().textContent).not.toContain('bonus');
+      expect(el().textContent).toContain('You need 2 right. Try again with new questions!');
+      expect(labels()).toEqual(['Try again', 'Done']);
+      expect(el().querySelector('.go a')?.getAttribute('href')).toBe(`/mission/${CODE}`);
       tap('Try again');
       expect(http.expectOne(API).request.body).toEqual({ kind: 'MISSION', missionCode: CODE });
     });

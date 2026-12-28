@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { SessionSummary } from '../../core/api/practice.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
@@ -6,15 +7,15 @@ import { Star } from '../stars/star';
 
 /**
  * S9 summary: the points the server says this session earned, the items done, then Done or One more
- * (a stopped quest: Keep going; a stopped mission check: Try again). Junior can hear it.
+ * (a stopped quest: Keep going; a mission check not passed: Try again, or the lesson again). Junior can hear it.
  */
 @Component({
   selector: 'app-summary',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Star],
+  imports: [RouterLink, Star],
   template: `
     <section class="sum" aria-labelledby="sum-title">
-      <span class="trophy" aria-hidden="true">🏆</span>
+      <span class="trophy" aria-hidden="true">{{ notPassed() ? '💪' : '🏆' }}</span>
       <h1 id="sum-title">{{ title() }}</h1>
       <div class="earned">
         <p class="pts"><app-star /> <strong>{{ total() }}</strong> {{ total() === 1 ? 'point' : 'points' }}</p>
@@ -24,21 +25,23 @@ import { Star } from '../stars/star';
       </div>
       <p class="done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 12.5l3.5 3.5L17 9M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19z" /></svg>
         <span>{{ answers() }}</span></p>
-      @if (isMission() && !summary().complete) {
-        <p class="note">Answer all the questions to finish your mission.</p>
+      @if (note(); as text) {
+        <p class="note">{{ text }}</p>
       }
       @if (band.isJunior()) {
         <button type="button" class="tap" [disabled]="!speech.available()" (click)="readAloud()">🔊 Read aloud</button>
       }
       <div class="go">
-        <button type="button" class="tap primary" (click)="done.emit()">Done</button>
-        @if (isMission()) {
-          @if (!summary().complete) {
-            <button type="button" class="tap" (click)="again.emit()">Try again</button>
+        @if (isMission() && !summary().passed) {
+          <button type="button" class="tap primary" (click)="again.emit()">Try again</button>
+          @if (mission(); as code) {
+            <a class="tap" [routerLink]="['/mission', code]">See the lesson again</a>
           }
-        } @else if (!isQuest()) {
+        }
+        <button type="button" class="tap" [class.primary]="!isMission() || summary().passed" (click)="done.emit()">Done</button>
+        @if (!isMission() && !isQuest()) {
           <button type="button" class="tap" (click)="again.emit()">One more</button>
-        } @else if (!summary().complete) {
+        } @else if (isQuest() && !summary().complete) {
           <button type="button" class="tap" (click)="again.emit()">Keep going</button>
         }
       </div>
@@ -58,10 +61,13 @@ import { Star } from '../stars/star';
     .done path { fill: none; stroke: var(--ss-green); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .note { margin-block-end: 0.75rem; }
     .go { display: grid; gap: 0.75rem; margin-block-start: 1rem; }
+    .go a { display: grid; place-items: center; text-decoration: none; }
   `,
 })
 export class Summary {
   readonly summary = input.required<SessionSummary>();
+  /** The mission of a quick check, to open its lesson again. */
+  readonly mission = input<string>();
   readonly done = output<void>();
   readonly again = output<void>();
   protected readonly band = inject(GradeBandService);
@@ -72,8 +78,16 @@ export class Summary {
 
   /** A finished mission is played again from its chapter, not from its check. */
   protected readonly isMission = computed(() => this.summary().kind === 'MISSION');
+  /** Every question answered, but too few right (docs#156). */
+  protected readonly notPassed = computed(() => this.isMission() && !!this.summary().complete && !this.summary().passed);
+  protected readonly note = computed(() => {
+    const { complete, rightNeeded } = this.summary();
+    if (!this.isMission() || this.summary().passed) return '';
+    return complete ? `You need ${rightNeeded} right. Try again with new questions!`
+      : 'Answer all the questions to finish your mission.';
+  });
   protected readonly title = computed(() =>
-    !this.summary().complete ? 'Well done!'
+    this.notPassed() ? 'Nearly there!' : !this.summary().complete ? 'Well done!'
       : this.isMission() ? 'Mission done!' : this.summary().kind === 'BOOK' ? 'Chapter practice done!' : this.isQuest() ? 'Quest done!' : 'Daily Mix done!');
   protected readonly bonusName = computed(() =>
     this.isMission() ? 'mission bonus' : this.isQuest() ? 'bonus for keeping up your quests' : 'Daily Mix bonus');
@@ -92,6 +106,6 @@ export class Summary {
 
   protected readAloud() {
     const points = `${this.total()} ${this.total() === 1 ? 'point' : 'points'}`;
-    this.speech.speak(`${this.title()} ${points}${this.bonus() ? ', ' + this.bonus() : ''}. ${this.answers().replace(' ·', ',')}.`);
+    this.speech.speak(`${this.title()} ${points}${this.bonus() ? ', ' + this.bonus() : ''}. ${this.answers().replace(' ·', ',')}.${this.note() ? ' ' + this.note() : ''}`);
   }
 }

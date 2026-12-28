@@ -12,6 +12,8 @@
 .steps button:focus-visible { outline-offset: -3px; border-radius: var(--ss-radius); }
 
 h1 { margin: 0; font-size: 1.2rem; color: var(--ss-blue); }
+/* What passing the quick check pays (docs#156). */
+.worth { margin: 0; font-size: 0.95rem; font-weight: 600; color: var(--ss-slate); }
 /* Room for the header when a reply scrolls back into view. */
 .words { scroll-margin-block-start: 1rem; }
 .robot { display: flex; align-items: flex-start; gap: 0.5rem; }
@@ -40,7 +42,7 @@ h1 { margin: 0; font-size: 1.2rem; color: var(--ss-blue); }
   .wide { max-inline-size: 1200px; inline-size: 100%; }
   .lesson { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.5rem; align-items: start;
     align-content: start; padding-block: 1rem; }
-  h1 { grid-column: 1 / -1; }
+  .title { grid-column: 1 / -1; }
   .work { display: block; }
   .work .bar { margin: 0; padding: 0.75rem 0 calc(env(safe-area-inset-bottom) + 0.75rem); box-shadow: none; }
 }

@@ -224,7 +224,7 @@ describe('Home (S4 Today)', () => {
 
     describe('Learn first (#107)', () => {
       const QUEST = { examMode: true, questToday: 'NOT_STARTED', seasons: [] };
-      const mission = (n: number, done: boolean) => ({ code: `NCERT.TB5.C01.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done });
+      const mission = (n: number, done: boolean) => ({ code: `NCERT.TB5.C01.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done, points: done ? 0 : 15 });
       const PATH = {
         next: 'NCERT.TB5.C01.M2', doneToday: false,
         chapters: [{ chapterCode: 'NCERT.TB5.C01', missions: [mission(1, true), mission(2, false)] }],
@@ -238,6 +238,7 @@ describe('Home (S4 Today)', () => {
         const el = f.nativeElement as HTMLElement;
         expect(starts(el)).toEqual(['/mission/NCERT.TB5.C01.M2', '/play/exam']);
         expect(el.querySelector('.learn')?.textContent).toContain('Mission 2');
+        expect(el.querySelector('.learn')?.textContent).toContain('15 points');
       });
 
       it.each([
