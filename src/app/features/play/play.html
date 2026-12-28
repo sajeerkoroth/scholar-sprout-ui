@@ -40,7 +40,7 @@
       }
       @case ('summary') {
         @if (summary(); as s) {
-          <app-summary [summary]="s" (done)="home()" (again)="start()" />
+          <app-summary [summary]="s" [mission]="mission()" (done)="home()" (again)="start()" />
         }
       }
       @default {

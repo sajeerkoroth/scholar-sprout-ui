@@ -24,7 +24,7 @@ import { MissionSummary } from '../../core/api/mission.service';
             </span>
             <span class="text">
               <span class="title">{{ m.number }}. {{ m.title }}</span>
-              <span class="more">{{ m.done ? 'Done. Play again' : (m.code === next() ? 'Play next · ' : '') + 'about ' + m.minutes + ' min' }}</span>
+              <span class="more">{{ m.done ? 'Done. Play again' : (m.code === next() ? 'Play next · ' : '') + 'about ' + m.minutes + ' min' + (m.points ? ' · ' + m.points + ' points' : '') }}</span>
             </span>
           </a>
         </li>

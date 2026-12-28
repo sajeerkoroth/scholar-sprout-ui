@@ -1,5 +1,5 @@
 import {
-  ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, input, OnDestroy, signal, untracked, viewChild,
+  booleanAttribute, ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, input, OnDestroy, signal, untracked, viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
@@ -43,6 +43,8 @@ export class MissionPage implements OnDestroy {
 
   /** Route param of /mission/:code. */
   readonly code = input.required<string>();
+  /** Query param ?again=true, from a check not passed (docs#156): starts at the first step, though the mission is not done. */
+  readonly again = input(false, { transform: booleanAttribute });
 
   protected readonly mission = signal<Mission | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -63,6 +65,14 @@ export class MissionPage implements OnDestroy {
   });
   protected readonly isLast = computed(() => this.index() === (this.mission()?.steps.length ?? 0) - 1);
   protected readonly talks = computed(() => ['story', 'recap'].includes(this.view()?.step.kind ?? ''));
+
+  /** What the lesson pays now, as the server says (docs#156). */
+  protected readonly worth = computed(() => {
+    const m = this.mission();
+    if (!m) return '';
+    if (m.done) return 'Done. Play again for practice.';
+    return m.points ? `Pass the quick check to earn ${m.points} points.` : 'For practice: you know this already.';
+  });
 
   private readonly words = viewChild<ElementRef<HTMLElement>>('words');
 
@@ -91,7 +101,7 @@ export class MissionPage implements OnDestroy {
       next: (m) => {
         this.mission.set(m);
         this.played.set(m.playedSteps);
-        this.open(m.done ? 0 : Math.min(m.playedSteps, m.steps.length - 1));
+        this.open(m.done || this.again() ? 0 : Math.min(m.playedSteps, m.steps.length - 1));
       },
       error: (e) => this.error.set(
         e.status === 0 ? 'No connection. Check the internet, then try again.'

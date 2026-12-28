@@ -72,9 +72,9 @@ describe('Mission player (#107)', () => {
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade, skills: [] });
   };
-  const open = (steps: MissionStep[], grade = 5, before = { done: false, playedSteps: 0 }) => {
+  const open = (steps: MissionStep[], grade = 5, before: { done: boolean; playedSteps: number; points?: number } = { done: false, playedSteps: 0 }) => {
     create(grade);
-    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'Test mission', minutes: 4, ...before, steps });
+    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'Test mission', minutes: 4, points: before.done ? 0 : 15, ...before, steps });
     f.detectChanges();
   };
 
@@ -132,6 +132,19 @@ describe('Mission player (#107)', () => {
     expect(robot()).toBe('Hello there!');
   });
 
+  it('opens at the first step again after a check not passed (#156)', () => {
+    f = TestBed.createComponent(MissionPage);
+    f.componentRef.setInput('code', CODE);
+    f.componentRef.setInput('again', 'true');
+    f.detectChanges();
+    http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'T', minutes: 4, done: false, points: 15,
+      playedSteps: 4, steps: four });
+    f.detectChanges();
+    expect(robot()).toBe('Hello there!');
+    expect([1, 2, 3, 4].map((n) => !button(`Step ${n} of 4`).disabled)).toEqual([true, true, true, true]);
+  });
+
   it('a mission done before starts at the first step with every point open', () => {
     const cut: MissionStep = { kind: 'cut', say: 'Cut it.', done: 'Cut!', parts: 2, shaded: 1, times: 2 };
     open([story, cut, { kind: 'recap', say: 'Bye.' }], 5, { done: true, playedSteps: 3 });
@@ -141,6 +154,15 @@ describe('Mission player (#107)', () => {
     tap('Step 2 of 3');
     expect(nextOpen()).toBe(true);
     expect(saved()).toEqual([]);
+  });
+
+  it.each([
+    ['is not done', { done: false, playedSteps: 0 }, 'Pass the quick check to earn 15 points.'],
+    ['is done', { done: true, playedSteps: 1 }, 'Done. Play again for practice.'],
+    ['is on mastered skills', { done: false, playedSteps: 0, points: 0 }, 'For practice: you know this already.'],
+  ])('says what the lesson is worth when it %s (#156)', (_, before, text) => {
+    open([story], 5, before);
+    expect(el().querySelector('.worth')?.textContent).toBe(text);
   });
 
   it('Stop goes back to the chapter', () => {
@@ -410,7 +432,7 @@ describe('Mission player (#107)', () => {
     f.componentRef.setInput('code', 'NCERT.TB5.C01.M2');
     f.detectChanges();
     http.expectOne('/api/v1/me/missions/NCERT.TB5.C01.M2').flush({
-      code: 'NCERT.TB5.C01.M2', chapterCode: 'NCERT.TB5.C01', title: 'Second', minutes: 4, done: false, playedSteps: 0, steps: [story] });
+      code: 'NCERT.TB5.C01.M2', chapterCode: 'NCERT.TB5.C01', title: 'Second', minutes: 4, done: false, points: 15, playedSteps: 0, steps: [story] });
     f.detectChanges();
     expect(el().querySelector('h1')?.textContent).toBe('Second');
   });
@@ -437,7 +459,7 @@ describe('Mission player (#107)', () => {
     f.detectChanges();
     expect(el().querySelector('[role="alert"]')).not.toBeNull();
     tap('Try again');
-    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'T', minutes: 4, done: false, playedSteps: 0, steps: [story] });
+    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'T', minutes: 4, done: false, points: 15, playedSteps: 0, steps: [story] });
     f.detectChanges();
     expect(robot()).toBe('Hello there!');
   });

@@ -39,7 +39,7 @@ describe('Exam chapter for a child (#66)', () => {
     delete document.documentElement.dataset['band'];
   });
 
-  const mission = (n: number, done: boolean) => ({ code: `NCERT.TB5.C01.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done });
+  const mission = (n: number, done: boolean) => ({ code: `NCERT.TB5.C01.M${n}`, number: n, title: `Mission ${n}`, minutes: 4, done, points: done ? 0 : 15 });
   const MISSIONS = {
     next: 'NCERT.TB5.C01.M2', doneToday: true,
     chapters: [
@@ -95,6 +95,7 @@ describe('Exam chapter for a child (#66)', () => {
     expect(rows.map((a) => a.getAttribute('href')))
       .toEqual(['/mission/NCERT.TB5.C01.M1', '/mission/NCERT.TB5.C01.M2', '/mission/NCERT.TB5.C01.M3']);
     expect(rows.map((a) => /Done/.test(a.textContent!))).toEqual([true, false, false]);
+    expect(rows.map((a) => /15 points/.test(a.textContent!))).toEqual([false, true, true]);
     expect(rows.map((a) => /Play next/.test(a.textContent!))).toEqual([false, true, false]);
     const path = el.querySelector('app-mission-path')!;
     expect(path.compareDocumentPosition(el.querySelector('section')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

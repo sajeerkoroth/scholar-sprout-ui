@@ -802,9 +802,10 @@ export interface paths {
          *     from when the subject was put in the season to its exam eve earns 50 points once per exam, within the daily cap.
          *
          *     kind MISSION (docs#106): needs missionCode. The quick check that ends a chapter mission: a few questions on the
-         *     mission's own skills, one per itemCount. Answering them all (right or wrong) completes the mission and writes
-         *     its 15 points, once per child and mission, within the daily cap; none when the child had already mastered all
-         *     its skills. It can be played again. Exam mode does not matter.
+         *     mission's own skills, one per itemCount. Answering them all with at least two thirds right (2 of 3; docs#156)
+         *     completes the mission and writes its 15 points, once per child and mission, within the daily cap; none when the
+         *     child had already mastered all its skills. With fewer right it stays not done, and the child may start another
+         *     check, which draws new questions. It can be played again. Exam mode does not matter.
          *
          *     kind BOOK (docs#120): needs chapterCode, a chapter of a textbook the child follows. Ten questions (fewer only
          *     when the chapter's skills have fewer) on its weakest skills, three each in turn, inside the chapter's question
@@ -1220,7 +1221,13 @@ export interface components {
             minutes: number;
             /** @description The child has completed it at least once */
             done: boolean;
+            points: components["schemas"]["MissionPoints"];
         };
+        /**
+         * @description What completing the mission now would pay, before the daily cap (docs#156): 15, or 0 when it is done already or
+         *     the child has mastered all its skills
+         */
+        MissionPoints: number;
         MissionProgress: {
             /** @description Steps played, counted from the first one */
             playedSteps: number;
@@ -1232,6 +1239,7 @@ export interface components {
             minutes: number;
             /** @description The child has completed it at least once */
             done: boolean;
+            points: components["schemas"]["MissionPoints"];
             /** @description Steps the child has played, counted from the first one (docs#138); all of them once it is done */
             playedSteps: number;
             steps: components["schemas"]["MissionStep"][];
@@ -1778,6 +1786,10 @@ export interface components {
             itemCount?: number;
             /** @description Daily Mix, exam quest, mission and chapter practice only, true when itemCount answers were given */
             complete?: boolean;
+            /** @description Mission only (docs#156), the right answers that pass its quick check */
+            rightNeeded?: number;
+            /** @description Mission only (docs#156), true when all questions were answered and at least rightNeeded were right */
+            passed?: boolean;
             /**
              * @description The Daily Mix bonus this session earned (30, cut by the daily cap); 0 for SKILL sessions, an
              *     incomplete Mix, or a Mix completed after the day's bonus was already earned. For an exam quest, the

@@ -31,7 +31,7 @@
                   <div class="head">
                     <div>
                       <h2 id="learn-title">Learn first</h2>
-                      <p>🤖 {{ m.title }} <span class="muted">(about {{ m.minutes }} minutes)</span></p>
+                      <p>🤖 {{ m.title }} <span class="muted">(about {{ m.minutes }} minutes{{ m.points ? ', ' + m.points + ' points' : '' }})</span></p>
                     </div>
                     <ng-container [ngTemplateOutlet]="aloud" [ngTemplateOutletContext]="{ what: 'Learn first', text: 'Learn first. ' + m.title }" />
                   </div>
