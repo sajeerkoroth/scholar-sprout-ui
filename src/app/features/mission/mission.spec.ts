@@ -132,6 +132,19 @@ describe('Mission player (#107)', () => {
     expect(robot()).toBe('Hello there!');
   });
 
+  it('opens at the first step again after a check not passed (#156)', () => {
+    f = TestBed.createComponent(MissionPage);
+    f.componentRef.setInput('code', CODE);
+    f.componentRef.setInput('again', 'true');
+    f.detectChanges();
+    http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+    http.expectOne(URL).flush({ code: CODE, chapterCode: 'NCERT.TB5.C01', title: 'T', minutes: 4, done: false, points: 15,
+      playedSteps: 4, steps: four });
+    f.detectChanges();
+    expect(robot()).toBe('Hello there!');
+    expect([1, 2, 3, 4].map((n) => !button(`Step ${n} of 4`).disabled)).toEqual([true, true, true, true]);
+  });
+
   it('a mission done before starts at the first step with every point open', () => {
     const cut: MissionStep = { kind: 'cut', say: 'Cut it.', done: 'Cut!', parts: 2, shaded: 1, times: 2 };
     open([story, cut, { kind: 'recap', say: 'Bye.' }], 5, { done: true, playedSteps: 3 });

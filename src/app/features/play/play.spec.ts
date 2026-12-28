@@ -458,6 +458,16 @@ describe('Play (S7–S9)', () => {
       expect(http.expectOne(API).request.body).toEqual({ kind: 'MISSION', missionCode: CODE });
     });
 
+    it('never calls a check failed when the API does not say so (#156)', () => {
+      http.expectOne(API).flush(check);
+      f.detectChanges();
+      tap('Stop');
+      http.expectOne(`${API}/${SID}/finish`).flush(sum({ passed: undefined, rightNeeded: undefined }));
+      f.detectChanges();
+      expect(el().textContent).toContain('Mission done!');
+      expect(labels()).toEqual(['Done']);
+    });
+
     it('a check with too few right is not done: new questions, or the lesson again (#156)', () => {
       http.expectOne(API).flush(check);
       f.detectChanges();
@@ -469,7 +479,7 @@ describe('Play (S7–S9)', () => {
       expect(el().textContent).not.toContain('bonus');
       expect(el().textContent).toContain('You need 2 right. Try again with new questions!');
       expect(labels()).toEqual(['Try again', 'Done']);
-      expect(el().querySelector('.go a')?.getAttribute('href')).toBe(`/mission/${CODE}`);
+      expect(el().querySelector('.go a')?.getAttribute('href')).toBe(`/mission/${CODE}?again=true`);
       tap('Try again');
       expect(http.expectOne(API).request.body).toEqual({ kind: 'MISSION', missionCode: CODE });
     });

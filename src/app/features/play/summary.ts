@@ -32,13 +32,13 @@ import { Star } from '../stars/star';
         <button type="button" class="tap" [disabled]="!speech.available()" (click)="readAloud()">🔊 Read aloud</button>
       }
       <div class="go">
-        @if (isMission() && !summary().passed) {
+        @if (failed()) {
           <button type="button" class="tap primary" (click)="again.emit()">Try again</button>
           @if (mission(); as code) {
-            <a class="tap" [routerLink]="['/mission', code]">See the lesson again</a>
+            <a class="tap" [routerLink]="['/mission', code]" [queryParams]="{ again: true }">See the lesson again</a>
           }
         }
-        <button type="button" class="tap" [class.primary]="!isMission() || summary().passed" (click)="done.emit()">Done</button>
+        <button type="button" class="tap" [class.primary]="!failed()" (click)="done.emit()">Done</button>
         @if (!isMission() && !isQuest()) {
           <button type="button" class="tap" (click)="again.emit()">One more</button>
         } @else if (isQuest() && !summary().complete) {
@@ -78,11 +78,13 @@ export class Summary {
 
   /** A finished mission is played again from its chapter, not from its check. */
   protected readonly isMission = computed(() => this.summary().kind === 'MISSION');
-  /** Every question answered, but too few right (docs#156). */
-  protected readonly notPassed = computed(() => this.isMission() && !!this.summary().complete && !this.summary().passed);
+  /** A mission check stopped early or with too few right (docs#156). An API without `passed` is never read as failed. */
+  protected readonly failed = computed(() => this.isMission() && this.summary().passed === false);
+  /** Every question answered, but too few right. */
+  protected readonly notPassed = computed(() => this.failed() && !!this.summary().complete);
   protected readonly note = computed(() => {
     const { complete, rightNeeded } = this.summary();
-    if (!this.isMission() || this.summary().passed) return '';
+    if (!this.failed()) return '';
     return complete ? `You need ${rightNeeded} right. Try again with new questions!`
       : 'Answer all the questions to finish your mission.';
   });
