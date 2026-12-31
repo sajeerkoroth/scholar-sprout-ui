@@ -13,6 +13,7 @@ import { BookChapters } from '../book/book-chapters';
 import { BookTitle } from '../book/book-title';
 import { ClassHere } from '../book/class-here';
 import { MissionPath } from '../mission/mission-path';
+import { FindLink } from '../topic/find-link';
 import { ChapterStars } from './chapter-stars';
 import { failText } from './exam-text';
 
@@ -25,11 +26,12 @@ import { failText } from './exam-text';
 @Component({
   selector: 'app-exam-chapter',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, ChapterStars, MissionPath, BookChapters, BookTitle, ClassHere],
+  imports: [RouterLink, ChapterStars, MissionPath, BookChapters, BookTitle, ClassHere, FindLink],
   template: `
     <main class="card" [class.wide]="list()">
       @if (list(); as b) {
         <app-book-title [book]="b" />
+        <app-find-link [subject]="b.subject" />
       } @else if (book(); as b) {
         <a class="back" [routerLink]="['/my-book', subjectPath(b.subject)]">‹ {{ subjectLabel[b.subject] }}</a>
       } @else {
@@ -102,6 +104,7 @@ import { failText } from './exam-text';
   `,
   styleUrl: '../book/book.scss',
   styles: `
+    app-find-link { margin-block-start: 0.75rem; max-inline-size: 28rem; }
     .parts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
     .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
     .go { flex: 1 1 7rem; min-height: var(--ss-tap); }

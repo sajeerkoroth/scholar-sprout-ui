@@ -9,6 +9,7 @@ import { ChapterStars } from '../exam/chapter-stars';
 import { failText } from '../exam/exam-text';
 import { subjectOfPath } from '../../core/subjects';
 import { currentChapterOf } from '../home/subject-card';
+import { FindLink } from '../topic/find-link';
 import { BookChapters } from './book-chapters';
 import { BookTitle } from './book-title';
 import { ClassHere } from './class-here';
@@ -20,12 +21,13 @@ import { ClassHere } from './class-here';
 @Component({
   selector: 'app-my-book',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, BookChapters, BookTitle, ChapterStars, ClassHere],
+  imports: [RouterLink, BookChapters, BookTitle, ChapterStars, ClassHere, FindLink],
   template: `
     <main class="card" [class.wide]="wide.on()">
       <a class="back" routerLink="/">‹ Home</a>
       @if (shown(); as b) {
         <h1><app-book-title [book]="b" /></h1>
+        <app-find-link [subject]="b.subject" />
         <div [class.split]="wide.on()">
           @if (wide.on()) {
             <app-book-chapters [chapters]="b.chapters" />
@@ -59,6 +61,7 @@ import { ClassHere } from './class-here';
   `,
   styleUrl: './book.scss',
   styles: `
+    app-find-link { margin-block-start: 0.75rem; }
     .top { display: grid; justify-items: start; gap: 0.5rem; background: var(--ss-blue-soft); border-color: var(--ss-line-white); }
     .top h2 { font-size: 1.4rem; }
     .start { justify-self: stretch; margin-top: 0.25rem; }

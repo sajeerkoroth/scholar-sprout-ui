@@ -21,6 +21,7 @@ import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
 import { ReviewList } from '../review/review-list';
 import { SpeechService } from '../../core/speech/speech.service';
+import { FindLink } from '../topic/find-link';
 import { LessonCard, nextLessonOf } from './lesson-card';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
@@ -36,7 +37,7 @@ const EXTRAS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
- * below that, "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and for the topic
+ * below that, the way to the topic search (docs#190) and "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and for the topic
  * lessons of a subject (docs#181), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
  * a parent sees one of their children at a time (`ParentHome`);
@@ -45,7 +46,7 @@ const EXTRAS_WAIT_MS = 4000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, ReviewList],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, ReviewList, FindLink],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },

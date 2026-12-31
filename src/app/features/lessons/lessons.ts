@@ -7,6 +7,7 @@ import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { SUBJECT_LABEL, subjectOfPath } from '../../core/subjects';
 import { failText } from '../exam/exam-text';
+import { FindLink } from '../topic/find-link';
 import { MissionPath } from '../mission/mission-path';
 
 /**
@@ -16,12 +17,13 @@ import { MissionPath } from '../mission/mission-path';
 @Component({
   selector: 'app-lessons',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MissionPath],
+  imports: [RouterLink, FindLink, MissionPath],
   template: `
     <main class="card">
       <a class="back" routerLink="/">‹ Home</a>
       @if (overview(); as o) {
         <h1>{{ label() }} lessons</h1>
+        <app-find-link [subject]="name()" />
         @for (t of o.topics; track t.skillCode) {
           <section class="soft">
             <app-mission-path [missions]="t.lessons" [heading]="t.title" [nextCode]="o.next ?? null" />
@@ -43,7 +45,7 @@ import { MissionPath } from '../mission/mission-path';
   `,
   styleUrl: '../book/book.scss',
   styles: `
-    h1 { margin-block-end: 1rem; }
+    h1, app-find-link { margin-block-end: 1rem; }
     .soft { margin-block-end: 1rem; }
     button { min-height: var(--ss-tap); margin-top: 0.75rem; }
   `,
@@ -61,8 +63,9 @@ export class Lessons {
   private reading?: Subscription;
   protected readonly overview = signal<LessonOverview | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly name = computed(() => subjectOfPath(this.subject()));
   protected readonly label = computed(() => {
-    const subject = subjectOfPath(this.subject());
+    const subject = this.name();
     return subject ? SUBJECT_LABEL[subject] : '';
   });
 

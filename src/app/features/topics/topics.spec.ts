@@ -41,6 +41,7 @@ describe('All topics (#142)', () => {
     expect(one).toContain('Skill one');
     expect(one).not.toContain('Due');
     expect(two).toContain('Due');
+    expect(f.nativeElement.querySelector('li a').getAttribute('href')).toBe('/topic/M.ONE'); // docs#190
     expect(document.documentElement.dataset['band']).toBe('explorer');
   });
 
