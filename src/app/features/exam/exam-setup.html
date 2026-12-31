@@ -13,7 +13,7 @@
       }
       @for (r of rows(); track r.subject) {
         <section role="group" [attr.aria-labelledby]="'title-' + r.subject">
-          @if (rows().length > 1) {
+          @if (ticks()) {
             <h2 class="pick">
               <label>
                 <input type="checkbox" class="subject" [checked]="r.on" (change)="change(r, { on: !r.on, loadedDate: r.date })" />

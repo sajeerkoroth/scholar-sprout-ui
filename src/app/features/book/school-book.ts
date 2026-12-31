@@ -26,7 +26,7 @@ interface Row {
 
 /**
  * A parent says for each subject which textbook the child's school uses and which chapter the class is on (docs#119, #171).
- * A subject with no book in the app is left out, except Maths. With no book the
+ * A subject with no book, saved or in the app, is left out, except Maths. With no book the
  * child practises by skill, as before. Nothing the child has learned or earned depends on it.
  */
 @Component({
@@ -135,7 +135,7 @@ export class SchoolBook implements OnInit {
             subject, all: r.chapters[i], books: booksOf(r.chapters[i]), book: now ? bookKey(now) : NONE,
             chapter: now?.currentChapter?.code ?? '', changed: false,
           };
-        }).filter((row) => row.books.length || row.subject === 'MATHS'));
+        }).filter((row) => row.books.length || row.book || row.subject === 'MATHS'));
         this.child.set(r.kid);
       },
       error: (e) => this.fail(e.status),

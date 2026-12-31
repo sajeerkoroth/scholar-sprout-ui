@@ -59,6 +59,11 @@ export class ExamSetup implements OnInit {
   protected readonly rows = signal<Row[]>([]);
   /** Exams of the active season that are over: the API keeps them as they are. */
   protected readonly over = computed(() => (this.season()?.subjects ?? []).filter((s) => s.examDate < this.today));
+  /** Each subject has a tick, unless there is only one it could be. */
+  protected readonly ticks = computed(() => {
+    const rows = this.rows();
+    return rows.length > 1 || (this.season()?.subjects ?? []).some((s) => s.subject !== rows[0]?.subject);
+  });
   protected readonly name = signal('');
   protected readonly subjectLabel = SUBJECT_LABEL;
   protected readonly dateLabel = dateLabel;
@@ -103,9 +108,9 @@ export class ExamSetup implements OnInit {
             chosen: new Set(now?.chapters.map((c) => c.code)),
           };
         }).filter((row) => row.all.length && !(row.date && row.date < this.today));
-        this.rows.set(rows.length === 1 && !season?.subjects.some((s) => s.subject !== rows[0].subject)
-          ? [{ ...rows[0], on: true }] : rows);
         this.season.set(season);
+        this.rows.set(rows);
+        if (!this.ticks()) this.rows.set(rows.map((row) => ({ ...row, on: true })));
         this.name.set(season?.name ?? '');
         this.child.set(r.kid);
       },

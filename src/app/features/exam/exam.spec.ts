@@ -161,6 +161,13 @@ describe('Exam prep for a parent (#65)', () => {
       ]);
     });
 
+    it('offers a tick for the one subject left when the others are over', () => {
+      const s = season('ACTIVE', { examDate: '2020-01-05' });
+      s.subjects.push({ subject: 'SCIENCE', examDate: '2099-01-10', chapters: [] });
+      load([s]);
+      expect(subjects().map((b) => b.checked)).toEqual([false]);
+    });
+
     it('adds a subject to the active season, or takes one out, and keeps a typed date when ticked again', () => {
       load([season('ACTIVE')]);
       expect(subjects().map((s) => s.checked)).toEqual([true, false]);

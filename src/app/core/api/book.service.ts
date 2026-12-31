@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { SUBJECTS } from '../subjects';
 import { ExamSubjectName } from './exam.service';
@@ -11,6 +11,9 @@ export type ChildBook = components['schemas']['ChildBook'];
 export type BookProgress = components['schemas']['BookProgress'];
 export type ChildBookInput = components['schemas']['ChildBookInput'];
 export type CurrentChapterInput = components['schemas']['CurrentChapterInput'];
+
+/** A page that shows more than the books does not wait longer than this for the list of them, nor then for one book. */
+const BOOK_WAIT_MS = 4000;
 
 /** The child's books that could be read, and the status of one that could not. */
 export interface MyBooks { books: BookProgress[]; failed?: number }
@@ -26,10 +29,10 @@ export class BookService {
     return this.mySubjects().pipe(switchMap((subjects) => (subjects.includes(subject) ? this.progress(subject) : of(null))));
   }
 
-  /** STUDENT: their books in every subject (docs#171). One that cannot be read does not hide the others. */
+  /** STUDENT: their books in every subject (docs#171). One that cannot be read, or not in time, does not hide the others. */
   allMine(): Observable<MyBooks> {
-    return this.mySubjects().pipe(switchMap((subjects) => (subjects.length
-      ? forkJoin(subjects.map((s) => this.progress(s).pipe(catchError((e: { status?: number }) => of(e.status ?? 0)))))
+    return this.mySubjects().pipe(timeout(BOOK_WAIT_MS), switchMap((subjects) => (subjects.length
+      ? forkJoin(subjects.map((s) => this.progress(s).pipe(timeout(BOOK_WAIT_MS), catchError((e: { status?: number }) => of(e.status ?? 0)))))
       : of([]))), map((read) => ({
       books: read.filter((b) => typeof b !== 'number'),
       failed: read.find((b) => typeof b === 'number'),

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, of, switchMap, timeout } from 'rxjs';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
 import { BookService, MyBooks } from '../../core/api/book.service';
 import { ExamService, ExamSubject } from '../../core/api/exam.service';
 import { MissionOverview, MissionService } from '../../core/api/mission.service';
@@ -15,9 +15,6 @@ import { ClassHere } from '../book/class-here';
 import { MissionPath } from '../mission/mission-path';
 import { ChapterStars } from './chapter-stars';
 import { failText } from './exam-text';
-
-/** An exam chapter does not wait longer than this for the child's books. */
-const BOOK_WAIT_MS = 4000;
 
 /**
  * One chapter of the child's exam (docs#66) or school book (docs#121). In the book it has Practise, Advanced (docs#131) and "We're on this
@@ -168,7 +165,7 @@ export class ExamChapter {
     this.band.load().pipe(switchMap(() => forkJoin({
       o: this.api.getMine(),
       // An exam chapter still opens when the book cannot be read, or not in time.
-      mine: this.bookApi.allMine().pipe(timeout(BOOK_WAIT_MS),
+      mine: this.bookApi.allMine().pipe(
         catchError((e: { status?: number }) => of<MyBooks>({ books: [], failed: e.status ?? 0 }))),
     })), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: ({ o, mine }) => {
@@ -205,7 +202,7 @@ export class ExamChapter {
   private open() {
     this.saveError.set(null);
     const data = this.data();
-    if (data && data.failed === undefined) {
+    if (data && (data.failed === undefined || this.chapter())) {
       this.error.set(null);
       window.scrollTo?.({ top: 0 }); // from a chapter further down the list
       this.settle();

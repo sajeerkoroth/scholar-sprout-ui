@@ -217,12 +217,20 @@ describe('Exam chapter for a child (#66)', () => {
       http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
       http.expectOne('/api/v1/me/books').flush([BOOK, ENGLISH]);
       http.expectOne('/api/v1/me/books/MATHS').flush(maths, maths ? {} : { status: 500, statusText: 'Error' });
-      http.expectOne('/api/v1/me/books/ENGLISH').flush({ ...ENGLISH, chapters: [bookChapter(2)] });
+      http.expectOne('/api/v1/me/books/ENGLISH').flush({ ...ENGLISH, chapters: [bookChapter(2), bookChapter(3)] });
       http.expectOne('/api/v1/me/exam-seasons').flush({ examMode: false, seasons: [] });
       http.expectOne('/api/v1/me/missions').flush({ doneToday: false, chapters: [] });
       f.detectChanges();
       return f;
     };
+
+    it('opens another chapter without reading again while the other book cannot be read', () => {
+      TestBed.inject(WideScreen).on.set(true);
+      const f = start(null);
+      f.componentRef.setInput('code', 'NCERT.TB5.C03');
+      f.detectChanges();
+      expect(f.nativeElement.querySelector('h1').textContent).toBe('Book chapter 3');
+    });
 
     it.each([['', { ...BOOK, chapters: [bookChapter(1)] }], [', also when the Maths book cannot be read', null]])(
       'belongs to the English book%s', (_, maths) => {

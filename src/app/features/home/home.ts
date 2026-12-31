@@ -24,7 +24,7 @@ import { SpeechService } from '../../core/speech/speech.service';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
 
-/** Today's practice does not wait longer than this for the child's book, nor for the missions. */
+/** Today's practice does not wait longer than this for the missions; the books have a limit of their own. */
 const EXTRAS_WAIT_MS = 4000;
 
 /**
@@ -208,7 +208,7 @@ export class Home {
 
   /** So are the books: without them the child sees Home as it was before book mode. */
   private readBooks() {
-    return this.bookApi.allMine().pipe(map((mine) => mine.books), timeout(EXTRAS_WAIT_MS), catchError(() => of([])));
+    return this.bookApi.allMine().pipe(map((mine) => mine.books), catchError(() => of([])));
   }
 
   /** An installed app can stay open overnight: back on screen, "done for today" (quest or mission) is read again. */

@@ -438,6 +438,30 @@ describe('Home (S4 Today)', () => {
       expect(links(el)).toEqual(['/play/mix', '/my-book/english']);
     });
 
+    it('shows the book it has when another one does not answer (#171)', () => {
+      vi.useFakeTimers();
+      try {
+        const f = TestBed.createComponent(Home);
+        f.detectChanges();
+        http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+        http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+        http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+        const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
+        http.expectOne('/api/v1/me/books').flush([base, { ...base, subject: 'ENGLISH' }]);
+        http.expectOne('/api/v1/me/books/MATHS').flush({ ...base, chapters: [chapter(1)] });
+        http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
+        http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+        http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+        vi.advanceTimersByTime(4000);
+        expect(http.expectOne('/api/v1/me/books/ENGLISH').cancelled).toBe(true);
+        f.detectChanges();
+        http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+        expect(card(f.nativeElement)).toContain('Maths (Test Book)');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('reads the main card and the subjects aloud for Junior', () => {
       const speech = TestBed.inject(SpeechService);
       speech.available.set(true); // jsdom has no speech
