@@ -1410,7 +1410,7 @@ export interface components {
             /** @description In the right order; the client mixes them */
             items: components["schemas"]["MissionOrderItem"][];
         };
-        /** @description Add or take away with garlands of ten and loose ones (docs#154). Adding always ties 10 ones into one new ten, and taking away always opens one ten. The answer is never above 99 or below 0. */
+        /** @description Add or take away with egg boxes of ten and loose eggs, beside the written sum (docs#154; the kind keeps the name of its first picture, a garland). Adding makes at most one new ten, and taking away opens at most one. The answer is never above 99 or below 0. */
         MissionGarlandStep: {
             /** @enum {string} */
             kind: "garland";
@@ -1418,7 +1418,7 @@ export interface components {
             say: string;
             /** @description What the robot says when the child has done it */
             done: string;
-            /** @description Emoji of one thing on the garland */
+            /** @description Emoji of the thing counted; the web app draws eggs and does not show it */
             icon: string;
             /** @description The number to start from */
             start: number;
@@ -1426,6 +1426,11 @@ export interface components {
             op: "add" | "take";
             /** @description How many are added or taken away */
             change: number;
+            /**
+             * @description How much the pictures help when adding makes a ten: the child fills the box, the box fills itself, or numbers only (for taking away too), with the eggs on request. fill when missing
+             * @enum {string}
+             */
+            help?: "fill" | "watch" | "numbers";
         };
         /** @description Work out rows × of from a fact the child knows, by adding, doubling or taking away rows (docs#154). Rows are strips with no single squares to count. */
         MissionRowsStep: {

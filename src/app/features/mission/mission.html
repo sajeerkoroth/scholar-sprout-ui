@@ -44,7 +44,7 @@
                 @case ('measure') { <app-step-measure [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
                 @case ('pour') { <app-step-pour [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
                 @case ('order') { <app-step-order [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
-                @case ('garland') { <app-step-garland [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
+                @case ('garland') { <app-step-egg-box [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
                 @case ('rows') { <app-step-rows [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
                 @default {
                   @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
