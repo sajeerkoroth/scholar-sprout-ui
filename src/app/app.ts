@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { SignInAgainService } from './core/auth/sign-in-again.service';
 import { MenuService } from './core/menu/menu.service';
 import { Menu } from './features/menu/menu';
 
@@ -26,4 +27,8 @@ import { Menu } from './features/menu/menu';
 })
 export class App {
   protected readonly menu = inject(MenuService);
+
+  constructor() {
+    inject(SignInAgainService); // brings a parent back to the page that asked for the password
+  }
 }

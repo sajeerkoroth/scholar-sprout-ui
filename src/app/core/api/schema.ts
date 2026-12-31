@@ -32,9 +32,33 @@ export interface paths {
          * The signed-in child's points today and this week (STUDENT only)
          * @description Summed from the server's points ledger; clients never send points. Days and weeks are on Asia/Qatar
          *     time, from the server clock; the week starts on Sunday. today never exceeds dailyCap. thisWeek is
-         *     not cut at weeklyCap in M3: the weekly cap only limits what is paid (M5).
+         *     not cut at weeklyCap: the weekly cap only limits what is paid. reward (docs#158) is what this week's points are
+         *     worth so far, when the parent has set a reward; the Proof Round and the parent decide the final amount.
          */
         get: operations["getMyPoints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/reward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The signed-in child's Proof Round and last week's reward (STUDENT only)
+         * @description docs#159, docs#160. proof is there while a Proof Round is waiting for the child: from the Sunday after a week with a
+         *     reward and points, for three days (Asia/Qatar), until all its questions are answered. lastWeek is the week before
+         *     this one, once its Proof Round is over; it says what the child gets only after the parent approved it. Both are
+         *     absent when there is nothing to show. This week's points and what they are worth are in getMyPoints.
+         */
+        get: operations["getMyReward"];
         put?: never;
         post?: never;
         delete?: never;
@@ -561,6 +585,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/children/{childId}/rewards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A child's reward setting and weeks (PARENT only, own children only)
+         * @description docs#158. Weeks run Sunday to Saturday on Asia/Qatar time and are named by their Sunday. The newest 12 weeks that
+         *     had a reward set and points are listed, newest first; the current week is listed even with none. The app records
+         *     rewards and never moves money.
+         */
+        get: operations["getChildRewards"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/children/{childId}/rewards/setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set what a week can earn (PARENT only, own children only, after signing in again)
+         * @description docs#158. The first setting holds from the current week. A later one starts next week, so a week in progress keeps
+         *     its rules; until then it can be set again. Weeks already over never change.
+         *     MONEY pays weeklyBudget x payable points / 1000, rounded down to the currency's step. GIFT is earned when a week's
+         *     payable points reach giftPoints. NONE stops rewards.
+         */
+        put: operations["setChildReward"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/children/{childId}/rewards/weeks/{weekStart}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve or hold a finished week, or mark it as given (PARENT only, own children only, after signing in again)
+         * @description docs#159. APPROVED takes the amount (or gift) the rules give, or the parent's own in amount or giftApproved; HELD
+         *     keeps it back and can be approved later; GIVEN says an approved week was handed over, and is final. Sending the
+         *     same status again changes nothing, except that APPROVED may carry another amount.
+         *     The numbers the week was worked out with are kept with the decision.
+         */
+        put: operations["decideRewardWeek"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/children/{childId}/exam-mode": {
         parameters: {
             query?: never;
@@ -903,6 +995,13 @@ export interface paths {
          *     level and have no hidden check. A right answer raises the skill's mastery as a level 5 answer does; a wrong one
          *     changes nothing. Neither moves the working level, a review date or a Power-up. Points and caps are the usual ones, but
          *     the 3-wrong points lock is not: advanced answers neither count towards it nor are held back by it.
+         *
+         *     kind PROOF (docs#160): takes no code. The Proof Round of the week that just ended, open Sunday to Tuesday
+         *     (Asia/Qatar), one per week. Starting again goes on with the same questions (201, the same id). 10 questions for
+         *     Grades 0–3 and 15 for Grade 4 and up: fresh ones on what earned points that week, and up to two on older mastered
+         *     skills. No hints. Each question has a time limit (secondsLeft on the item); a later answer is graded but does not
+         *     count. Leaving does not stop the clock or change the open question. Answers earn no points; they do move mastery.
+         *     The share of right answers, compared with the week's practice, sets how much of the week's points is payable.
          *
          *     Adaptive difficulty (docs#14): each item is served at the child's working level for the skill (1–5,
          *     level 1 for a new skill), which carries over from session to session. Two correct answers in a row
@@ -1752,8 +1851,165 @@ export interface components {
             thisWeek: number;
             /** @description Most points a day can earn (200) */
             dailyCap: number;
-            /** @description Points that fill the weekly reward bar (1000); money and payout come in M5 */
+            /** @description Points that fill the weekly reward bar (1000); more points than this pay nothing */
             weeklyCap: number;
+            /** @description What this week's points are worth so far (docs#158); absent when the parent set no reward */
+            reward?: components["schemas"]["RewardValue"];
+        };
+        /** @enum {string} */
+        RewardKind: "NONE" | "MONEY" | "GIFT";
+        /** @description Money (amount, currency, weeklyBudget) or a gift (giftName, giftPoints, giftEarned). */
+        RewardValue: {
+            kind: components["schemas"]["RewardKind"];
+            amount?: number;
+            /**
+             * @description ISO 4217 code
+             * @example QAR
+             */
+            currency?: string;
+            /** @description What a full week pays */
+            weeklyBudget?: number;
+            /** @example A trip to the pool */
+            giftName?: string;
+            /** @description The payable points in one week that earn the gift */
+            giftPoints?: number;
+            giftEarned?: boolean;
+        };
+        MyReward: {
+            proof?: components["schemas"]["ProofRound"];
+            lastWeek?: components["schemas"]["MyRewardWeek"];
+        };
+        ProofRound: {
+            /**
+             * Format: date
+             * @description The week it checks
+             */
+            weekStart: string;
+            /**
+             * Format: date
+             * @description The last day it can be taken
+             */
+            lastDay: string;
+            /** @description About how many questions it has (exact once started) */
+            questions: number;
+            /** @description Questions answered so far; above 0 when the child can go on with it */
+            answered: number;
+            secondsPerQuestion: number;
+        };
+        MyRewardWeek: {
+            /** Format: date */
+            weekStart: string;
+            /**
+             * @description CHECKING until the parent has approved it; a week on hold also reads CHECKING
+             * @enum {string}
+             */
+            status: "CHECKING" | "APPROVED" | "GIVEN";
+            /** @description The points earned, at most the weekly cap */
+            points: number;
+            /** @description The points that count after the Proof Round */
+            payablePoints: number;
+            /** @description What the parent approved; absent while CHECKING */
+            reward?: components["schemas"]["RewardValue"];
+        };
+        ChildRewards: {
+            /** @description The one this week runs on; absent before the first */
+            setting?: components["schemas"]["RewardSetting"];
+            /** @description The one that starts next week, if the parent changed it */
+            nextSetting?: components["schemas"]["RewardSetting"];
+            weeks: components["schemas"]["RewardWeek"][];
+            currencies: components["schemas"]["RewardCurrency"][];
+            /** @description True when a change needs a fresh sign-in first (more than 5 minutes since the last one) */
+            signInAgain: boolean;
+        };
+        RewardCurrency: {
+            /** @example QAR */
+            code: string;
+            /**
+             * @description Amounts are rounded down to a multiple of this
+             * @example 1
+             */
+            step: number;
+        };
+        RewardSetting: {
+            /**
+             * Format: date
+             * @description The Sunday it starts
+             */
+            fromWeek: string;
+            kind: components["schemas"]["RewardKind"];
+            currency?: string;
+            weeklyBudget?: number;
+            giftName?: string;
+            giftPoints?: number;
+        };
+        RewardSettingInput: {
+            kind: components["schemas"]["RewardKind"];
+            /**
+             * @description MONEY only, required
+             * @example QAR
+             */
+            currency?: string;
+            /**
+             * @description MONEY only, required; a multiple of the currency's step
+             * @example 10
+             */
+            weeklyBudget?: number;
+            /** @description GIFT only, required */
+            giftName?: string;
+            /** @description GIFT only, required */
+            giftPoints?: number;
+        };
+        RewardWeek: {
+            /** Format: date */
+            weekStart: string;
+            /** Format: date */
+            weekEnd: string;
+            /**
+             * @description CURRENT: this week, so its numbers still change. PROOF_OPEN: over, and the child can still take the Proof Round.
+             *     WAITING: for the parent to approve or hold it. The others are the parent's decisions
+             * @enum {string}
+             */
+            status: "CURRENT" | "PROOF_OPEN" | "WAITING" | "HELD" | "APPROVED" | "GIVEN";
+            /** @description Points earned, before the weekly cap */
+            points: number;
+            weeklyCap: number;
+            proof: components["schemas"]["ProofResult"];
+            /** @description Points up to the weekly cap, times the factor, rounded down */
+            payablePoints: number;
+            /** @description What the rules give */
+            workedOut: components["schemas"]["RewardValue"];
+            /** @description What the parent approved, which may differ from workedOut; only on APPROVED and GIVEN */
+            approved?: components["schemas"]["RewardValue"];
+            /** Format: date-time */
+            givenAt?: string;
+        };
+        ProofResult: {
+            /**
+             * @description NOT_YET while the week runs; NOT_NEEDED when nothing that earned points can be asked; OPEN while the child
+             *     can take it; DONE when every question was answered; MISSED when its last day passed first (questions left
+             *     count as wrong)
+             * @enum {string}
+             */
+            status: "NOT_YET" | "NOT_NEEDED" | "OPEN" | "DONE" | "MISSED";
+            /**
+             * @description The share of right answers in the Proof Round divided by the share right without a hint in the week's practice,
+             *     from 0.5 to 1. 1 while it is not known yet, 0.5 when no question was answered
+             */
+            factor: number;
+            questions?: number;
+            /** @description Right answers given in time */
+            right?: number;
+            proofPercent?: number;
+            /** @description The week's practice, right without a hint */
+            practicePercent?: number;
+        };
+        RewardDecision: {
+            /** @enum {string} */
+            status: "HELD" | "APPROVED" | "GIVEN";
+            /** @description With APPROVED on a money week, to change the amount; at most the weekly budget */
+            amount?: number;
+            /** @description With APPROVED on a gift week, to change whether it is given */
+            giftApproved?: boolean;
         };
         MasteryOverview: {
             /** @description Sorted by skill code */
@@ -1907,10 +2163,11 @@ export interface components {
          *     EXAM is the day's exam quest while exam mode is on; it ends after itemCount answers (docs#64).
          *     MISSION is the quick check of a chapter mission; it ends after itemCount answers (docs#106).
          *     BOOK is practice on one chapter of the child's textbook; it ends after itemCount answers (docs#120).
+         *     PROOF is the week's Proof Round; it ends after itemCount answers (docs#160).
          * @default SKILL
          * @enum {string}
          */
-        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION" | "BOOK";
+        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION" | "BOOK" | "PROOF";
         /**
          * @description What an exam quest is for, set by the nearest exam when the quest was planned (docs#64)
          * @enum {string}
@@ -1972,7 +2229,7 @@ export interface components {
             /** @description Daily Mix, exam quest, mission and chapter practice only, the answers that complete it */
             itemCount?: number;
             /**
-             * @description Exam quest (docs#66) and placement (docs#138), the sessions that can be resumed: the answers given so far, 0
+             * @description Exam quest (docs#66), placement (docs#138) and Proof Round (docs#160), the sessions that can be resumed: the answers given so far, 0
              *     on a new one. getSessionAnswers has them. An item's slot is not this count, because stopping on an open item
              *     skips its slot.
              */
@@ -1994,6 +2251,8 @@ export interface components {
         ServedItem: {
             /** @description Position in the session; the attempt names it so a late answer cannot hit the next item */
             slot: number;
+            /** @description Proof Round only (docs#160), the time left to answer when the item was sent */
+            secondsLeft?: number;
             /** @enum {string} */
             type: "MCQ" | "NUMBER" | "DICTATION";
             skillCode: string;
@@ -2054,6 +2313,8 @@ export interface components {
             hintUsed: boolean;
             /** @description Points this answer earned, after every guardrail and the daily cap (see submitAttempt) */
             pointsAwarded: number;
+            /** @description Proof Round only (docs#160), true when the time was over, so a right answer does not count */
+            late?: boolean;
             feedback: components["schemas"]["Feedback"];
         };
         AnsweredItem: {
@@ -2094,6 +2355,13 @@ export interface components {
             rightNeeded?: number;
             /** @description Mission only (docs#156), true when all questions were answered and at least rightNeeded were right */
             passed?: boolean;
+            /** @description Proof Round only (docs#160), what it means for the week's points */
+            proof?: {
+                /** @description The week's points, at most the weekly cap */
+                points: number;
+                /** @description How many of them count */
+                payablePoints: number;
+            };
             /**
              * @description The Daily Mix bonus this session earned (30, cut by the daily cap); 0 for SKILL sessions, an
              *     incomplete Mix, or a Mix completed after the day's bonus was already earned. For an exam quest, the
@@ -2177,6 +2445,47 @@ export interface operations {
             };
             /** @description Caller is not a STUDENT */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyReward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What there is to show now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReward"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3394,6 +3703,183 @@ export interface operations {
             };
         };
     };
+    getChildRewards: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting and the weeks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildRewards"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    setChildReward: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardSettingInput"];
+            };
+        };
+        responses: {
+            /** @description The setting and the weeks, as getChildRewards gives them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChildRewards"];
+                };
+            };
+            /**
+             * @description A field the kind needs is missing or one it does not take was sent, the currency is not one of currencies, or
+             *     weeklyBudget is not a multiple of the currency's step
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Missing, expired or wrong-audience token; or the parent did not sign in within the last
+             *     5 minutes. WWW-Authenticate then says error="insufficient_user_authentication" (RFC 9470): sign in again
+             *     with prompt=login and repeat the call
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decideRewardWeek: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                childId: string;
+                /** @description The week's Sunday */
+                weekStart: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RewardDecision"];
+            };
+        };
+        responses: {
+            /** @description The week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RewardWeek"];
+                };
+            };
+            /**
+             * @description amount on a gift week, giftApproved on a money week, either with a status other than APPROVED, or an amount
+             *     above the weekly budget
+             */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description Missing, expired or wrong-audience token; or the parent did not sign in within the last
+             *     5 minutes. WWW-Authenticate then says error="insufficient_user_authentication" (RFC 9470): sign in again
+             *     with prompt=login and repeat the call
+             */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a PARENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such child for this parent, or no such week with points and a reward */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /**
+             * @description The week is not over, its Proof Round is still open, GIVEN on a week that is not approved, or a change to a
+             *     week already given
+             */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     setExamMode: {
         parameters: {
             query?: never;
@@ -4034,7 +4520,7 @@ export interface operations {
              * @description No child profile, or the skill is unknown, retired, above the child's grade or has no playable items
              *     (kind SKILL), or the child has no playable skill at all (kind DAILY_MIX), or the exam's chapters have
              *     none (kind EXAM), or the mission is unknown, retired, above the child's grade or has no playable question
-             *     (kind MISSION), or the chapter is not in a book the child follows, has no playable question, or with advanced
+             *     (kind MISSION), or there is no Proof Round to take now (kind PROOF), or the chapter is not in a book the child follows, has no playable question, or with advanced
              *     true has no advanced question (kind BOOK)
              */
             404: {
@@ -4043,7 +4529,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description kind DAILY_MIX while exam mode is on; kind EXAM while it is off, or when today's quest is already done */
+            /**
+             * @description kind DAILY_MIX while exam mode is on; kind EXAM while it is off, or when today's quest is already done;
+             *     kind PROOF when the week's Proof Round is already done
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4105,7 +4594,7 @@ export interface operations {
             };
             /**
              * @description The session is finished; or a Daily Mix while exam mode is on (paused: it goes on once exam mode is off);
-             *     or an exam quest when exam mode is off or its day is over; or chapter practice while the chapter is not in
+             *     or an exam quest when exam mode is off or its day is over; or a Proof Round after its last day; or chapter practice while the chapter is not in
              *     the content
              */
             409: {
@@ -4214,7 +4703,7 @@ export interface operations {
             /**
              * @description The session is finished, the slot is not the current unanswered item, the attemptId was
              *     already used for a different session or slot, or the item is no longer available (its content
-             *     changed; ask for the next item)
+             *     changed; ask for the next item), or a Proof Round's last day is over
              */
             409: {
                 headers: {
@@ -4265,7 +4754,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description The session is finished, has no unanswered item, or the item is no longer available */
+            /**
+             * @description The session is finished, has no unanswered item, or the item is no longer available; or it is a Proof Round,
+             *     which has no hints
+             */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -4315,7 +4807,10 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description A PLACEMENT session whose placement is still IN_PROGRESS; resume it with POST /placement */
+            /**
+             * @description A PLACEMENT session whose placement is still IN_PROGRESS; resume it with POST /placement. Or a Proof Round
+             *     with questions left; go on with it by starting it again
+             */
             409: {
                 headers: {
                     [name: string]: unknown;

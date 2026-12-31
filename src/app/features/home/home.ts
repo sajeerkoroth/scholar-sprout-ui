@@ -25,6 +25,7 @@ import { FindLink } from '../topic/find-link';
 import { LessonCard, nextLessonOf } from './lesson-card';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
+import { RewardCard } from '../reward/reward-card';
 
 /** Today's practice does not wait longer than this for the missions; the books have a limit of their own. */
 const EXTRAS_WAIT_MS = 4000;
@@ -37,6 +38,7 @@ const EXTRAS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
+ * above it, a waiting Proof Round or last week's reward (docs#159, docs#160);
  * below that, the way to the topic search (docs#190) and "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and for the topic
  * lessons of a subject (docs#181), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
@@ -46,7 +48,7 @@ const EXTRAS_WAIT_MS = 4000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, ReviewList, FindLink],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, ReviewList, FindLink, RewardCard],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },

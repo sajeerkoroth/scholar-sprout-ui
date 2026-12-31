@@ -12,6 +12,7 @@ const ICON: Record<Exclude<MenuKey, 'subject'> | 'logout', string> = {
   topics: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   book: 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14',
   exam: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',
+  rewards: 'M4 9h16v4H4zM6 13v7h12v-7M12 9v11M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5z',
   logout: 'M10 4H4v16h6M9 12h11M16 8l4 4-4 4',
 };
 

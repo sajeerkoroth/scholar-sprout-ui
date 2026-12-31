@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, booleanAttribute, computed, inject, input, OnInit } from '@angular/core';
 import { PointsService } from '../../core/api/points.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
+import { money } from '../reward/reward-text';
 import { Star } from '../stars/star';
 
 /** Junior's star bar: each star stands for an equal share of the weekly target. */
@@ -10,7 +11,7 @@ export const STARS = 10;
  * The points bar on top of every student screen (design doc S4): this week's points out of the weekly
  * target, both from `GET /me/points`. Junior sees a row of stars, Explorer a bar with numbers.
  * `compact` (question screens, docs#146) is one star and this week's number.
- * Points only until M5 (no money).
+ * With a reward set (docs#159) a line under it says what the points are worth so far, as the server works it out.
  */
 @Component({
   selector: 'app-points-bar',
@@ -37,6 +38,9 @@ export const STARS = 10;
             <span class="num" aria-hidden="true">{{ p.thisWeek }} / {{ p.weeklyCap }}</span>
           }
         </div>
+        @if (worth(); as w) {
+          <p class="worth">🎁 {{ w }}</p>
+        }
       }
     }
   `,
@@ -53,6 +57,7 @@ export const STARS = 10;
       border-radius: var(--ss-radius-full); background: var(--ss-sun); font-weight: 700; white-space: nowrap; }
     .pill app-star { margin-inline-end: 0.15rem; }
     .num { white-space: nowrap; }
+    .worth { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
   `,
 })
 export class PointsBar implements OnInit {
@@ -65,6 +70,11 @@ export class PointsBar implements OnInit {
   protected readonly percent = computed(() => {
     const p = this.points();
     return p && p.weeklyCap > 0 ? Math.min(100, (p.thisWeek / p.weeklyCap) * 100) : 0;
+  });
+  protected readonly worth = computed(() => {
+    const r = this.points()?.reward;
+    if (r?.kind === 'MONEY') return `${money(r.amount ?? 0, r.currency ?? '')} so far`;
+    return r?.kind === 'GIFT' ? (r.giftEarned ? `${r.giftName}: you reached it!` : `${r.giftName} at ${r.giftPoints} points`) : null;
   });
   /** One flag per star: lit once the week has reached that star's share of the target. */
   protected readonly stars = computed(() => {

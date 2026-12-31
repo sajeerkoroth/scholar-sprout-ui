@@ -4,6 +4,8 @@
 .top { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem;
   padding: calc(env(safe-area-inset-top) + 0.5rem) calc(env(safe-area-inset-right) + 1rem) 0.5rem
     calc(env(safe-area-inset-left) + 1rem); }
+/* A Proof Round's clock: as wide at every time, so nothing beside it moves. */
+.clock { margin: 0; min-inline-size: 5.5rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .stop { flex: none; color: var(--ss-slate); }
 .body { flex: 1; padding: 0.5rem calc(env(safe-area-inset-right) + 1rem) 1rem calc(env(safe-area-inset-left) + 1rem); }
 .hint, .note { margin: 0.75rem 0 0; padding: 0.75rem 1rem; border-radius: var(--ss-radius-md); font-size: 1.15rem;

@@ -12,7 +12,7 @@ import { GradeBandService } from '../band/grade-band.service';
 import { SUBJECT_LABEL, subjectOfPath, subjectPath, SUBJECTS } from '../subjects';
 
 /** What a route's `menu` says; `subject` stands for the subject on screen. */
-type PageKey = 'home' | 'subject' | 'topics' | 'book' | 'exam';
+type PageKey = 'home' | 'subject' | 'topics' | 'book' | 'exam' | 'rewards';
 export type MenuKey = PageKey | ExamSubjectName;
 
 export interface MenuItem {
@@ -69,7 +69,7 @@ export class MenuService {
 
   /** A parent is signed in; on a page only parents have, taken as true while the role is not known or could not be read. */
   private readonly isParent = computed(() => this.signedIn() && (this.role() === 'PARENT'
-    || (this.role() === null && ['book', 'exam'].includes(this.page() ?? ''))));
+    || (this.role() === null && ['book', 'exam', 'rewards'].includes(this.page() ?? ''))));
 
   readonly items = computed<MenuItem[]>(() => {
     const items = [HOME];
@@ -80,7 +80,8 @@ export class MenuService {
     const child = this.child();
     if (this.role() === 'PARENT' && child) {
       items.push({ key: 'book', label: 'School book', link: `/book/${encodeURIComponent(child)}` },
-        { key: 'exam', label: 'Exam prep', link: `/exam/${encodeURIComponent(child)}` });
+        { key: 'exam', label: 'Exam prep', link: `/exam/${encodeURIComponent(child)}` },
+        { key: 'rewards', label: 'Rewards', link: `/rewards/${encodeURIComponent(child)}` });
     }
     return items;
   });

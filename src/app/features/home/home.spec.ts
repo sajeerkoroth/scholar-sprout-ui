@@ -27,6 +27,7 @@ describe('Home (S4 Today)', () => {
     http = TestBed.inject(HttpTestingController);
   });
   afterEach(() => {
+    http.match('/api/v1/me/reward'); // the reward card's own read; reward-card.spec.ts tests it
     http.verify();
     delete document.documentElement.dataset['band'];
   });
