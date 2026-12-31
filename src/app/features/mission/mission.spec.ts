@@ -303,65 +303,160 @@ describe('Mission player (#107)', () => {
   };
   const sumCells = () => [...el().querySelectorAll('.sum tbody tr')].map((r) => [...r.children].map((c) => c.textContent?.trim()).join('|'));
 
-  it('garland, adding: ties 10 ones into a ten, the written sum follows, and mistakes get a way to think (#154)', () => {
-    open([{ kind: 'garland', say: 'Add.', done: '42 flowers!', icon: '🌼', start: 27, op: 'add', change: 15 }]);
-    expect(sumCells()).toEqual(['||', '|2|7', '+|1|5', '||']);
-    for (let i = 1; i <= 7; i++) tap(`Loose one ${i}`);
-    tap('Tie a ten');
-    expect(robot()).toBe('You have 7 on the string. A ten needs 10. How many more?');
-    for (let i = 8; i <= 11; i++) tap(`Loose one ${i}`);
-    expect(robot()).toContain('has 10 already');
-    tap('Tie a ten');
-    expect(sumCells()[0]).toBe('|1|');
-    expect(el().querySelectorAll('.string')).toHaveLength(4);
-    expect(el().querySelector('.things')?.getAttribute('aria-label')).not.toContain('4');
-    answer(32);
-    expect(robot()).toContain('32 forgets the new ten');
-    answer(41);
-    expect(robot()).toBe('4 tens make 40. Then add the 2 loose ones.');
-    expect(nextOpen()).toBe(false);
-    answer(42);
-    expect(robot()).toBe('42 flowers!');
-    expect(sumCells()[3]).toBe('|4|2');
-    expect(nextOpen()).toBe(true);
-  });
+  describe('egg box (#154)', () => {
+    type Sum = Extract<MissionStep, { kind: 'garland' }>;
+    const sum = (start: number, op: Sum['op'], change: number, help?: Sum['help']) =>
+      open([{ kind: 'garland', say: 'Go!', done: 'Well done!', icon: '🥚', start, op, change, help }]);
+    const eggs = (where: string) => el().querySelectorAll(`${where} .egg:not(.gone)`).length;
+    const boxes = () => el().querySelectorAll('.boxes .box:not(.gone)').length;
+    const egg = (i: number) => { el().querySelector<HTMLElement>(`[data-egg="${i}"]`)!.click(); f.detectChanges(); };
+    const wait = () => { vi.runAllTimers(); f.detectChanges(); };
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-  it('garland, taking away: too few loose ones lead to opening a ten (#154)', () => {
-    open([{ kind: 'garland', say: 'Take.', done: '27 left!', icon: '🌼', start: 42, op: 'take', change: 15 }]);
-    tap('Take 5 ones');
-    expect(robot()).toBe('We need to take 5, but only 2 are loose. Where can we get more?');
-    tap('Take 1 ten');
-    tap('Open a ten');
-    expect(robot()).toContain('12 loose ones');
-    expect(sumCells()[0]).toBe('|3|12');
-    tap('Take 5 ones');
-    answer(33);
-    expect(robot()).toContain('Look at the loose ones after you opened the ten');
-    answer(27);
-    expect(robot()).toBe('27 left!');
-    expect(nextOpen()).toBe(true);
-  });
+    it('adding: fills a box with 10 eggs, which becomes a ten and the small 1; mistakes get a way to think', () => {
+      sum(27, 'add', 15);
+      tap('No');
+      expect(robot()).toBe('Count 7 and 5 together. Can they fill a box of 10?');
+      tap('Yes');
+      for (let i = 0; i < 9; i++) egg(i);
+      egg(3); // out again
+      expect([eggs('.tray'), eggs('.group'), boxes()]).toEqual([8, 4, 3]);
+      egg(3);
+      egg(11);
+      expect(robot()).toBe('10 eggs! The box is full.');
+      egg(9); // too late to move
+      wait();
+      expect([eggs('.group'), boxes()]).toEqual([2, 4]);
+      expect(el().querySelector('.tray')).toBeNull();
+      expect(sumCells()).toEqual(['|1|', '|2|7', '+|1|5', '||']);
+      tap('1');
+      expect(robot()).toContain('The 1 is your new ten');
+      tap('2');
+      tap('3');
+      expect(robot()).toBe('Do not forget the small 1. It is a ten too!');
+      expect(nextOpen()).toBe(false);
+      tap('4');
+      expect(robot()).toBe('Well done!');
+      expect(sumCells()[3]).toBe('|4|2');
+      expect(nextOpen()).toBe(true);
+    });
 
-  it('garland: right ones but wrong tens is not sent back to the ones (#154)', () => {
-    open([{ kind: 'garland', say: 'Take.', done: '25 left!', icon: '🌼', start: 42, op: 'take', change: 17 }]);
-    tap('Open a ten');
-    tap('Take 7 ones');
-    tap('Take 1 ten');
-    answer(15);
-    expect(robot()).toBe('Not 15. Count the strings in tens first. Then count on the loose ones.');
-  });
+    it('adding two small numbers starts with the box, and all the ones may go', () => {
+      sum(7, 'add', 3);
+      expect(buttons().some((b) => b.textContent === 'Yes')).toBe(false);
+      for (let i = 0; i < 10; i++) egg(i);
+      wait();
+      expect(eggs('.group')).toBe(0);
+      tap('0');
+      tap('1');
+      expect(sumCells()[3]).toBe('|1|0');
+    });
 
-  it('garland: no tens to take, and none left (#154)', () => {
-    open([{ kind: 'garland', say: 'Take.', done: '3 left!', icon: '🌼', start: 12, op: 'take', change: 9 }]);
-    expect(buttons().some((b) => b.textContent?.includes('Take 0'))).toBe(false);
-    tap('Open a ten');
-    tap('Take 9 ones');
-    answer(13);
-    expect(robot()).toContain('forgets that you opened a ten');
-    answer(9);
-    expect(robot()).toBe('No tens are left. Count only the loose ones.');
-    answer(3);
-    expect(nextOpen()).toBe(true);
+    it('adding without a new ten', () => {
+      sum(23, 'add', 14);
+      for (let i = 0; i < 7; i++) egg(i);
+      expect(robot()).toContain('the box is not full');
+      tap('Yes');
+      expect(robot()).toContain('Do you get to 10?');
+      tap('No');
+      tap('7');
+      tap('4');
+      expect(robot()).toContain('no new ten this time');
+      tap('3');
+      expect(sumCells()).toEqual(['||', '|2|3', '+|1|4', '|3|7']);
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('the box fills itself, and the child places the new ten', () => {
+      sum(38, 'add', 24, 'watch');
+      expect(el().querySelector<HTMLButtonElement>('.egg')!.disabled).toBe(true);
+      tap('Yes');
+      wait();
+      expect([eggs('.group'), boxes()]).toEqual([2, 6]);
+      tap('Above the ones');
+      expect(robot()).toContain('That is the ones side');
+      tap('Above the tens');
+      expect(sumCells()[0]).toBe('|1|');
+      tap('2');
+      tap('6');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('numbers only: the eggs come after two mistakes, or when asked', () => {
+      sum(45, 'add', 37, 'numbers');
+      expect(el().querySelector('.farm')).toBeNull();
+      tap('Yes');
+      tap('Above the tens');
+      tap('5');
+      expect(el().querySelector('.farm')).toBeNull();
+      tap('6');
+      expect([eggs('.group'), boxes()]).toEqual([2, 8]);
+      tap('2');
+      tap('8');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('numbers only, taking away: the eggs show what is left', () => {
+      sum(52, 'take', 28, 'numbers');
+      tap('No');
+      expect(sumCells()[0]).toBe('|4|12');
+      tap('Show the eggs');
+      expect([eggs('.ones'), boxes()]).toEqual([4, 4]);
+      tap('4');
+      tap('Take 2 boxes');
+      tap('2');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('taking away: too few loose eggs lead to opening a box', () => {
+      sum(42, 'take', 15);
+      tap('Yes');
+      expect(robot()).toBe('Only 2 are loose, and we take 5. Is that enough?');
+      tap('No');
+      tap('Open box 4');
+      expect(robot()).toContain('12 loose eggs');
+      expect([eggs('.ones'), boxes()]).toEqual([12, 3]);
+      expect(sumCells()[0]).toBe('|3|12');
+      tap('Take 5 eggs');
+      expect(eggs('.ones')).toBe(7);
+      tap('3');
+      expect(robot()).toContain('Take 5 from 12');
+      tap('7');
+      tap('Take 1 box');
+      tap('3');
+      expect(robot()).toContain('forgets that you opened a ten');
+      tap('2');
+      expect(sumCells()[3]).toBe('|2|7');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('taking away: no tens to take, and none left', () => {
+      sum(12, 'take', 9);
+      tap('No');
+      tap('Open box 1');
+      tap('Take 9 eggs');
+      tap('3');
+      expect(sumCells()[3]).toBe('||3');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('taking away without opening a box', () => {
+      sum(47, 'take', 5);
+      tap('Yes');
+      tap('Take 5 eggs');
+      tap('2');
+      tap('4');
+      expect(sumCells()).toEqual(['||', '|4|7', '−||5', '|4|2']);
+    });
+
+    it('stops its timers when the child leaves', () => {
+      sum(8, 'add', 5);
+      for (let i = 0; i < 10; i++) egg(i);
+      const waiting = vi.getTimerCount();
+      f.destroy();
+      expect(vi.getTimerCount()).toBe(waiting - 3); // the lid, the slide and the new ten
+    });
   });
 
   it('rows: Help me clears a half-typed answer (#154)', () => {

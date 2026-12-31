@@ -12,7 +12,7 @@ import { spoken, thingScale } from './mission-text';
 import { StepBalance } from './step-balance';
 import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
-import { StepGarland } from './step-garland';
+import { StepEggBox } from './step-egg-box';
 import { StepJump } from './step-jump';
 import { StepMeasure } from './step-measure';
 import { StepOrder } from './step-order';
@@ -30,7 +30,7 @@ import { StepShade } from './step-shade';
 @Component({
   selector: 'app-mission',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepGarland, StepJump, StepMeasure, StepOrder, StepPour, StepRows, StepShade],
+  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepJump, StepMeasure, StepOrder, StepPour, StepRows, StepShade],
   templateUrl: './mission.html',
   styleUrls: ['../play/play.scss', './mission.scss'],
 })
