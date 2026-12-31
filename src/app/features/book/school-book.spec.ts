@@ -42,12 +42,14 @@ describe('School book for a parent (#119)', () => {
   });
   afterEach(() => http.verify());
 
-  const open = (books: object[] = [], kids: object[] = [{ id: 'kid-1', grade: 5 }]) => {
+  const open = (books: object[] = [], kids: object[] = [{ id: 'kid-1', grade: 5 }], english: object[] = []) => {
     f = TestBed.createComponent(SchoolBook);
     f.detectChanges();
     http.expectOne('/api/v1/children').flush(kids);
     if (kids.length) {
       http.expectOne('/api/v1/chapters?grade=5&subject=MATHS').flush(CHAPTERS);
+      http.expectOne('/api/v1/chapters?grade=5&subject=ENGLISH').flush(english);
+      http.expectOne('/api/v1/chapters?grade=5&subject=SCIENCE').flush([]);
       http.expectOne(BOOKS).flush(books);
     }
     f.detectChanges();
@@ -101,6 +103,7 @@ describe('School book for a parent (#119)', () => {
 
   it('says so when saving fails, and can save again', () => {
     open([SAVED]);
+    choose('ACME.AM5.C01');
     save();
     http.expectOne({ method: 'PUT', url: MATHS }).flush(null, { status: 503, statusText: 'Error' });
     f.detectChanges();
@@ -109,6 +112,47 @@ describe('School book for a parent (#119)', () => {
     save();
     http.expectOne({ method: 'PUT', url: MATHS }).flush(SAVED);
     http.expectOne({ method: 'PUT', url: `${MATHS}/current-chapter` }).flush(SAVED);
+  });
+
+  describe('with books in two subjects (#171)', () => {
+    const ENGLISH = [1, 2].map((n) => chapter('NCERT', 'Test Reader', 'NCERT.TR5', n));
+    const heads = () => [...el().querySelectorAll('h2')].map((h) => h.textContent!.trim());
+
+    it('leaves out a subject with no book in the app, and shows only Maths as before', () => {
+      open([SAVED]);
+      expect(heads()).toEqual(['Maths']);
+    });
+
+    it('saves only the subject that was changed', () => {
+      open([SAVED], undefined, ENGLISH);
+      expect(heads()).toEqual(['Maths', 'English']);
+      expect(radios().map((r) => r.checked)).toEqual([false, true, false, false, true]);
+      pick(3);
+      expect(radios().map((r) => r.checked)).toEqual([false, true, false, true, false]);
+      save();
+      const book = http.expectOne({ method: 'PUT', url: `${BOOKS}/ENGLISH` });
+      expect(book.request.body).toEqual({ publisher: 'NCERT', book: 'Test Reader' });
+      book.flush({});
+      http.expectOne({ method: 'PUT', url: `${BOOKS}/ENGLISH/current-chapter` }).flush({});
+      f.detectChanges();
+      expect(el().textContent).toContain('✓ Saved');
+    });
+
+    it('saves again only what failed', () => {
+      open([SAVED], undefined, ENGLISH);
+      pick(2);
+      pick(3);
+      save();
+      http.expectOne({ method: 'DELETE', url: MATHS }).flush(null);
+      http.expectOne({ method: 'PUT', url: `${BOOKS}/ENGLISH` }).flush(null, { status: 503, statusText: 'Error' });
+      f.detectChanges();
+      expect(el().textContent).not.toContain('✓ Saved');
+      save();
+      http.expectOne({ method: 'PUT', url: `${BOOKS}/ENGLISH` }).flush({});
+      http.expectOne({ method: 'PUT', url: `${BOOKS}/ENGLISH/current-chapter` }).flush({});
+      f.detectChanges();
+      expect(el().textContent).toContain('✓ Saved');
+    });
   });
 
   it('goes Home for a child of another family', () => {

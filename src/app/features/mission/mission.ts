@@ -7,6 +7,7 @@ import { switchMap } from 'rxjs';
 import { Mission, MissionService } from '../../core/api/mission.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
+import { subjectOfSkill, subjectPath } from '../../core/subjects';
 import { MissionPics } from './mission-pics';
 import { spoken, thingScale } from './mission-text';
 import { StepBalance } from './step-balance';
@@ -21,7 +22,7 @@ import { StepRows } from './step-rows';
 import { StepShade } from './step-shade';
 
 /**
- * Plays a chapter mission (docs#107), /mission/:code. The robot says one short thing for each step, read aloud to
+ * Plays a chapter mission (docs#107) or a topic lesson (docs#181), /mission/:code. The robot says one short thing for each step, read aloud to
  * Junior. The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
  * quick check, /play/mission/:mission, which the server grades. The points at the top
  * open any step played before, and the next one. A mission left part-way goes on at the next step, and one done before
@@ -150,7 +151,8 @@ export class MissionPage implements OnDestroy {
 
   protected stop() {
     const m = this.mission();
-    this.router.navigate(m ? ['/chapter', m.chapterCode] : ['/']);
+    const subject = m?.skillCode ? subjectOfSkill(m.skillCode) : undefined;
+    this.router.navigate(m?.chapterCode ? ['/chapter', m.chapterCode] : subject ? ['/lessons', subjectPath(subject)] : ['/']);
   }
 
   private markPlayed() {

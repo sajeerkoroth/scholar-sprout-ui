@@ -1,19 +1,32 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { forkJoin, map, Observable, of, switchMap } from 'rxjs';
+import { concat, defer, forkJoin, map, Observable, of, switchMap, tap } from 'rxjs';
 import { BookService } from '../../core/api/book.service';
 import { Chapter, ExamService, ExamSubjectName } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService } from '../../core/api/family.service';
-import { bookKey, booksOf, childLabel, failText } from '../exam/exam-text';
+import { SUBJECT_LABEL, SUBJECTS } from '../../core/subjects';
+import { Book, bookKey, booksOf, childLabel, failText } from '../exam/exam-text';
 
-/** Book mode starts with Maths (docs#119). */
-const SUBJECT: ExamSubjectName = 'MATHS';
 /** The choice "My book is not listed". */
 const NONE = '';
 
+/** The choices of one subject. */
+interface Row {
+  subject: ExamSubjectName;
+  all: Chapter[];
+  books: Book[];
+  /** Key of the picked book; empty when the school's book is not listed. */
+  book: string;
+  /** Code of the current chapter; empty when it is not set. */
+  chapter: string;
+  /** Changed since it was read or saved. Only these are saved, so a chapter the child has set since stays. */
+  changed: boolean;
+}
+
 /**
- * A parent says which textbook the child's school uses and which chapter the class is on (docs#119). With no book the
+ * A parent says for each subject which textbook the child's school uses and which chapter the class is on (docs#119, #171).
+ * A subject with no book, saved or in the app, is left out, except Maths. With no book the
  * child practises by skill, as before. Nothing the child has learned or earned depends on it.
  */
 @Component({
@@ -27,35 +40,40 @@ const NONE = '';
         <h1>School book</h1>
         <p class="muted">{{ childLabel(kid.grade) }}</p>
         <form (submit)="save($event)">
-          <h2>Maths</h2>
-          <fieldset [disabled]="saving()">
-            <legend>Which textbook does the school use?</legend>
-            <ul class="plain">
-              @for (b of books(); track b.key) {
-                <li class="pick">
-                  <label>
-                    <input type="radio" name="book" [value]="b.key" [checked]="book() === b.key" (change)="pick(b.key)" />
-                    <span>{{ b.name }}<br /><span class="muted small">{{ b.publisher }}</span></span>
-                  </label>
-                </li>
-              }
-              <li class="pick">
-                <label>
-                  <input type="radio" name="book" value="" [checked]="book() === ''" (change)="pick('')" />
-                  <span>My book is not listed<br /><span class="muted small">Practice by topic, as now</span></span>
+          @for (r of rows(); track r.subject) {
+            <section role="group" [attr.aria-labelledby]="'title-' + r.subject">
+              <h2 [id]="'title-' + r.subject">{{ subjectLabel[r.subject] }}</h2>
+              <fieldset [disabled]="saving()">
+                <legend>Which textbook does the school use?</legend>
+                <ul class="plain">
+                  @for (b of r.books; track b.key) {
+                    <li class="pick">
+                      <label>
+                        <input type="radio" [name]="'book-' + r.subject" [value]="b.key" [checked]="r.book === b.key"
+                               (change)="pick(r.subject, b.key)" />
+                        <span>{{ b.name }}<br /><span class="muted small">{{ b.publisher }}</span></span>
+                      </label>
+                    </li>
+                  }
+                  <li class="pick">
+                    <label>
+                      <input type="radio" [name]="'book-' + r.subject" value="" [checked]="r.book === ''" (change)="pick(r.subject, '')" />
+                      <span>My book is not listed<br /><span class="muted small">Practice by topic, as now</span></span>
+                    </label>
+                  </li>
+                </ul>
+              </fieldset>
+              @if (r.book) {
+                <label class="field">Which chapter is the class on?
+                  <select [name]="'chapter-' + r.subject" [disabled]="saving()" (change)="choose(r.subject, $event)">
+                    <option value="" [selected]="!r.chapter">Not sure yet</option>
+                    @for (c of chaptersOf(r); track c.code) {
+                      <option [value]="c.code" [selected]="r.chapter === c.code">{{ c.number }}. {{ c.title }}</option>
+                    }
+                  </select>
                 </label>
-              </li>
-            </ul>
-          </fieldset>
-          @if (book()) {
-            <label class="field">Which chapter is the class on?
-              <select name="chapter" [disabled]="saving()" (change)="choose($event)">
-                <option value="" [selected]="!chapter()">Not sure yet</option>
-                @for (c of chapters(); track c.code) {
-                  <option [value]="c.code" [selected]="chapter() === c.code">{{ c.number }}. {{ c.title }}</option>
-                }
-              </select>
-            </label>
+              }
+            </section>
           }
           <p class="muted">You can change the book at any time. Your child keeps all their progress and points.</p>
           <div class="save">
@@ -86,13 +104,8 @@ export class SchoolBook implements OnInit {
   protected readonly childId = inject(ActivatedRoute).snapshot.paramMap.get('childId')!;
   protected readonly childLabel = childLabel;
   protected readonly child = signal<ChildSummary | null>(null);
-  private readonly all = signal<Chapter[]>([]);
-  protected readonly books = computed(() => booksOf(this.all()));
-  /** Key of the picked book; empty when the school's book is not listed. */
-  protected readonly book = signal(NONE);
-  protected readonly chapters = computed(() => this.all().filter((c) => bookKey(c) === this.book()));
-  /** Code of the current chapter; empty when it is not set. */
-  protected readonly chapter = signal('');
+  protected readonly rows = signal<Row[]>([]);
+  protected readonly subjectLabel = SUBJECT_LABEL;
   protected readonly saving = signal(false);
   protected readonly saved = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -106,7 +119,8 @@ export class SchoolBook implements OnInit {
     this.family.listMyChildren().pipe(
       map((kids) => kids.find((k) => k.id === this.childId) ?? null),
       switchMap((kid) => kid
-        ? forkJoin({ kid: of(kid), chapters: this.exams.listChapters(kid.grade, SUBJECT), books: this.api.ofChild(kid.id) })
+        ? forkJoin({ kid: of(kid), books: this.api.ofChild(kid.id),
+            chapters: forkJoin(SUBJECTS.map((s) => this.exams.listChapters(kid.grade, s))) })
         : of(null)),
       takeUntilDestroyed(this.destroyRef),
     ).subscribe({
@@ -115,42 +129,45 @@ export class SchoolBook implements OnInit {
           this.router.navigateByUrl('/');
           return;
         }
-        const now = r.books.find((b) => b.subject === SUBJECT);
-        this.all.set(r.chapters);
-        this.book.set(now ? bookKey(now) : NONE);
-        this.chapter.set(now?.currentChapter?.code ?? '');
+        this.rows.set(SUBJECTS.map((subject, i) => {
+          const now = r.books.find((b) => b.subject === subject);
+          return {
+            subject, all: r.chapters[i], books: booksOf(r.chapters[i]), book: now ? bookKey(now) : NONE,
+            chapter: now?.currentChapter?.code ?? '', changed: false,
+          };
+        }).filter((row) => row.books.length || row.book || row.subject === 'MATHS'));
         this.child.set(r.kid);
       },
       error: (e) => this.fail(e.status),
     });
   }
 
+  protected chaptersOf(row: Row) {
+    return row.all.filter((c) => bookKey(c) === row.book);
+  }
+
   /** Each book has its own chapters, so the chapter is picked again. */
-  protected pick(key: string) {
-    this.book.set(key);
-    this.chapter.set('');
+  protected pick(subject: ExamSubjectName, book: string) {
+    this.change(subject, { book, chapter: '', changed: true });
     this.saved.set(false);
   }
 
-  protected choose(event: Event) {
-    this.chapter.set((event.target as HTMLSelectElement).value);
+  protected choose(subject: ExamSubjectName, event: Event) {
+    this.change(subject, { chapter: (event.target as HTMLSelectElement).value, changed: true });
     this.saved.set(false);
   }
 
   protected save(event: Event) {
     event.preventDefault();
     if (this.saving()) return;
-    const book = this.books().find((b) => b.key === this.book());
-    // Saving again after only the first call worked repeats it, which changes nothing.
-    const calls: Observable<unknown> = book
-      ? this.api.set(this.childId, SUBJECT, { publisher: book.publisher, book: book.name }).pipe(
-          switchMap(() => this.api.setChapter(this.childId, SUBJECT, this.chapter() || undefined)))
-      : this.api.clear(this.childId, SUBJECT);
+    // One subject after the other. When one fails, saving again starts with it: those before it are saved.
+    const calls = this.rows().filter((r) => r.changed).map((r) => defer(() => this.saveRow(r)).pipe(
+      tap({ complete: () => this.change(r.subject, { changed: false }) })));
     this.saving.set(true);
     this.saved.set(false);
     this.error.set(null);
-    calls.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
+    concat(...calls).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      complete: () => {
         this.saving.set(false);
         this.saved.set(true);
       },
@@ -159,6 +176,18 @@ export class SchoolBook implements OnInit {
         this.fail(e.status);
       },
     });
+  }
+
+  private saveRow(r: Row): Observable<unknown> {
+    const book = r.books.find((b) => b.key === r.book);
+    return book
+      ? this.api.set(this.childId, r.subject, { publisher: book.publisher, book: book.name }).pipe(
+          switchMap(() => this.api.setChapter(this.childId, r.subject, r.chapter || undefined)))
+      : this.api.clear(this.childId, r.subject);
+  }
+
+  private change(subject: ExamSubjectName, to: Partial<Row>) {
+    this.rows.update((rows) => rows.map((r) => (r.subject === subject ? { ...r, ...to } : r)));
   }
 
   private fail(status: number) {

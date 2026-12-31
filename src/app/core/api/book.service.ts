@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { map, of, switchMap } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, switchMap, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
+import { SUBJECTS } from '../subjects';
 import { ExamSubjectName } from './exam.service';
 import { components } from './schema';
 
@@ -11,8 +12,11 @@ export type BookProgress = components['schemas']['BookProgress'];
 export type ChildBookInput = components['schemas']['ChildBookInput'];
 export type CurrentChapterInput = components['schemas']['CurrentChapterInput'];
 
-/** Book mode starts with Maths. */
-const MY_SUBJECT: ExamSubjectName = 'MATHS';
+/** A page that shows more than the books does not wait longer than this for the list of them, nor then for one book. */
+const BOOK_WAIT_MS = 4000;
+
+/** The child's books that could be read, and the status of one that could not. */
+export interface MyBooks { books: BookProgress[]; failed?: number }
 
 /** The school textbook a child follows in a subject (docs#118): as the parent sets it and as the child sees it. */
 @Injectable({ providedIn: 'root' })
@@ -20,20 +24,29 @@ export class BookService {
   private readonly http = inject(HttpClient);
   private readonly me = `${environment.apiBaseUrl}/me/books`;
 
-  /** STUDENT: their Maths book with the progress of every chapter (docs#120), or null when they follow none. */
-  mine() {
-    return this.http.get<ChildBook[]>(this.me).pipe(switchMap((books) => books.some((b) => b.subject === MY_SUBJECT)
-      ? this.http.get<BookProgress>(`${this.me}/${MY_SUBJECT}`) : of(null)));
+  /** STUDENT: their book in a subject with the progress of every chapter (docs#120), or null when they follow none. */
+  mine(subject: ExamSubjectName) {
+    return this.mySubjects().pipe(switchMap((subjects) => (subjects.includes(subject) ? this.progress(subject) : of(null))));
   }
 
-  /** STUDENT: whether they follow a Maths book, without reading it. */
-  hasMine() {
-    return this.http.get<ChildBook[]>(this.me).pipe(map((books) => books.some((b) => b.subject === MY_SUBJECT)));
+  /** STUDENT: their books in every subject (docs#171). One that cannot be read, or not in time, does not hide the others. */
+  allMine(): Observable<MyBooks> {
+    return this.mySubjects().pipe(timeout(BOOK_WAIT_MS), switchMap((subjects) => (subjects.length
+      ? forkJoin(subjects.map((s) => this.progress(s).pipe(timeout(BOOK_WAIT_MS), catchError((e: { status?: number }) => of(e.status ?? 0)))))
+      : of([]))), map((read) => ({
+      books: read.filter((b) => typeof b !== 'number'),
+      failed: read.find((b) => typeof b === 'number'),
+    })));
+  }
+
+  /** STUDENT: the subjects they follow a book in, without reading the books. */
+  mySubjects() {
+    return this.http.get<ChildBook[]>(this.me).pipe(map((books) => SUBJECTS.filter((s) => books.some((b) => b.subject === s))));
   }
 
   /** STUDENT: "We're on this chapter". */
-  setMyChapter(chapterCode: string) {
-    return this.http.put<ChildBook>(`${this.me}/${MY_SUBJECT}/current-chapter`,
+  setMyChapter(subject: ExamSubjectName, chapterCode: string) {
+    return this.http.put<ChildBook>(`${this.me}/${subject}/current-chapter`,
       { chapterCode } satisfies CurrentChapterInput);
   }
 
@@ -56,6 +69,10 @@ export class BookService {
   setChapter(childId: string, subject: ExamSubjectName, chapterCode?: string) {
     return this.http.put<ChildBook>(`${this.child(childId)}/${subject}/current-chapter`,
       { chapterCode } satisfies CurrentChapterInput);
+  }
+
+  private progress(subject: ExamSubjectName) {
+    return this.http.get<BookProgress>(`${this.me}/${subject}`);
   }
 
   private child(childId: string) {
