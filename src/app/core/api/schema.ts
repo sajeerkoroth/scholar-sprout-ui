@@ -1741,7 +1741,10 @@ export interface components {
             type: "MCQ" | "NUMBER" | "FILL_BLANK" | "DICTATION";
             difficulty: number;
             stem: components["schemas"]["ItemStem"];
-            /** @description The type-specific body exactly as released (options, answers, error tags) */
+            /**
+             * @description The type-specific body as released (options, answers, error tags), except that an option's picture is a
+             *     MediaRef
+             */
             body: {
                 [key: string]: unknown;
             };
@@ -1918,6 +1921,11 @@ export interface components {
             speak?: string | null;
             /** @description MCQ only, in display order */
             options?: components["schemas"]["ServedOption"][];
+            /**
+             * @description True on a written question whose answers may be read aloud with it (docs#184), so a child can answer by
+             *     listening. Absent where reading the answers is the task, and on generated questions.
+             */
+            readOptions?: boolean;
             /** @description NUMBER only, when the answer has a unit */
             unit?: string | null;
             /**
@@ -1937,7 +1945,9 @@ export interface components {
         ServedOption: {
             /** @description Send this as the attempt's response */
             id: string;
+            /** @description Empty when the picture is the whole answer (docs#184); its alt text then says what it shows */
             text: string;
+            media?: components["schemas"]["MediaRef"];
         };
         AttemptRequest: {
             /**
@@ -1973,8 +1983,13 @@ export interface components {
             hint: string;
             /** @description Shown after the answer; explains the right answer */
             explanation: string;
-            /** @description The right answer as text, shown only after the child has answered */
+            /**
+             * @description The right answer as text, shown only after the child has answered; the alt text when it is a picture
+             *     without words
+             */
             correctAnswer?: string;
+            /** @description The picture of the right answer, when it has one (docs#184) */
+            correctMedia?: components["schemas"]["MediaRef"];
         };
         Hint: {
             slot: number;
