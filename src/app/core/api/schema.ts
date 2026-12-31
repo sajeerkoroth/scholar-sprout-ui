@@ -604,6 +604,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pictures that need a credit, for the app's credits page
+         * @description docs#182. Public, like the pictures themselves. Pictures made for ScholarSprout and those free of any condition
+         *     are not listed.
+         */
+        get: operations["getPictureCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/{sha256}": {
         parameters: {
             query?: never;
@@ -1460,7 +1481,7 @@ export interface components {
             icon: string;
             text: string;
         };
-        MissionPicture: components["schemas"]["MissionBarPicture"] | components["schemas"]["MissionIconsPicture"] | components["schemas"]["MissionStackPicture"];
+        MissionPicture: components["schemas"]["MissionBarPicture"] | components["schemas"]["MissionIconsPicture"] | components["schemas"]["MissionStackPicture"] | components["schemas"]["MissionImagePicture"];
         MissionBarPicture: {
             /** @enum {string} */
             type: "bar";
@@ -1482,6 +1503,17 @@ export interface components {
             count: number;
             /** @description Shown under the picture */
             label?: string;
+        };
+        /** @description A drawing or photo from the media repo (docs#182). It keeps still; the app changes between pictures. */
+        MissionImagePicture: {
+            /** @enum {string} */
+            type: "image";
+            /** @description Relative URL of the image, /api/v1/media/{sha256} */
+            url: string;
+            /** @description Alt text from the media repo */
+            alt: string;
+            /** @description A short sentence under the picture, where it would mislead without one */
+            caption?: string;
         };
         MissionStackPicture: {
             /** @enum {string} */
@@ -1624,6 +1656,19 @@ export interface components {
             /** @enum {string} */
             kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN" | "RULER" | "SQUARE_GRID" | "FRACTION_WALL" | "BAR_GRAPH" | "TURN" | "CLOCK_TURN" | "ANGLE" | "GLYPHS" | "DESIGN" | "STREET_MAP" | "KEY_MAP" | "METRO_MAP" | "NUMBERED_GRID" | "POLYGON" | "TILING" | "SHAPE_PIECES" | "CIRCLE" | "WEAVE" | "CUBE_NET" | "CUBES";
             diagram: components["schemas"]["Diagram"];
+        };
+        PictureCredit: {
+            /** @description Relative URL of the image, /api/v1/media/{sha256} */
+            url: string;
+            alt: string;
+            /** @description The credit line as the source asks for it */
+            credit: string;
+            /** @example CC BY 4.0 */
+            licence: string;
+            /** @description The page the picture came from */
+            sourceUrl?: string;
+            /** @description What was changed, e.g. cropped; absent when nothing was */
+            changes?: string;
         };
         MediaRef: {
             /** @description Relative URL of the image, /api/v1/media/{sha256} */
@@ -3282,6 +3327,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getPictureCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per picture, in the order of their credit lines; empty when none needs a credit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCredit"][];
+                };
             };
         };
     };

@@ -1,11 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MissionPicture } from '../../core/api/mission.service';
+import { MediaUrlPipe } from '../../core/api/media-url';
 import { range } from './mission-text';
 
-/** The pictures of a mission step, drawn by the app: fraction bars, rows of icons and block towers. */
+/** The pictures of a mission step, drawn by the app (fraction bars, rows of icons, block towers) or from the media repo (docs#182). */
 @Component({
   selector: 'app-mission-pics',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [MediaUrlPipe],
   template: `
     <div class="pics" [style.--most]="mostIcons()">
       @for (p of pics(); track $index) {
@@ -33,9 +35,12 @@ import { range } from './mission-text';
                 }
               </div>
             }
+            @case ('image') {
+              <img [src]="p.url | mediaUrl" [alt]="p.alt" />
+            }
           }
-          @if (p.label) {
-            <figcaption>{{ p.label }}</figcaption>
+          @if (p.type === 'image' ? p.caption : p.label; as words) {
+            <figcaption>{{ words }}</figcaption>
           }
         </figure>
       }
@@ -47,6 +52,10 @@ import { range } from './mission-text';
     figure { margin: 0; }
     .bar, .icons { flex: 1 1 100%; }
     figcaption { font-weight: 600; margin-block-start: 0.2rem; }
+    /* The place is kept while a picture loads, so the buttons below do not move. */
+    .image { flex: 1 1 6rem; max-inline-size: 26rem; }
+    img { display: block; inline-size: 100%; block-size: clamp(8rem, 24vh, 18rem); object-fit: contain; }
+    .image figcaption { font-weight: 400; text-align: center; }
     .stack figcaption { text-align: center; }
     .whole { display: flex; box-sizing: border-box; block-size: 2.75rem; border: 2px solid var(--ss-ink);
       border-radius: 0.4rem; overflow: hidden; background: #fff; }

@@ -22,6 +22,14 @@ export function thingScale(step: MissionStep, steps: MissionStep[]) {
   return size(step) / Math.max(size(step), ...same.map(size));
 }
 
+/** The captions of the pictures on screen, to be heard after the robot's words: the step's own, or those of the reply just given. */
+export function captionsOf(step: MissionStep | undefined, says: string) {
+  if (!step) return '';
+  const option = 'options' in step ? step.options.find((o) => o.reply === says) : undefined;
+  const pics = option?.pics ?? ('pics' in step ? step.pics : 'match' in step && step.match ? [step.match] : undefined) ?? [];
+  return pics.flatMap((p) => (p.type === 'image' && p.caption ? [p.caption] : [])).join(' ');
+}
+
 /** The items mixed up, never already in the right order. */
 export function mixed<T>(items: T[]): T[] {
   const out = [...items];

@@ -9,7 +9,7 @@ import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { subjectOfSkill, subjectPath } from '../../core/subjects';
 import { MissionPics } from './mission-pics';
-import { spoken, thingScale } from './mission-text';
+import { captionsOf, spoken, thingScale } from './mission-text';
 import { StepBalance } from './step-balance';
 import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
@@ -125,7 +125,8 @@ export class MissionPage implements OnDestroy {
   }
 
   protected readAloud() {
-    this.speech.speak(spoken(this.says()));
+    const says = this.says();
+    this.speech.speak(spoken(`${says} ${captionsOf(this.view()?.step, says)}`.trim()));
   }
 
   /** `choose` has said its reply already; the others end with their "done" words. */

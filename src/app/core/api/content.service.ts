@@ -7,10 +7,16 @@ import { components } from './schema';
 export type ItemSummary = components['schemas']['ItemSummary'];
 export type ItemPreview = components['schemas']['ItemPreview'];
 export type DiagramSample = components['schemas']['DiagramSample'];
+export type PictureCredit = components['schemas']['PictureCredit'];
 
 @Injectable({ providedIn: 'root' })
 export class ContentService {
   private readonly http = inject(HttpClient);
+
+  /** Everyone: the pictures that need a credit (docs#182). */
+  pictureCredits() {
+    return this.http.get<PictureCredit[]>(`${environment.apiBaseUrl}/media/credits`);
+  }
 
   /** ADMIN: static items of the active content pack. */
   listItems() {
