@@ -20,6 +20,7 @@ describe('ItemPreviewView', () => {
         options: [
           { text: '42', correct: true },
           { text: '48', correct: false, errorTag: 'OFF_BY_ONE_GROUP' },
+          { media: { url: '/api/v1/media/def', alt: 'A drawing.' }, correct: false, errorTag: 'UNCLASSIFIED' },
         ],
       },
       hint: 'Count one row.',
@@ -31,6 +32,7 @@ describe('ItemPreviewView', () => {
     expect(img.getAttribute('src')).toBe(`${environment.apiBaseUrl}/media/abc`);
     expect(img.getAttribute('alt')).toBe('Dots in 6 rows of 7.');
     expect(el.querySelector('li.correct')?.textContent).toContain('42');
+    expect(el.querySelector('li img')?.getAttribute('alt')).toBe('A drawing.');
     expect(el.textContent).toContain('OFF_BY_ONE_GROUP');
   });
 });

@@ -541,6 +541,67 @@ describe('Play (S7–S9)', () => {
         'Daily Mix done! 33 points, including a 30-point Daily Mix bonus. 3 questions done, 1 right.');
     });
 
+    /** Written questions of a lesson (docs#184): every answer has a picture, one here has no words. */
+    const pictures: ServedItem = {
+      slot: 0, type: 'MCQ', skillCode: 'S.DISC.MATERIALS', difficulty: 1, stem: { text: 'Which hat keeps the rain out?' },
+      readOptions: true,
+      options: [
+        { id: '2', text: 'Wool', media: { url: '/api/v1/media/wool', alt: 'A woolly hat.', mime: 'image/svg+xml' } },
+        { id: '0', text: '', media: { url: '/api/v1/media/plastic', alt: 'A shiny yellow hat.', mime: 'image/svg+xml' } },
+      ],
+    };
+
+    it('Junior can answer with pictures by listening only (docs#184)', () => {
+      grade(GRADE_2);
+      http.expectOne(API).flush({ ...mix, item: pictures });
+      f.detectChanges();
+      expect(speech.spoken).toEqual(['Which hat keeps the rain out? Wool. A shiny yellow hat.']);
+      const images = [...el().querySelectorAll<HTMLImageElement>('.choice img')];
+      expect(images.map((i) => [i.getAttribute('src'), i.alt])).toEqual([
+        ['/api/v1/media/wool', 'A woolly hat.'], ['/api/v1/media/plastic', 'A shiny yellow hat.']]);
+      images[1].closest('button')!.click();
+      expect(speech.spoken.at(-1)).toBe('A shiny yellow hat.');
+      tap('Wool');
+      expect(speech.spoken.at(-1)).toBe('Wool');
+      tap('Check');
+      const sent = http.expectOne(`${API}/${SID}/attempts`);
+      expect(sent.request.body).toMatchObject({ response: '2' });
+      sent.flush({ ...result(0, false, 0), feedback: { hint: 'Water runs off plastic.', explanation: 'Plastic keeps water out.',
+        correctAnswer: 'A shiny yellow hat.', correctMedia: pictures.options![1].media } });
+      f.detectChanges();
+      expect(speech.spoken.at(-1)).toBe('Water runs off plastic.');
+      expect(el().querySelector('.panel img')).toBeNull(); // the answer waits for Why?
+      tap('Why?');
+      expect(speech.spoken.at(-1)).toBe('Plastic keeps water out.');
+      expect(el().querySelector('.panel img')?.getAttribute('alt')).toBe('A shiny yellow hat.');
+      expect(el().querySelector('.panel')?.textContent).toMatch(/The answer is\s+this one:/);
+      tap('Next');
+      http.expectOne(`${API}/${SID}/next`).flush({ ...mcq, slot: 1 });
+      f.detectChanges();
+      el().querySelector<HTMLButtonElement>('.dots button')!.click(); // look back
+      f.detectChanges();
+      expect([...el().querySelectorAll<HTMLImageElement>('.panel img')].map((i) => i.alt)).toEqual([
+        'A woolly hat.', 'A shiny yellow hat.']);
+    });
+
+    it('answers are read aloud only where the server allows it', () => {
+      grade(GRADE_2);
+      http.expectOne(API).flush({ ...mix, item: { ...pictures, readOptions: undefined } });
+      f.detectChanges();
+      tap('Wool');
+      expect(speech.spoken).toEqual(['Which hat keeps the rain out?']);
+    });
+
+    it('Explorer hears the answers only from the Read aloud button', () => {
+      grade(GRADE_5);
+      http.expectOne(API).flush({ ...mix, item: pictures });
+      f.detectChanges();
+      tap('Wool');
+      expect(speech.spoken).toEqual([]);
+      tap('🔊 Read aloud');
+      expect(speech.spoken).toEqual(['Which hat keeps the rain out? Wool. A shiny yellow hat.']);
+    });
+
     it('Explorer (Grade 5): reads only dictation aloud and offers a typing field', () => {
       grade(GRADE_5);
       expect(band()).toBe('explorer');

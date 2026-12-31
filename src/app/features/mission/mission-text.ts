@@ -1,4 +1,4 @@
-import { MissionStep } from '../../core/api/mission.service';
+import { MissionPicture, MissionStep } from '../../core/api/mission.service';
 
 /** Text as it should be heard: a voice may read "5/10" as a date, and signs not at all. */
 export function spoken(text: string) {
@@ -20,6 +20,38 @@ export function thingScale(step: MissionStep, steps: MissionStep[]) {
   const unit = (s: MissionStep) => (s.kind === 'measure' || s.kind === 'pour' ? s.unitName : null);
   const same = steps.filter((s) => s.kind === step.kind && unit(s) === unit(step));
   return size(step) / Math.max(size(step), ...same.map(size));
+}
+
+/** What an activity makes the robot say, with the pictures shown for it: their captions are heard, not written twice. */
+export interface Said {
+  say: string;
+  pics?: MissionPicture[];
+}
+
+/** The child's own guess in this lesson (docs#183). */
+export interface Guess {
+  id: string;
+  text: string;
+}
+
+/** Captions to be heard after the robot's words. */
+export function captionsOf(pics: MissionPicture[] = []) {
+  return pics.flatMap((p) => (p.type === 'image' && p.caption ? [p.caption] : [])).join(' ');
+}
+
+/** What is on screen when a step opens, for a child who cannot read it: captions, the first thing to sort, the card for home. */
+export function alsoOnScreen(step: MissionStep | undefined): string {
+  switch (step?.kind) {
+    case 'story':
+    case 'choose': return captionsOf(step.pics);
+    case 'recap': return [captionsOf(step.pics), ...(step.home ? ['Try it at home.', ...step.home.todo] : [])].join(' ').trim();
+    case 'shade': return captionsOf(step.match ? [step.match] : []);
+    case 'watch': return captionsOf([step.frames[0]]);
+    case 'try': return captionsOf(step.start ? [step.start] : []);
+    case 'why': return captionsOf([step.frames[0].pic]);
+    case 'sort': return `${step.things[0].text}.`;
+    default: return '';
+  }
 }
 
 /** The items mixed up, never already in the right order. */

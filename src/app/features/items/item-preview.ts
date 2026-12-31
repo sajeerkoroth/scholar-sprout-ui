@@ -3,7 +3,8 @@ import { ItemPreview } from '../../core/api/content.service';
 import { MediaUrlPipe } from '../../core/api/media-url';
 
 interface Option {
-  text: string;
+  text?: string;
+  media?: { url: string; alt: string };
   correct: boolean;
   errorTag?: string;
 }
@@ -27,9 +28,14 @@ interface Option {
       }
       @if (options().length) {
         <ul>
-          @for (o of options(); track o.text) {
+          @for (o of options(); track $index) {
             <li [class.correct]="o.correct">
-              <span>{{ o.text }}</span>
+              <span>
+                @if (o.media; as m) {
+                  <img [src]="m.url | mediaUrl" [alt]="m.alt" />
+                }
+                {{ o.text }}
+              </span>
               <span class="tag">{{ o.correct ? '✓ correct' : o.errorTag }}</span>
             </li>
           }

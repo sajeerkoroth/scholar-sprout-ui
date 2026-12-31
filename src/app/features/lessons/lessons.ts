@@ -33,6 +33,7 @@ import { MissionPath } from '../mission/mission-path';
         } @empty {
           <p>No lessons yet. Come back soon!</p>
         }
+        <a class="back" routerLink="/credits">Who made the pictures?</a>
       } @else if (error()) {
         <p class="error" role="alert">{{ error() }}</p>
         <button type="button" (click)="load()">Try again</button>

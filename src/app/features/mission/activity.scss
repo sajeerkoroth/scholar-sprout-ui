@@ -4,3 +4,14 @@
 .count.soft { font-weight: 400; font-size: 1.1rem; }
 .go { display: flex; gap: 0.75rem; }
 .go .tap { flex: 1; font-size: 1.2rem; }
+
+/* Picture buttons (docs#183): the picture above, its words below, and a tick once done. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(7rem, 45%), 1fr)); gap: 0.75rem; --pic-size: clamp(4.5rem, 12vh, 8rem); }
+.tiles.small { grid-template-columns: repeat(auto-fill, minmax(min(5.5rem, 30%), 1fr)); gap: 0.5rem; --pic-size: 3.5rem; }
+.tiles.small .tile { padding: 0.4rem 0.15rem; font-size: 0.95rem; }
+.tile { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.35rem; padding: 0.5rem;
+  min-inline-size: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.tile app-mission-pics { inline-size: 100%; margin-block: auto; }
+.tile.picked { border-color: var(--ss-blue); background: var(--ss-blue-soft); }
+.tick { position: absolute; inset-block-start: 0.25rem; inset-inline-end: 0.25rem; display: grid; place-items: center; inline-size: 1.5rem;
+  block-size: 1.5rem; border-radius: 50%; background: var(--ss-green); color: #fff; font-size: 0.95rem; line-height: 1; }

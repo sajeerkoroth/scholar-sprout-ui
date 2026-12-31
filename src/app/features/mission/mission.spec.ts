@@ -171,6 +171,23 @@ describe('Mission player (#107)', () => {
     expect(go[0][0]).toEqual(['/chapter', 'NCERT.TB5.C01']);
   });
 
+  it('shows a picture with its alt text and caption, and reads the caption after the words (#182)', () => {
+    const image = (n: number, caption?: string) => ({ type: 'image' as const, url: `/api/v1/media/${n}`, alt: `Picture ${n}`, caption });
+    open([
+      { kind: 'story', say: 'Here is Venus.', pics: [image(1, 'A radar map.'), image(2)] },
+      { kind: 'choose', say: 'Which is it?', options: [{ text: 'A', right: true, reply: 'Yes!', pics: [image(3, 'The answer.')] },
+        { text: 'B', right: false, reply: 'Not yet.' }] },
+      { kind: 'shade', say: 'Colour as much.', parts: 4, target: 1, done: 'Well done!', match: image(4, 'A cake.') },
+    ], 2);
+    expect([...el().querySelectorAll('img')].map((i) => [i.getAttribute('src'), i.alt])).toEqual([['/api/v1/media/1', 'Picture 1'], ['/api/v1/media/2', 'Picture 2']]);
+    expect([...el().querySelectorAll('figcaption')].map((c) => c.textContent)).toEqual(['A radar map.']);
+    tap('Next');
+    tap('B');
+    tap('A');
+    tap('Next');
+    expect(speech.spoken).toEqual(['Here is Venus. A radar map.', 'Which is it?', 'Not yet.', 'Yes! The answer.', 'Colour as much. A cake.']);
+  });
+
   it('Stop goes back to the lessons from a topic lesson (#181)', () => {
     create(5);
     http.expectOne(URL).flush({ code: CODE, skillCode: 'S.MAT.WATER', title: 'T', minutes: 4, done: false, points: 15, playedSteps: 0, steps: [story] });

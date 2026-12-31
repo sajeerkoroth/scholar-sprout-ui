@@ -4,4 +4,5 @@
   font: inherit; font-size: 1.2rem; overflow-wrap: anywhere; }
 .panel.yes { justify-items: center; border: 2px solid var(--ss-green); background: var(--ss-green-soft); text-align: center; }
 .panel p { margin: 0; }
+.panel img { display: block; inline-size: 100%; max-inline-size: 14rem; block-size: clamp(6rem, 18vh, 11rem); object-fit: contain; }
 .panel .big { font-size: 1.6rem; font-weight: 800; line-height: 1.3; }

@@ -43,12 +43,30 @@
                 @case ('balance') { <app-step-balance [step]="step" (solved)="finishStep(step.done)" /> }
                 @case ('measure') { <app-step-measure [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
                 @case ('pour') { <app-step-pour [step]="step" [scale]="v.scale" (solved)="finishStep(step.done)" /> }
-                @case ('order') { <app-step-order [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
+                @case ('order') { <app-step-order [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('watch') { <app-step-watch [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('guess') { <app-step-guess [step]="step" [guessed]="guessed()" (guess)="guessed.set($event)" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('try') { <app-step-try [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('why') { <app-step-why [step]="step" [guessed]="guessed()" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('meet') { <app-step-meet [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('sort') { <app-step-sort [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
                 @case ('garland') { <app-step-egg-box [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
                 @case ('rows') { <app-step-rows [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
                 @default {
                   @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
+                  @if (step.home; as home) {
+                    <section class="home" aria-labelledby="home-title">
+                      <h2 id="home-title">Try it at home</h2>
+                      @if (home.pic; as p) { <app-mission-pics [pics]="[p]" /> }
+                      <ol>
+                        @for (line of home.todo; track $index) { <li>{{ line }}</li> }
+                      </ol>
+                    </section>
+                  }
                 }
+              }
+              @if (showsGuess() && guessed(); as g) {
+                <p class="guessed">Your guess: <strong>{{ g.text }}</strong></p>
               }
             }
           }
