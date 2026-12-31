@@ -43,8 +43,10 @@ describe('App shell and menu (#142)', () => {
     f.detectChanges();
   };
   const me = (role: string) => http.expectOne('/api/v1/me').flush({ sub: 'x', roles: [role] });
-  const child = (grade: number, books: object[] = [{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }]) => {
+  const lessons = (topics: object[] = []) => http.expectOne('/api/v1/me/lessons/SCIENCE').flush({ topics });
+  const child = (grade: number, books: object[] = [{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }], topics: object[] = []) => {
     me('STUDENT');
+    lessons(topics);
     http.expectOne('/api/v1/me/books').flush(books);
     http.expectOne('/api/v1/me/skills').flush({ grade, skills: [] });
     f.detectChanges();
@@ -102,6 +104,25 @@ describe('App shell and menu (#142)', () => {
     await go('/');
     child(5, []);
     expect(items()).toEqual(['Home', 'All topics', 'Log out']);
+  });
+
+  it('has an item for a subject with lessons and no book, and opens the lessons (#181)', async () => {
+    const href = () => [...el().querySelectorAll('nav a')].find((a) => a.textContent!.includes('Science'))?.getAttribute('href');
+    await go('/lessons/science');
+    child(5, [], [{ skillCode: 'S.ONE', title: 'Water', lessons: [] }]);
+    expect(items()).toEqual(['Home', 'Science', 'All topics', 'Log out']);
+    expect(current()).toBe('Science page');
+    expect(href()).toBe('/lessons/science');
+  });
+
+  it('shows the menu without lessons when the API does not know them (#181)', async () => {
+    await go('/');
+    me('STUDENT');
+    http.expectOne('/api/v1/me/lessons/SCIENCE').flush(null, { status: 404, statusText: 'Not found' });
+    http.expectOne('/api/v1/me/books').flush([{ subject: 'SCIENCE', publisher: 'NCERT', book: 'Test Book' }]);
+    http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+    f.detectChanges();
+    expect(el().querySelectorAll('nav a')[1].getAttribute('href')).toBe('/my-book/science');
   });
 
   it('gives a parent School book and Exam prep for the child in the address, and keeps them on Home', async () => {
@@ -165,12 +186,14 @@ describe('App shell and menu (#142)', () => {
   it('asks for the book again on the next page when it could not be read', async () => {
     await go('/');
     me('STUDENT');
+    lessons();
     http.expectOne('/api/v1/me/books').flush(null, { status: 500, statusText: 'Error' });
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     f.detectChanges();
     expect(items()).toEqual(['Home', 'All topics', 'Log out']);
     await go('/topics');
     me('STUDENT');
+    lessons();
     http.expectOne('/api/v1/me/books').flush([{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }]);
     f.detectChanges();
     expect(items()).toContain('Maths');

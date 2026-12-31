@@ -16,6 +16,7 @@ export const routes: Routes = [
   { path: 'topics', data: { menu: 'topics' }, loadComponent: () => import('./features/topics/topics').then((m) => m.Topics) },
   { path: 'my-book', redirectTo: 'my-book/maths' }, // the address before docs#171
   { path: 'my-book/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/book/my-book').then((m) => m.MyBook) },
+  { path: 'lessons/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/lessons/lessons').then((m) => m.Lessons) },
   { path: 'book/:childId', data: { menu: 'book' }, loadComponent: () => import('./features/book/school-book').then((m) => m.SchoolBook) },
   { path: 'exam/:childId', data: { menu: 'exam' }, loadComponent: () => import('./features/exam/exam-season').then((m) => m.ExamSeasonPage) },
   { path: 'exam/:childId/setup', data: { menu: 'exam' }, loadComponent: () => import('./features/exam/exam-setup').then((m) => m.ExamSetup) },

@@ -10,7 +10,7 @@ import { ExamOverview, ExamService } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family.service';
 import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery.service';
 import { Me, MeService } from '../../core/api/me.service';
-import { MissionOverview, MissionService } from '../../core/api/mission.service';
+import { MissionOverview, MissionService, SubjectLessons } from '../../core/api/mission.service';
 import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
@@ -21,6 +21,7 @@ import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
 import { ReviewList } from '../review/review-list';
 import { SpeechService } from '../../core/speech/speech.service';
+import { LessonCard, nextLessonOf } from './lesson-card';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
 
@@ -35,7 +36,8 @@ const EXTRAS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
- * below that, "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and in exam mode
+ * below that, "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and for the topic
+ * lessons of a subject (docs#181), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
  * a parent sees one of their children at a time (`ParentHome`);
  * an admin picks an item of the active content pack to preview it.
@@ -43,7 +45,7 @@ const EXTRAS_WAIT_MS = 4000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, ReviewList],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, ReviewList],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -91,12 +93,17 @@ export class Home {
   });
   /** The child's school books, one per subject at most. One that cannot be read is left out, as if not set. */
   protected readonly books = signal<BookProgress[]>([]);
+  /** Topic lessons by subject (docs#181), left out when they cannot be read. */
+  protected readonly lessons = signal<SubjectLessons[]>([]);
   /** What Read aloud says for "My subjects" and for the exam quest. */
   protected readonly subjectsAloud = computed(() => {
     return ['My subjects.', ...this.books().map((b) => {
       const c = currentChapterOf(b);
       const chapter = c ? `Chapter ${c.number}. ${c.title}.` : 'Which chapter is your class on?';
       return `${SUBJECT_LABEL[b.subject]}, ${b.book}. ${chapter}`;
+    }), ...this.lessons().map((l) => {
+      const next = nextLessonOf(l);
+      return `${SUBJECT_LABEL[l.subject]} lessons. ${next ? `Next: ${next.title}.` : 'All done.'}`;
     })].join(' ');
   });
   protected readonly questAloud = computed(() => [
@@ -183,12 +190,13 @@ export class Home {
   protected loadExams() {
     this.examsFailed.set(false);
     // Both are shown together, so "Learn first" never pushes the quest's button down under a finger.
-    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks() }).pipe(switchMap(({ exams, books }) =>
+    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons() }).pipe(switchMap(({ exams, books, lessons }) =>
       (exams.examMode ? this.readMissions() : of(null)).pipe(
-        map((missions) => ({ exams, books, missions })),
+        map((missions) => ({ exams, books, lessons, missions })),
       ))).subscribe({
-      next: ({ exams, books, missions }) => {
+      next: ({ exams, books, lessons, missions }) => {
         this.books.set(books);
+        this.lessons.set(lessons);
         this.missions.set(missions);
         this.exams.set(exams);
       },
@@ -204,6 +212,10 @@ export class Home {
   /** Missions are an extra on Home: when they cannot be read, the quest shows without them. */
   private readMissions() {
     return this.missionApi.getMine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
+  }
+
+  private readLessons() {
+    return this.missionApi.allLessons().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of([])));
   }
 
   /** So are the books: without them the child sees Home as it was before book mode. */

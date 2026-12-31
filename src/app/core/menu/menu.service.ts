@@ -7,8 +7,9 @@ import { catchError, filter, forkJoin, map, of, switchMap, timeout } from 'rxjs'
 import { BookService } from '../api/book.service';
 import { ExamSubjectName } from '../api/exam.service';
 import { MeService } from '../api/me.service';
+import { MissionService } from '../api/mission.service';
 import { GradeBandService } from '../band/grade-band.service';
-import { SUBJECT_LABEL, subjectOfPath, subjectPath } from '../subjects';
+import { SUBJECT_LABEL, subjectOfPath, subjectPath, SUBJECTS } from '../subjects';
 
 /** What a route's `menu` says; `subject` stands for the subject on screen. */
 type PageKey = 'home' | 'subject' | 'topics' | 'book' | 'exam';
@@ -20,7 +21,7 @@ export interface MenuItem {
   link: string;
 }
 
-/** The menu does not wait longer than this to learn which subjects the child has a book in. */
+/** The menu does not wait longer than this to learn which subjects the child has a book or lessons in. */
 const BOOK_WAIT_MS = 4000;
 /** Nor longer than this for anything: Log out must not wait for a server that does not answer. */
 const LOAD_WAIT_MS = 8000;
@@ -37,13 +38,18 @@ export class MenuService {
   private readonly router = inject(Router);
   private readonly meApi = inject(MeService);
   private readonly bookApi = inject(BookService);
+  private readonly missionApi = inject(MissionService);
   private readonly band = inject(GradeBandService);
 
   private readonly signedIn = toSignal(this.oidc.isAuthenticated$.pipe(map((r) => r.isAuthenticated)), { initialValue: false });
   private readonly page = signal<PageKey | null>(null);
   private readonly role = signal<'STUDENT' | 'PARENT' | null>(null);
-  /** The subjects the child follows a book in; each has its own item (docs#171). */
-  private readonly subjects = signal<ExamSubjectName[]>([]);
+  /** The subjects the child follows a book in. */
+  private readonly books = signal<ExamSubjectName[]>([]);
+  /** The subjects that have topic lessons for the child, book or not (docs#181). */
+  private readonly lessons = signal<ExamSubjectName[]>([]);
+  /** Each has its own item (docs#171), which opens the book, or the lessons when there is no book. */
+  private readonly subjects = computed(() => SUBJECTS.filter((s) => this.books().includes(s) || this.lessons().includes(s)));
   private state: 'idle' | 'loading' | 'done' = 'idle';
 
   /** The child a parent is looking at, kept while the app is open. School book and Exam prep belong to one child. */
@@ -68,7 +74,7 @@ export class MenuService {
   readonly items = computed<MenuItem[]>(() => {
     const items = [HOME];
     if (this.role() === 'STUDENT') {
-      items.push(...this.subjects().map((s) => ({ key: s, label: SUBJECT_LABEL[s], link: `/my-book/${subjectPath(s)}` })));
+      items.push(...this.subjects().map((s) => ({ key: s, label: SUBJECT_LABEL[s], link: `/${this.books().includes(s) ? 'my-book' : 'lessons'}/${subjectPath(s)}` })));
       if (!this.band.isJunior()) items.push({ key: 'topics', label: 'All topics', link: '/topics' });
     }
     const child = this.child();
@@ -116,15 +122,18 @@ export class MenuService {
     this.state = 'loading';
     this.meApi.getMe().pipe(switchMap((me) => {
       if (!me.roles.includes('STUDENT')) {
-        return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null, subjects: [] as ExamSubjectName[] | null });
+        return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null,
+          books: [] as ExamSubjectName[] | null, lessons: [] as ExamSubjectName[] | null });
       }
       const books = this.bookApi.mySubjects().pipe(timeout(BOOK_WAIT_MS), catchError(() => of(null)));
-      return forkJoin([books, this.band.load()]).pipe(map(([subjects]) => ({ role: 'STUDENT' as const, subjects })));
+      const lessons = this.missionApi.allLessons().pipe(map((all) => all.map((l) => l.subject)), timeout(BOOK_WAIT_MS), catchError(() => of(null)));
+      return forkJoin([books, lessons, this.band.load()]).pipe(map(([b, l]) => ({ role: 'STUDENT' as const, books: b, lessons: l })));
     }), timeout(LOAD_WAIT_MS)).subscribe({
-      next: ({ role, subjects }) => {
-        this.state = subjects === null ? 'idle' : 'done'; // books that could not be read is asked for again
+      next: ({ role, books, lessons }) => {
+        this.state = books === null || lessons === null ? 'idle' : 'done'; // what could not be read is asked for again
         this.role.set(role);
-        this.subjects.set(subjects ?? []);
+        this.books.set(books ?? []);
+        this.lessons.set(lessons ?? []);
         this.ready.set(true);
       },
       error: () => {

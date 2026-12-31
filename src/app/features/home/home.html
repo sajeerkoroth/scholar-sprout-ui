@@ -77,7 +77,7 @@
         </div>
 
         <div class="subjects">
-          @if (books().length) {
+          @if (books().length || lessons().length) {
             <section aria-labelledby="subjects-title">
               <div class="head">
                 <h2 id="subjects-title">My subjects</h2>
@@ -86,6 +86,9 @@
               <div class="cards">
                 @for (b of books(); track b.subject) {
                   <app-subject-card [book]="b" />
+                }
+                @for (l of lessons(); track l.subject) {
+                  <app-lesson-card [lessons]="l" />
                 }
               </div>
             </section>

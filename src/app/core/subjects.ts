@@ -16,6 +16,12 @@ export const SUBJECT_ICON: Record<ExamSubjectName, string> = {
   SCIENCE: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',
 };
 
+/** The subjects that may have topic lessons (docs#181); the API is asked for these only. */
+export const LESSON_SUBJECTS: ExamSubjectName[] = ['SCIENCE'];
+
+/** The first letter of a skill code is its subject: S.MAT.WATER. */
+export const subjectOfSkill = (code: string) => SUBJECTS.find((s) => s[0] === code[0]);
+
 /** The subject's part of an address: /my-book/english. */
 export const subjectPath = (s: ExamSubjectName) => s.toLowerCase();
 

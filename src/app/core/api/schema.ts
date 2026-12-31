@@ -256,6 +256,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/lessons/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The topic lessons of a subject for the signed-in child (STUDENT only)
+         * @description docs#181. Lessons that belong to a skill instead of a textbook chapter, so they need no book and no exam. The
+         *     child gets those of their own grade and one grade below. Topics with lessons of the highest grade come first. A
+         *     topic lesson is opened, played and checked as any mission (getMyMission, a session of kind MISSION).
+         */
+        get: operations["getMyLessons"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/missions/{missionCode}": {
         parameters: {
             query?: never;
@@ -264,7 +286,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One chapter mission with its steps (STUDENT only)
+         * One mission, of a chapter or a topic, with its steps (STUDENT only)
          * @description docs#106. The steps teach: they are played on the device, never graded, and carry their own answers. After the
          *     last step the child answers the mission's quick check, a session of kind MISSION, which the server grades.
          */
@@ -1198,9 +1220,22 @@ export interface components {
              *     textbooks' current chapters only; absent when those are all done
              */
             next?: string;
-            /** @description True when the child completed a mission for the first time today (Asia/Qatar) */
+            /** @description True when the child completed a chapter mission for the first time today (Asia/Qatar); topic lessons do not count */
             doneToday: boolean;
             chapters: components["schemas"]["ChapterMissions"][];
+        };
+        LessonOverview: {
+            /** @description Code of the first lesson not done yet, in the order listed; absent when all are done */
+            next?: string;
+            topics: components["schemas"]["TopicLessons"][];
+        };
+        TopicLessons: {
+            /** @example S.MAT.WATER */
+            skillCode: string;
+            /** @description The skill's title */
+            title: string;
+            /** @description In path order */
+            lessons: components["schemas"]["MissionSummary"][];
         };
         ChapterMissions: {
             /** @example NCERT.MM5.C02 */
@@ -1210,11 +1245,11 @@ export interface components {
         };
         MissionSummary: {
             /**
-             * @description Permanent mission code
+             * @description Permanent mission code; a topic lesson has <skill code>.L<n>, e.g. S.MAT.WATER.L1
              * @example NCERT.MM5.C02.M1
              */
             code: string;
-            /** @description Place on the chapter's path */
+            /** @description Place on the path of the chapter or topic */
             number: number;
             title: string;
             /** @description About how long it takes */
@@ -1234,7 +1269,10 @@ export interface components {
         };
         Mission: {
             code: string;
-            chapterCode: string;
+            /** @description The chapter it belongs to; always present for a chapter mission, absent for a topic lesson (docs#181) */
+            chapterCode?: string;
+            /** @description The skill a topic lesson belongs to; absent for a chapter mission */
+            skillCode?: string;
             title: string;
             minutes: number;
             /** @description The child has completed it at least once */
@@ -2304,6 +2342,56 @@ export interface operations {
             };
         };
     };
+    getMyLessons: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Lessons by topic; empty when there are none for this child */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LessonOverview"];
+                };
+            };
+            /** @description Unknown subject */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getMyMission: {
         parameters: {
             query?: never;
@@ -2339,7 +2427,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No child profile, or the mission is unknown, retired or of a grade above the child's */
+            /** @description No child profile, or the mission is unknown, retired or not for the child's grade */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -2392,7 +2480,7 @@ export interface operations {
                 };
                 content?: never;
             };
-            /** @description No child profile, or the mission is unknown, retired or of a grade above the child's */
+            /** @description No child profile, or the mission is unknown, retired or not for the child's grade */
             404: {
                 headers: {
                     [name: string]: unknown;

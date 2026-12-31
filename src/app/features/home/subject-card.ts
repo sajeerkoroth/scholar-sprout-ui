@@ -34,18 +34,7 @@ export const currentChapterOf = (b: BookProgress) => b.chapters.find((c) => c.co
       <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
     </a>
   `,
-  styles: `
-    :host { display: block; }
-    a { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; box-sizing: border-box; min-height: var(--ss-tap); padding: 0.75rem;
-      border: 2px solid var(--ss-line-strong); border-radius: var(--ss-radius-md); background: #fff; color: var(--ss-ink);
-      text-decoration: none; }
-    .text { flex: 1 1 8rem; min-width: 0; display: grid; gap: 0.25rem; overflow-wrap: anywhere; }
-    .name { font-size: 1.1rem; }
-    .muted { color: var(--ss-slate); }
-    svg { flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-    .icon { inline-size: 1.75rem; block-size: 1.75rem; padding: 0.5rem; border-radius: var(--ss-radius); background: var(--ss-blue); color: #fff; }
-    .go { inline-size: 1.5rem; block-size: 1.5rem; color: var(--ss-slate); }
-  `,
+  styleUrl: './subject-card.scss',
 })
 export class SubjectCard {
   readonly book = input.required<BookProgress>();
