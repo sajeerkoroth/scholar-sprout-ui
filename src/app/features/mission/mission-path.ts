@@ -2,13 +2,13 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { MissionSummary } from '../../core/api/mission.service';
 
-/** The missions of one chapter in order (docs#107); done ones can be played again, none is locked. */
+/** The missions of one chapter, or the lessons of one topic, in order (docs#107, #181); done ones can be played again, none is locked. */
 @Component({
   selector: 'app-mission-path',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink],
   template: `
-    <h2>Missions</h2>
+    <h2>{{ heading() }}</h2>
     <ol>
       @for (m of missions(); track m.code) {
         <li>
@@ -57,5 +57,11 @@ import { MissionSummary } from '../../core/api/mission.service';
 })
 export class MissionPath {
   readonly missions = input.required<MissionSummary[]>();
-  protected readonly next = computed(() => this.missions().find((m) => !m.done)?.code);
+  readonly heading = input('Missions');
+  /** The one to play next, when this is one of several paths and it may be on another; else the first not done. */
+  readonly nextCode = input<string | null>();
+  protected readonly next = computed(() => {
+    const given = this.nextCode();
+    return given === undefined ? this.missions().find((m) => !m.done)?.code : given;
+  });
 }

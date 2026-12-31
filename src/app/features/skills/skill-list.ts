@@ -1,13 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { SkillCatalog, SkillSummary } from '../../core/api/family.service';
 import { MasteryOverview } from '../../core/api/mastery.service';
+import { SUBJECT_LABEL } from '../../core/subjects';
 import { Badge, STATE_BADGE, StateBadge } from './state-badge';
-
-const SUBJECT_LABEL: Record<SkillSummary['subject'], string> = {
-  MATHS: 'Maths',
-  ENGLISH: 'English',
-  SCIENCE: 'Science',
-};
 
 /** Shows a skill catalog grouped by subject. Display only: the API decides which skills a child may see. */
 @Component({

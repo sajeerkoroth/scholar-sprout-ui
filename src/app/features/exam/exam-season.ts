@@ -6,7 +6,8 @@ import { catchError, forkJoin, map, Observable, of, switchMap } from 'rxjs';
 import { CarryOver, Chapter, ExamSeason, ExamService } from '../../core/api/exam.service';
 import { ChildSummary, FamilyService } from '../../core/api/family.service';
 import { ChapterReadiness, StatusLabel } from './chapter-readiness';
-import { childLabel, dateLabel, failText, SUBJECT_LABEL, whenLabel } from './exam-text';
+import { childLabel, dateLabel, failText, whenLabel } from './exam-text';
+import { SUBJECT_LABEL } from '../../core/subjects';
 
 interface View {
   child: ChildSummary;

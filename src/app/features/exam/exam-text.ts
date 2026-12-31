@@ -1,10 +1,4 @@
-import { Chapter, ExamSubjectName } from '../../core/api/exam.service';
-
-export const SUBJECT_LABEL: Record<ExamSubjectName, string> = {
-  MATHS: 'Maths',
-  ENGLISH: 'English',
-  SCIENCE: 'Science',
-};
+import { Chapter } from '../../core/api/exam.service';
 
 /** A textbook of a grade; `key` tells books apart. */
 export interface Book { key: string; publisher: string; name: string }

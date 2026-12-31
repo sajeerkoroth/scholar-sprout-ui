@@ -77,13 +77,20 @@
         </div>
 
         <div class="subjects">
-          @if (book(); as b) {
+          @if (books().length || lessons().length) {
             <section aria-labelledby="subjects-title">
               <div class="head">
                 <h2 id="subjects-title">My subjects</h2>
                 <ng-container [ngTemplateOutlet]="aloud" [ngTemplateOutletContext]="{ what: 'My subjects', text: subjectsAloud() }" />
               </div>
-              <app-maths-card [book]="b" />
+              <div class="cards">
+                @for (b of books(); track b.subject) {
+                  <app-subject-card [book]="b" />
+                }
+                @for (l of lessons(); track l.subject) {
+                  <app-lesson-card [lessons]="l" />
+                }
+              </div>
             </section>
           }
           @if (exams()?.examMode) {

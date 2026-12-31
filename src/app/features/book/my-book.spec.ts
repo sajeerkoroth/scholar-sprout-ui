@@ -31,6 +31,7 @@ describe('My book (#121)', () => {
 
   const open = (books: object[]) => {
     const f = TestBed.createComponent(MyBook);
+    f.componentRef.setInput('subject', 'maths');
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     http.expectOne('/api/v1/me/books').flush(books);
@@ -122,6 +123,26 @@ describe('My book (#121)', () => {
         expect(el.querySelectorAll('app-book-chapters a')).toHaveLength(2);
         expect(el.textContent).toContain('Which chapter is your class on?');
       });
+  });
+
+  it('reads the other book when only the subject changes, and drops a late answer (#171)', () => {
+    const english = { subject: 'ENGLISH', publisher: 'NCERT', book: 'Test Reader' };
+    const f = open([BOOK, english]);
+    const late = http.expectOne('/api/v1/me/books/MATHS');
+    f.componentRef.setInput('subject', 'english');
+    f.detectChanges();
+    expect(late.cancelled).toBe(true);
+    http.expectOne('/api/v1/me/books').flush([BOOK, english]);
+    http.expectOne('/api/v1/me/books/ENGLISH').flush({ ...english, chapters: [chapter(1)] });
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('h1')!.textContent!.trim()).toBe('English (Test Reader)');
+  });
+
+  it('goes Home for a subject there is not', () => {
+    const f = TestBed.createComponent(MyBook);
+    f.componentRef.setInput('subject', 'history');
+    f.detectChanges();
+    expect(go).toEqual(['/']);
   });
 
   it('goes Home without a book', () => {

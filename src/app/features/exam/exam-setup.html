@@ -8,49 +8,68 @@
         <input name="name" type="text" maxlength="60" autocomplete="off" placeholder="Half-yearly"
                [value]="name()" (input)="name.set(text($event))" />
       </label>
-      <h2>Maths</h2>
-      <label class="field">Exam date
-        <input name="date" type="date" [min]="today" [value]="loadedDate()" (input)="date.set(text($event))" />
-      </label>
-      @if (books().length > 1) {
-        <fieldset>
-          <legend>Which textbook does the school use?</legend>
-          <ul class="plain">
-            @for (b of books(); track b.key) {
-              <li class="pick">
-                <label>
-                  <input type="radio" name="book" [value]="b.key" [checked]="book() === b.key" (change)="book.set(b.key)" />
-                  <span>{{ b.name }}<br /><span class="muted small">{{ b.publisher }}</span></span>
-                </label>
-              </li>
-            }
-          </ul>
-        </fieldset>
-      } @else if (books()[0]; as only) {
-        <p>Textbook: <strong>{{ only.name }}</strong> <span class="muted">({{ only.publisher }})</span></p>
+      @for (s of over(); track s.subject) {
+        <p class="muted">The {{ subjectLabel[s.subject] }} exam was on {{ dateLabel(s.examDate) }}. It stays as it is.</p>
       }
-      @if (chapters().length) {
-        <div role="group" aria-labelledby="chapters-title">
-          <div class="head">
-            <h2 id="chapters-title">Chapters in the exam</h2>
-            <button type="button" class="secondary" (click)="toggleAll()">{{ allChosen() ? 'Clear all' : 'Choose all' }}</button>
-          </div>
-          <p class="muted" aria-live="polite">{{ picked().length }} of {{ chapters().length }} chosen</p>
-          <ul class="plain">
-            @for (c of chapters(); track c.code) {
-              <li class="pick">
-                <label>
-                  <input type="checkbox" [checked]="chosen().has(c.code)" (change)="toggle(c.code)" />
-                  <span>{{ c.number }}. {{ c.title }}<br /><span class="muted small">{{ c.book }}</span></span>
-                </label>
-                @if (c.sourceUrl) {
-                  <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
-                     [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
-                }
-              </li>
+      @for (r of rows(); track r.subject) {
+        <section role="group" [attr.aria-labelledby]="'title-' + r.subject">
+          @if (ticks()) {
+            <h2 class="pick">
+              <label>
+                <input type="checkbox" class="subject" [checked]="r.on" (change)="change(r, { on: !r.on, loadedDate: r.date })" />
+                <span><span [id]="'title-' + r.subject">{{ subjectLabel[r.subject] }}</span> is in this exam</span>
+              </label>
+            </h2>
+          } @else {
+            <h2 [id]="'title-' + r.subject">{{ subjectLabel[r.subject] }}</h2>
+          }
+          @if (r.on) {
+            <label class="field">Exam date
+              <input name="date" type="date" [min]="today" [value]="r.loadedDate" (input)="change(r, { date: text($event) })" />
+            </label>
+            @if (r.books.length > 1) {
+              <fieldset>
+                <legend>Which textbook does the school use?</legend>
+                <ul class="plain">
+                  @for (b of r.books; track b.key) {
+                    <li class="pick">
+                      <label>
+                        <input type="radio" [name]="'book-' + r.subject" [value]="b.key" [checked]="r.book === b.key"
+                               (change)="change(r, { book: b.key })" />
+                        <span>{{ b.name }}<br /><span class="muted small">{{ b.publisher }}</span></span>
+                      </label>
+                    </li>
+                  }
+                </ul>
+              </fieldset>
+            } @else if (r.books[0]; as only) {
+              <p>Textbook: <strong>{{ only.name }}</strong>&ngsp;<span class="muted">({{ only.publisher }})</span></p>
             }
-          </ul>
-        </div>
+            <div role="group" [attr.aria-labelledby]="'chapters-' + r.subject">
+              <div class="head">
+                <h2 [id]="'chapters-' + r.subject">Chapters in the exam</h2>
+                <button type="button" class="secondary" (click)="toggleAll(r)">{{ allChosen(r) ? 'Clear all' : 'Choose all' }}</button>
+              </div>
+              <p class="muted" aria-live="polite">{{ picked(r).length }} of {{ chaptersOf(r).length }} chosen</p>
+              <ul class="plain">
+                @for (c of chaptersOf(r); track c.code) {
+                  <li class="pick">
+                    <label>
+                      <input type="checkbox" class="chapter" [checked]="r.chosen.has(c.code)" (change)="toggle(r, c.code)" />
+                      <span>{{ c.number }}. {{ c.title }}<br /><span class="muted small">{{ c.book }}</span></span>
+                    </label>
+                    @if (c.sourceUrl) {
+                      <a class="pdf" [href]="c.sourceUrl" target="_blank" rel="noopener noreferrer"
+                         [attr.aria-label]="'NCERT PDF of chapter ' + c.number + ', ' + c.title + ' (opens in a new tab)'">NCERT PDF ↗</a>
+                    }
+                  </li>
+                }
+              </ul>
+            </div>
+          }
+        </section>
+      }
+      @if (rows().length) {
         @if (!season()) {
           <p class="muted note">Saving turns exam mode on: a daily exam quest replaces the Daily Mix
             until the last exam. You can turn it off at any time.</p>
@@ -63,8 +82,8 @@
             {{ season() ? 'Save changes' : 'Start exam season' }}
           </button>
         </div>
-      } @else {
-        <p>There are no Maths chapters for this grade yet.</p>
+      } @else if (!over().length) {
+        <p>There are no chapters for this grade yet.</p>
       }
     </form>
   } @else if (error()) {

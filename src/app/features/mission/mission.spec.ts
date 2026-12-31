@@ -171,6 +171,14 @@ describe('Mission player (#107)', () => {
     expect(go[0][0]).toEqual(['/chapter', 'NCERT.TB5.C01']);
   });
 
+  it('Stop goes back to the lessons from a topic lesson (#181)', () => {
+    create(5);
+    http.expectOne(URL).flush({ code: CODE, skillCode: 'S.MAT.WATER', title: 'T', minutes: 4, done: false, points: 15, playedSteps: 0, steps: [story] });
+    f.detectChanges();
+    tap('Stop');
+    expect(go[0][0]).toEqual(['/lessons', 'science']);
+  });
+
   it('reads every step and reply aloud to Junior', () => {
     const steps: MissionStep[] = [story, { kind: 'cut', say: 'Cut it.', done: 'Still 1/2!', parts: 2, shaded: 1, times: 2 }];
     open(steps, 2);

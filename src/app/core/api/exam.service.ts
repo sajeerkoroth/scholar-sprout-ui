@@ -6,6 +6,7 @@ import { components } from './schema';
 /** Types come from the API's OpenAPI spec (npm run api:types); never written by hand. */
 export type Chapter = components['schemas']['Chapter'];
 export type ChapterProgress = components['schemas']['ChapterProgress'];
+export type ExamSubject = components['schemas']['ExamSubject'];
 export type ExamSubjectName = components['schemas']['ExamSubjectName'];
 export type ExamSeasonInput = components['schemas']['ExamSeasonInput'];
 export type ExamSeason = components['schemas']['ExamSeason'];

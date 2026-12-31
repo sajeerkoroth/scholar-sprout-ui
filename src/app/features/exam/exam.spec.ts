@@ -58,12 +58,19 @@ describe('Exam prep for a parent (#65)', () => {
     f.detectChanges();
   };
 
+  /** The chapters of the other subjects, read only by the setup page. */
+  const others = (english: object[] = []) => {
+    http.expectOne('/api/v1/chapters?grade=5&subject=ENGLISH').flush(english);
+    http.expectOne('/api/v1/chapters?grade=5&subject=SCIENCE').flush([]);
+  };
+
   describe('setup', () => {
-    const load = (seasons: object[] = [], books: object[] | null = []) => {
+    const load = (seasons: object[] = [], books: object[] | null = [], english: object[] = []) => {
       open(ExamSetup);
       http.expectOne(`${URL}/books`).flush(books, books ? {} : { status: 500, statusText: 'Error' });
       http.expectOne(`${URL}/exam-seasons`).flush({ examMode: false, seasons });
       http.expectOne(CHAPTERS).flush([chapter(1), chapter(2)]);
+      others(english);
       f.detectChanges();
     };
 
@@ -87,8 +94,9 @@ describe('Exam prep for a parent (#65)', () => {
 
     it('changes the active season, keeping a retired chapter and the other subjects', () => {
       const active = season('ACTIVE', { chapters: [progress(1), progress(9)] });
-      active.subjects.unshift({ subject: 'ENGLISH', examDate: '2099-01-05', chapters: [progress(7)] });
+      active.subjects.unshift({ subject: 'ENGLISH', examDate: '2020-01-05', chapters: [progress(7)] }); // over
       load([active]);
+      expect(el().textContent).toContain('The English exam was on Sun 5 Jan 2020');
       expect(el().querySelector<HTMLInputElement>('input[name=name]')!.value).toBe('Half-yearly');
       expect(el().textContent).toContain('2 of 3 chosen');
       const date = el().querySelector<HTMLInputElement>('input[name=date]')!;
@@ -104,13 +112,78 @@ describe('Exam prep for a parent (#65)', () => {
       click(button('Save changes'));
       const req = http.expectOne({ method: 'PUT', url: `${URL}/exam-seasons/s-1` });
       expect(req.request.body.subjects).toEqual([
-        { subject: 'ENGLISH', examDate: '2099-01-05', chapterCodes: ['NCERT.TB5.C07'] },
+        { subject: 'ENGLISH', examDate: '2020-01-05', chapterCodes: ['NCERT.TB5.C07'] },
         { subject: 'MATHS', examDate: '2099-01-10', chapterCodes: ['NCERT.TB5.C01', 'NCERT.TB5.C02', 'NCERT.TB5.C09'] },
       ]);
       req.flush('', { status: 400, statusText: 'Bad Request' });
       f.detectChanges();
       expect(el().querySelector('[role=alert]')!.textContent).toContain('exam date');
       expect(button('Save changes').disabled).toBe(false);
+    });
+  });
+
+  describe('setup with two subjects (#171)', () => {
+    const reader = (n: number) => ({ ...chapter(n), code: `NCERT.TR5.C0${n}`, book: 'Test Reader', title: `Story ${n}` });
+    const load = (seasons: object[] = []) => {
+      open(ExamSetup);
+      http.expectOne(`${URL}/books`).flush([]);
+      http.expectOne(`${URL}/exam-seasons`).flush({ examMode: false, seasons });
+      http.expectOne(CHAPTERS).flush([chapter(1), chapter(2)]);
+      others([reader(1), reader(2)]);
+      f.detectChanges();
+    };
+    const subjects = () => [...el().querySelectorAll<HTMLInputElement>('input.subject')];
+    const boxes = () => [...el().querySelectorAll<HTMLInputElement>('input.chapter')];
+    const dates = () => [...el().querySelectorAll<HTMLInputElement>('input[type=date]')];
+    const date = (n: number, value: string) => {
+      dates()[n].value = value;
+      dates()[n].dispatchEvent(new Event('input'));
+      f.detectChanges();
+    };
+
+    it('saves each ticked subject with its own date and chapters', () => {
+      load();
+      expect(subjects().map((s) => s.checked)).toEqual([false, false]);
+      type('input[name=name]', 'Half-yearly');
+      expect(button('Start exam season').disabled).toBe(true);
+      click(subjects()[0]);
+      date(0, '2099-01-10');
+      click(boxes()[0]);
+      expect(button('Start exam season').disabled).toBe(false);
+      click(subjects()[1]);
+      expect(button('Start exam season').disabled).toBe(true); // English still needs its date and chapters
+      date(1, '2099-01-12');
+      click(boxes()[3]);
+      click(button('Start exam season'));
+      expect(http.expectOne({ method: 'POST', url: `${URL}/exam-seasons` }).request.body.subjects).toEqual([
+        { subject: 'MATHS', examDate: '2099-01-10', chapterCodes: ['NCERT.TB5.C01'] },
+        { subject: 'ENGLISH', examDate: '2099-01-12', chapterCodes: ['NCERT.TR5.C02'] },
+      ]);
+    });
+
+    it('offers a tick for the one subject left when the others are over', () => {
+      const s = season('ACTIVE', { examDate: '2020-01-05' });
+      s.subjects.push({ subject: 'SCIENCE', examDate: '2099-01-10', chapters: [] });
+      load([s]);
+      expect(subjects().map((b) => b.checked)).toEqual([false]);
+    });
+
+    it('adds a subject to the active season, or takes one out, and keeps a typed date when ticked again', () => {
+      load([season('ACTIVE')]);
+      expect(subjects().map((s) => s.checked)).toEqual([true, false]);
+      date(0, '2099-01-11');
+      click(subjects()[0]);
+      expect(dates()).toHaveLength(0);
+      click(subjects()[0]);
+      expect(dates()[0].value).toBe('2099-01-11');
+      click(subjects()[1]);
+      date(1, '2099-01-12');
+      click(boxes()[2]);
+      click(subjects()[0]);
+      click(button('Save changes'));
+      expect(http.expectOne({ method: 'PUT', url: `${URL}/exam-seasons/s-1` }).request.body.subjects).toEqual([
+        { subject: 'ENGLISH', examDate: '2099-01-12', chapterCodes: ['NCERT.TR5.C01'] },
+      ]);
     });
   });
 
@@ -121,6 +194,7 @@ describe('Exam prep for a parent (#65)', () => {
       http.expectOne(`${URL}/books`).flush(books, books ? {} : { status: 500, statusText: 'Error' });
       http.expectOne(`${URL}/exam-seasons`).flush({ examMode: false, seasons });
       http.expectOne(CHAPTERS).flush([chapter(1), chapter(2), acme(1), acme(2)]);
+      others();
       f.detectChanges();
     };
     const radios = () => [...el().querySelectorAll<HTMLInputElement>('input[type=radio]')];

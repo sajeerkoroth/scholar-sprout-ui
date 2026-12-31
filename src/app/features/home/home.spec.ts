@@ -38,8 +38,12 @@ describe('Home (S4 Today)', () => {
     http.expectOne('/api/v1/me/missions').flush(body, body ? {} : { status: 500, statusText: 'Error' });
   /** The child's book list; empty for a child without one. */
   const noBook = () => http.expectOne('/api/v1/me/books').flush([]);
+  /** The Science lessons (docs#181); none unless given. Cancelled when the exams could not be read. */
+  const lessons = (body: object = { topics: [] }) =>
+    http.match('/api/v1/me/lessons/SCIENCE').filter((r) => !r.cancelled).forEach((r) => r.flush(body));
   const exams = (body: { examMode: boolean; [k: string]: unknown } = NO_EXAM, mine: object | null = NO_MISSIONS) => {
     noBook();
+    lessons();
     http.expectOne('/api/v1/me/exam-seasons').flush(body);
     if (body.examMode) missions(mine);
   };
@@ -212,6 +216,7 @@ describe('Home (S4 Today)', () => {
       exams({ examMode: true, questToday: 'DONE', seasons: [] });
       document.dispatchEvent(new Event('visibilitychange'));
       http.match('/api/v1/me/books').forEach((r) => r.flush([]));
+        lessons();
         http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
       f.detectChanges();
       const el = f.nativeElement as HTMLElement;
@@ -257,6 +262,7 @@ describe('Home (S4 Today)', () => {
         exams(QUEST, { ...PATH, doneToday: true });
         document.dispatchEvent(new Event('visibilitychange'));
         http.match('/api/v1/me/books').forEach((r) => r.flush([]));
+        lessons();
         http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 503, statusText: 'Error' });
         f.detectChanges();
         const el = f.nativeElement as HTMLElement;
@@ -277,6 +283,7 @@ describe('Home (S4 Today)', () => {
     it('offers no Daily Mix when exam mode cannot be read, and tries again', () => {
       const f = openHome();
       http.match('/api/v1/me/books').forEach((r) => r.flush([]));
+        lessons();
         http.expectOne('/api/v1/me/exam-seasons').flush(null, { status: 500, statusText: 'Error' });
       f.detectChanges();
       const el = f.nativeElement as HTMLElement;
@@ -307,6 +314,7 @@ describe('Home (S4 Today)', () => {
       const answer = (url: string, body: object | null) =>
         http.expectOne(url).flush(body, body ? {} : { status: 500, statusText: 'Error' });
       noBook();
+      lessons();
       answer('/api/v1/me/exam-seasons', exam);
       if (exam && 'examMode' in exam && exam.examMode) missions();
       answer('/api/v1/me/mastery', mastery);
@@ -371,16 +379,18 @@ describe('Home (S4 Today)', () => {
       notInApp: [], progress: 40, skillsMastered: 0, skillsInApp: 2, ...extra,
     });
     /** `book` null: the book itself cannot be read. */
-    const open = (book: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM, grade = 5) => {
+    const open = (book: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM, grade = 5, english?: object) => {
       const f = TestBed.createComponent(Home);
       f.detectChanges();
       http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
       http.expectOne('/api/v1/me/skills').flush({ grade, skills: [{ code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 5 }] });
       http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
       const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
-      http.expectOne('/api/v1/me/books').flush([base]);
+      http.expectOne('/api/v1/me/books').flush(english ? [base, english] : [base]);
+      if (english) http.expectOne('/api/v1/me/books/ENGLISH').flush(english);
       http.expectOne('/api/v1/me/books/MATHS').flush(book && { ...base, chapters: [chapter(1), chapter(2)], ...book },
         book ? {} : { status: 500, statusText: 'Error' });
+      lessons();
       http.expectOne('/api/v1/me/exam-seasons').flush(exam);
       if (exam.examMode) missions();
       http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
@@ -392,7 +402,7 @@ describe('Home (S4 Today)', () => {
     };
     /** Every link of the page, in order. */
     const links = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-    const card = (el: HTMLElement) => el.querySelector('app-maths-card')?.textContent?.replace(/\s+/g, ' ').trim();
+    const card = (el: HTMLElement) => el.querySelector('app-subject-card')?.textContent?.replace(/\s+/g, ' ').trim();
 
     it('comes after the Daily Mix, and opens the current chapter', () => {
       const el = open({ currentChapter: CURRENT }).nativeElement as HTMLElement;
@@ -405,13 +415,13 @@ describe('Home (S4 Today)', () => {
       const none = chapter(2, { progress: undefined, skillsInApp: 0 });
       const el = open({ currentChapter: CURRENT, chapters: [none] }).nativeElement as HTMLElement;
       expect(card(el)).toContain('Use your book');
-      expect(el.querySelector('app-maths-card .stars')).toBeNull();
+      expect(el.querySelector('app-subject-card .stars')).toBeNull();
     });
 
     it('asks which chapter the class is on when none is set, and opens the book', () => {
       const el = open({}).nativeElement as HTMLElement;
       expect(card(el)).toContain('Which chapter is your class on?');
-      expect(links(el)).toEqual(['/play/mix', '/my-book']);
+      expect(links(el)).toEqual(['/play/mix', '/my-book/maths']);
     });
 
     it('is between the quest and the exam chapters in exam mode', () => {
@@ -426,6 +436,63 @@ describe('Home (S4 Today)', () => {
       const el = open(null).nativeElement as HTMLElement;
       expect(links(el)).toEqual(['/play/mix']);
       expect(el.textContent).not.toMatch(/My subjects|Test Book/);
+    });
+
+    it('has a card for each book, also when another cannot be read (#171)', () => {
+      const english = { subject: 'ENGLISH', publisher: 'NCERT', book: 'Test Reader', chapters: [] };
+      const cards = (el: HTMLElement) => [...el.querySelectorAll('app-subject-card strong')].map((s) => s.textContent);
+      expect(cards(open({ currentChapter: CURRENT }, NO_EXAM, 5, english).nativeElement)).toEqual(['Maths', 'English']);
+      const el = open(null, NO_EXAM, 5, english).nativeElement as HTMLElement;
+      expect(cards(el)).toEqual(['English']);
+      expect(links(el)).toEqual(['/play/mix', '/my-book/english']);
+    });
+
+    it('has a card for the lessons of a subject, with or without books (#181)', () => {
+      const lesson = (n: number, done: boolean) => ({ code: `S.ONE.L${n}`, number: n, title: `Lesson ${n}`, minutes: 4, done, points: done ? 0 : 15 });
+      const openWith = (next: string | undefined) => {
+        const f = TestBed.createComponent(Home);
+        f.detectChanges();
+        http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+        http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+        http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+        noBook();
+        lessons({ next, topics: [{ skillCode: 'S.ONE', title: 'Water', lessons: [lesson(1, true), lesson(2, !next)] }] });
+        http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
+        http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+        http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+        f.detectChanges();
+        http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+        return f.nativeElement as HTMLElement;
+      };
+      const el = openWith('S.ONE.L2');
+      expect(links(el)).toEqual(['/play/mix', '/lessons/science']);
+      expect(el.querySelector('app-lesson-card')?.textContent).toMatch(/Science lessons.*Next: Lesson 2.*15 points/s);
+      expect(openWith(undefined).querySelector('app-lesson-card')?.textContent).toContain('All done');
+    });
+
+    it('shows the book it has when another one does not answer (#171)', () => {
+      vi.useFakeTimers();
+      try {
+        const f = TestBed.createComponent(Home);
+        f.detectChanges();
+        http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+        http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+        http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+        const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
+        http.expectOne('/api/v1/me/books').flush([base, { ...base, subject: 'ENGLISH' }]);
+        http.expectOne('/api/v1/me/books/MATHS').flush({ ...base, chapters: [chapter(1)] });
+        lessons();
+        http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
+        http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+        http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+        vi.advanceTimersByTime(4000);
+        expect(http.expectOne('/api/v1/me/books/ENGLISH').cancelled).toBe(true);
+        f.detectChanges();
+        http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+        expect(card(f.nativeElement)).toContain('Maths (Test Book)');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('reads the main card and the subjects aloud for Junior', () => {

@@ -92,6 +92,7 @@ describe("A parent's Home (#150)", () => {
     open('c-1');
     answer({ books: [BOOK] });
     expect(card('book').textContent).toContain('Maths (Test Book)');
+    expect(card('book').querySelectorAll('a')).toHaveLength(1);
     expect(card('book').textContent).toContain('2. Fractions');
     expect(card('book').querySelector('a')!.getAttribute('href')).toBe('/book/c-1');
   });
@@ -117,6 +118,13 @@ describe("A parent's Home (#150)", () => {
     open('c-1');
     answer({ seasons: [season('ARCHIVED')] });
     expect(card('exam').querySelector('a.button')!.getAttribute('href')).toBe('/exam/c-1/setup');
+  });
+
+  it('lists the book of each subject, and still asks for the Maths one (#171)', () => {
+    open('c-1');
+    answer({ books: [{ ...BOOK, subject: 'ENGLISH', book: 'Test Reader' }] });
+    expect([...card('book').querySelectorAll('.text')].map((t) => t.textContent!.replace(/\s+/g, ' ').trim()))
+      .toEqual(['MathsWhich textbook does the school use?', 'English (Test Reader) 2. Fractions']);
   });
 
   it.each([['book', 'books'], ['exam', 'seasons'], ['skills', 'skills']])

@@ -4,7 +4,7 @@ import { SkillCatalog } from '../../core/api/family.service';
 import { MasteryOverview, PowerUp } from '../../core/api/mastery.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
-import { SUBJECT_LABEL } from '../exam/exam-text';
+import { SUBJECT_LABEL } from '../../core/subjects';
 import { Badge, STATE_BADGE, StateBadge } from '../skills/state-badge';
 
 /** Rows shown before "Show all": about one phone screen for Junior. The button names the full count. */
