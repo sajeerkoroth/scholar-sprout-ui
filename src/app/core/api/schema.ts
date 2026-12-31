@@ -278,6 +278,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/subjects/{subject}/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find a topic of a subject by the words a child uses (STUDENT only)
+         * @description docs#190. The topics (skills of the child's grade and below) that fit `q`, best first, at most 12. Spelling
+         *     mistakes and words spelled as they sound still find the topic. Without `q`, topics to start with: those the child
+         *     has begun and not mastered, then the highest grade; only ready ones. The search is not stored.
+         */
+        get: operations["findMyTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/topics/{skillCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One topic, with all the signed-in child needs to master it (STUDENT only)
+         * @description docs#190. Its lessons, whether it can be practised (a session of kind SKILL), how well the child knows it and what
+         *     to do next.
+         */
+        get: operations["getMyTopic"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/missions/{missionCode}": {
         parameters: {
             query?: never;
@@ -1257,6 +1300,48 @@ export interface components {
             title: string;
             /** @description In path order */
             lessons: components["schemas"]["MissionSummary"][];
+        };
+        TopicList: {
+            topics: components["schemas"]["TopicSummary"][];
+        };
+        TopicSummary: {
+            /** @example M.TIME.HOUR */
+            skillCode: string;
+            /** @description The skill's title */
+            title: string;
+            /** @description It has a lesson or questions in the app; false is shown as coming soon */
+            ready: boolean;
+            /** @description As in SkillMastery, but 0 for a NEW topic */
+            mastery: number;
+            state: components["schemas"]["MasteryState"];
+        };
+        Topic: {
+            skillCode: string;
+            title: string;
+            subject: components["schemas"]["ExamSubjectName"];
+            /** @description As in TopicSummary */
+            ready: boolean;
+            /** @description A session of kind SKILL can be started on it */
+            canPractise: boolean;
+            /** @description As in TopicSummary */
+            mastery: number;
+            state: components["schemas"]["MasteryState"];
+            /**
+             * Format: date-time
+             * @description As in SkillMastery; absent for a NEW topic
+             */
+            nextReviewAt?: string;
+            /**
+             * @description The server's advice; absent when the topic is not ready. LESSON: play the first lesson not done. PRACTISE:
+             *     practise it. COME_BACK: known well today; practise again from nextReviewAt, because only reviews on later days
+             *     make it mastered. DONE: mastered, or every lesson done when it has no questions.
+             * @enum {string}
+             */
+            next?: "LESSON" | "PRACTISE" | "COME_BACK" | "DONE";
+            /** @description Its own lessons, then those of textbook chapters that check it, numbered as one path */
+            lessons: components["schemas"]["MissionSummary"][];
+            /** @description Up to 3 easier topics it builds on that the child can practise and has not mastered; advice, not a lock */
+            tryFirst: components["schemas"]["TopicSummary"][];
         };
         ChapterMissions: {
             /** @example NCERT.MM5.C02 */
@@ -2565,6 +2650,102 @@ export interface operations {
                 content?: never;
             };
             /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    findMyTopics: {
+        parameters: {
+            query?: {
+                /** @description What the child typed */
+                q?: string;
+            };
+            header?: never;
+            path: {
+                subject: components["schemas"]["ExamSubjectName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The topics; empty when nothing fits */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicList"];
+                };
+            };
+            /** @description Unknown subject, or q is too long */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyTopic: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                skillCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The topic */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Topic"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile yet, or no such topic for this child (unknown, retired or above their grade) */
             404: {
                 headers: {
                     [name: string]: unknown;

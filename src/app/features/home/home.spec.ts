@@ -406,7 +406,7 @@ describe('Home (S4 Today)', () => {
 
     it('comes after the Daily Mix, and opens the current chapter', () => {
       const el = open({ currentChapter: CURRENT }).nativeElement as HTMLElement;
-      expect(links(el)).toEqual(['/play/mix', '/chapter/NCERT.TB5.C02']);
+      expect(links(el)).toEqual(['/play/mix', '/find/maths', '/chapter/NCERT.TB5.C02']);
       expect(card(el)).toBe('Maths (Test Book)2. Chapter 22/5');
       expect(el.textContent).not.toMatch(/Learn|Practise/); // on the chapter page
     });
@@ -421,7 +421,7 @@ describe('Home (S4 Today)', () => {
     it('asks which chapter the class is on when none is set, and opens the book', () => {
       const el = open({}).nativeElement as HTMLElement;
       expect(card(el)).toContain('Which chapter is your class on?');
-      expect(links(el)).toEqual(['/play/mix', '/my-book/maths']);
+      expect(links(el)).toEqual(['/play/mix', '/find/maths', '/my-book/maths']);
     });
 
     it('is between the quest and the exam chapters in exam mode', () => {
@@ -429,12 +429,12 @@ describe('Home (S4 Today)', () => {
         id: 's', name: 'Half-yearly', status: 'ACTIVE',
         subjects: [{ subject: 'MATHS', examDate: examToday(), chapters: [chapter(1)] }],
       }] }).nativeElement as HTMLElement;
-      expect(links(el)).toEqual(['/play/exam', '/chapter/NCERT.TB5.C02', '/chapter/NCERT.TB5.C01']);
+      expect(links(el)).toEqual(['/play/exam', '/find/maths', '/chapter/NCERT.TB5.C02', '/chapter/NCERT.TB5.C01']);
     });
 
     it('is not there when the book cannot be read', () => {
       const el = open(null).nativeElement as HTMLElement;
-      expect(links(el)).toEqual(['/play/mix']);
+      expect(links(el)).toEqual(['/play/mix', '/find/maths']);
       expect(el.textContent).not.toMatch(/My subjects|Test Book/);
     });
 
@@ -444,7 +444,7 @@ describe('Home (S4 Today)', () => {
       expect(cards(open({ currentChapter: CURRENT }, NO_EXAM, 5, english).nativeElement)).toEqual(['Maths', 'English']);
       const el = open(null, NO_EXAM, 5, english).nativeElement as HTMLElement;
       expect(cards(el)).toEqual(['English']);
-      expect(links(el)).toEqual(['/play/mix', '/my-book/english']);
+      expect(links(el)).toEqual(['/play/mix', '/find/maths', '/my-book/english']);
     });
 
     it('has a card for the lessons of a subject, with or without books (#181)', () => {
@@ -465,7 +465,7 @@ describe('Home (S4 Today)', () => {
         return f.nativeElement as HTMLElement;
       };
       const el = openWith('S.ONE.L2');
-      expect(links(el)).toEqual(['/play/mix', '/lessons/science']);
+      expect(links(el)).toEqual(['/play/mix', '/find/maths', '/lessons/science']);
       expect(el.querySelector('app-lesson-card')?.textContent).toMatch(/Science lessons.*Next: Lesson 2.*15 points/s);
       expect(openWith(undefined).querySelector('app-lesson-card')?.textContent).toContain('All done');
     });

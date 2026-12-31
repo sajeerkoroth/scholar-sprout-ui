@@ -7,3 +7,4 @@ p { margin: 0 0 0.75rem; }
 .error { color: var(--ss-danger); }
 .back { display: inline-flex; align-items: center; min-height: var(--ss-tap); color: var(--ss-blue); font-weight: 600; }
 @media (min-width: 768px) { :host { padding: 2rem; } }
+app-find-link { margin-block-end: 1rem; }

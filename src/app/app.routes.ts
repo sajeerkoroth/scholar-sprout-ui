@@ -13,6 +13,8 @@ export const routes: Routes = [
   { path: 'placement', loadComponent: () => import('./features/placement/placement').then((m) => m.Placement) },
   { path: 'play/placement/:subject', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'chapter/:code', data: { menu: 'subject' }, loadComponent: () => import('./features/exam/exam-chapter').then((m) => m.ExamChapter) },
+  { path: 'find/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/topic/find').then((m) => m.Find) },
+  { path: 'topic/:code', data: { menu: 'subject' }, loadComponent: () => import('./features/topic/topic-page').then((m) => m.TopicPage) },
   { path: 'topics', data: { menu: 'topics' }, loadComponent: () => import('./features/topics/topics').then((m) => m.Topics) },
   { path: 'my-book', redirectTo: 'my-book/maths' }, // the address before docs#171
   { path: 'my-book/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/book/my-book').then((m) => m.MyBook) },

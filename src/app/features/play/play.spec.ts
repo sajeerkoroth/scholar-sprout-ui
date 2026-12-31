@@ -388,6 +388,24 @@ describe('Play (S7–S9)', () => {
     });
   });
 
+  it('goes back to the page of the topic it was started on (#190)', () => {
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    f.componentRef.setInput('code', 'M.MUL.FACTS.6-9');
+    f.componentRef.setInput('topic', 'true');
+    f.componentRef.setInput('q', 'tabels');
+    f.detectChanges();
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, kind: 'SKILL', skillCode: 'M.MUL.FACTS.6-9', item: mcq });
+    f.detectChanges();
+    tap('Stop');
+    http.expectOne(`${API}/${SID}/finish`).flush({
+      id: SID, kind: 'SKILL', bonusPoints: 0, status: 'FINISHED', startedAt: mix.startedAt, attempts: 0, correct: 0, pointsAwarded: 0,
+    });
+    f.detectChanges();
+    tap('Done');
+    expect(navigate).toHaveBeenCalledWith(['/topic', 'M.MUL.FACTS.6-9'], { queryParams: { q: 'tabels' } });
+  });
+
   it('practises one chapter of the book and ends with its own summary (#121)', () => {
     f.componentRef.setInput('chapter', 'NCERT.TB5.C02');
     f.detectChanges();

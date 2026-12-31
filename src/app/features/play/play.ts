@@ -83,6 +83,10 @@ export class Play implements OnInit, OnDestroy {
   /** Route param of /play/placement/:subject. */
   readonly subject = input<PlacementSubject>();
 
+  /** ?topic=true on /play/skill/:code: started on the topic's page (docs#190), so it ends there; `q` is the way back from it. */
+  readonly topic = input(false, { transform: booleanAttribute });
+  readonly q = input<string>();
+
   /** Route data of /play/exam. */
   readonly exam = input(false, { transform: booleanAttribute });
 
@@ -362,6 +366,13 @@ export class Play implements OnInit, OnDestroy {
         },
         error: (e) => this.fail(e, () => this.finish()),
       });
+  }
+
+  /** Done on the summary: back to the topic's page, or Home. */
+  protected leave() {
+    if (this.topic() && this.code()) {
+      this.router.navigate(['/topic', this.code()], { queryParams: { q: this.q() || null } });
+    } else this.home();
   }
 
   protected home() {
