@@ -24,8 +24,8 @@
     @if (isStudent() && catalog(); as catalog) {
       <div class="today" [class.junior]="band.isJunior()">
         <div class="first">
-          <app-reward-card />
           @if (exams(); as ex) {
+            <app-reward-card [reward]="reward()" />
             @if (ex.examMode) {
               @if (nextMission(); as m) {
                 <section class="mix learn" aria-labelledby="learn-title">

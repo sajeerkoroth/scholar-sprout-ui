@@ -1,5 +1,3 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MyReward } from '../../core/api/reward.service';
@@ -7,17 +5,11 @@ import { RewardCard } from './reward-card';
 
 /** Synthetic data only. */
 describe('Reward card on the child\'s Home (#159, #160)', () => {
-  let http: HttpTestingController;
-  beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])] });
-    http = TestBed.inject(HttpTestingController);
-  });
-  afterEach(() => http.verify());
+  beforeEach(() => TestBed.configureTestingModule({ providers: [provideRouter([])] }));
 
   const render = (body: MyReward | null) => {
     const f = TestBed.createComponent(RewardCard);
-    f.detectChanges();
-    http.expectOne('/api/v1/me/reward').flush(body, body ? {} : { status: 500, statusText: 'Error' });
+    f.componentRef.setInput('reward', body);
     f.detectChanges();
     return f.nativeElement as HTMLElement;
   };

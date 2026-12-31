@@ -676,6 +676,23 @@ describe('Play (S7–S9)', () => {
       expect(el().querySelector('.clock')).toBeNull();
     });
 
+    it('keeps the clock going when an answer does not arrive', () => {
+      vi.useFakeTimers();
+      try {
+        open();
+        f.componentInstance['value'].set('42');
+        f.detectChanges();
+        tap('Check');
+        http.expectOne(`${API}/${SID}/attempts`).flush(null, { status: 503, statusText: 'Down' });
+        vi.advanceTimersByTime(60_000);
+        f.detectChanges();
+        tap('Try again');
+        expect(el().querySelector('.clock')?.textContent).toContain('0:30');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('leaves without ending the round, so it can go on later', () => {
       const go: string[] = [];
       TestBed.inject(Router).navigateByUrl = (url) => { go.push(String(url)); return Promise.resolve(true); };

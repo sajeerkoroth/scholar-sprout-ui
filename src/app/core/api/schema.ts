@@ -999,7 +999,7 @@ export interface paths {
          *     kind PROOF (docs#160): takes no code. The Proof Round of the week that just ended, open Sunday to Tuesday
          *     (Asia/Qatar), one per week. Starting again goes on with the same questions (201, the same id). 10 questions for
          *     Grades 0–3 and 15 for Grade 4 and up: fresh ones on what earned points that week, and up to two on older mastered
-         *     skills. No hints. Each question has a time limit (secondsLeft on the item); a later answer is graded but does not
+         *     skills; fewer when the skills have only written questions and those run out. No hints. Each question has a time limit (secondsLeft on the item); a later answer is graded but does not
          *     count. Leaving does not stop the clock or change the open question. Answers earn no points; they do move mastery.
          *     The share of right answers, compared with the week's practice, sets how much of the week's points is payable.
          *
@@ -1985,7 +1985,7 @@ export interface components {
         };
         ProofResult: {
             /**
-             * @description NOT_YET while the week runs; NOT_NEEDED when nothing that earned points can be asked; OPEN while the child
+             * @description NOT_YET while the week runs; NOT_NEEDED when only lessons or bonuses earned points; OPEN while the child
              *     can take it; DONE when every question was answered; MISSED when its last day passed first (questions left
              *     count as wrong)
              * @enum {string}

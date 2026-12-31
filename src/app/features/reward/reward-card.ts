@@ -1,15 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { MyReward, RewardService } from '../../core/api/reward.service';
+import { MyReward } from '../../core/api/reward.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { dayName, rewardLabel } from './reward-text';
 
 /**
  * On the child's Home: the Proof Round while it waits (docs#160), then what last week's points became (docs#159). It says
- * the rules before Start, because a question's clock runs from the moment it opens. Shows nothing when there is neither,
- * or when it cannot be read.
+ * the rules before Start, because a question's clock runs from the moment it opens. Shows nothing when there is neither.
+ * Home reads it together with today's practice, so no Start button moves under a finger.
  */
 @Component({
   selector: 'app-reward-card',
@@ -46,12 +45,10 @@ import { dayName, rewardLabel } from './reward-text';
     .aloud { flex: none; padding: 0; }
   `,
 })
-export class RewardCard implements OnInit {
-  private readonly api = inject(RewardService);
-  private readonly destroyRef = inject(DestroyRef);
+export class RewardCard {
   protected readonly band = inject(GradeBandService);
   protected readonly speech = inject(SpeechService);
-  protected readonly reward = signal<MyReward | null>(null);
+  readonly reward = input<MyReward | null>(null);
 
   protected readonly title = computed(() => {
     const r = this.reward();
@@ -73,8 +70,4 @@ export class RewardCard implements OnInit {
     const what = rewardLabel(w.reward);
     return [points, what ? (w.status === 'GIVEN' ? `You got: ${what}. 🎉` : `You will get: ${what}. 🎉`) : 'No gift last week. This week is a new chance!'];
   });
-
-  ngOnInit() {
-    this.api.mine().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: (r) => this.reward.set(r), error: () => {} });
-  }
 }

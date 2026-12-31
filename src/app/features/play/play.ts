@@ -323,14 +323,14 @@ export class Play implements OnInit, OnDestroy {
     const it = this.item();
     if (!s || !it || !this.canCheck()) return;
     const response = this.value().trim();
-    this.phase.set('checking');
-    clearInterval(this.ticking);
+    this.phase.set('checking'); // the clock goes on: the server's does too when this answer never arrives
     this.speech.stop();
     this.api
       .attempt(s.id, it.slot, response, this.attemptId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {
+          clearInterval(this.ticking);
           this.result.set(r);
           this.history.update((h) => ({ ...h, [this.answered()]: { item: it, response, result: r } }));
           this.answered.update((n) => n + 1);

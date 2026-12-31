@@ -25,6 +25,7 @@ import { FindLink } from '../topic/find-link';
 import { LessonCard, nextLessonOf } from './lesson-card';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
+import { MyReward, RewardService } from '../../core/api/reward.service';
 import { RewardCard } from '../reward/reward-card';
 
 /** Today's practice does not wait longer than this for the missions; the books have a limit of their own. */
@@ -65,6 +66,7 @@ export class Home {
   private readonly examApi = inject(ExamService);
   private readonly missionApi = inject(MissionService);
   private readonly bookApi = inject(BookService);
+  private readonly rewardApi = inject(RewardService);
   private readonly router = inject(Router);
 
   protected readonly isAuthenticated = toSignal(
@@ -98,6 +100,8 @@ export class Home {
   protected readonly books = signal<BookProgress[]>([]);
   /** Topic lessons by subject (docs#181), left out when they cannot be read. */
   protected readonly lessons = signal<SubjectLessons[]>([]);
+  /** The waiting Proof Round or last week's reward (docs#159, docs#160), left out when it cannot be read. */
+  protected readonly reward = signal<MyReward | null>(null);
   /** What Read aloud says for "My subjects" and for the exam quest. */
   protected readonly subjectsAloud = computed(() => {
     return ['My subjects.', ...this.books().map((b) => {
@@ -192,12 +196,13 @@ export class Home {
 
   protected loadExams() {
     this.examsFailed.set(false);
-    // Both are shown together, so "Learn first" never pushes the quest's button down under a finger.
-    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons() }).pipe(switchMap(({ exams, books, lessons }) =>
+    // All are shown together, so "Learn first" or the Proof Round never pushes the quest's button down under a finger.
+    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons(), reward: this.readReward() }).pipe(switchMap(({ exams, books, lessons, reward }) =>
       (exams.examMode ? this.readMissions() : of(null)).pipe(
-        map((missions) => ({ exams, books, lessons, missions })),
+        map((missions) => ({ exams, books, lessons, reward, missions })),
       ))).subscribe({
-      next: ({ exams, books, lessons, missions }) => {
+      next: ({ exams, books, lessons, reward, missions }) => {
+        this.reward.set(reward);
         this.books.set(books);
         this.lessons.set(lessons);
         this.missions.set(missions);
@@ -219,6 +224,10 @@ export class Home {
 
   private readLessons() {
     return this.missionApi.allLessons().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of([])));
+  }
+
+  private readReward() {
+    return this.rewardApi.mine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
   }
 
   /** So are the books: without them the child sees Home as it was before book mode. */
