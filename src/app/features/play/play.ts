@@ -31,7 +31,7 @@ import { PointsService } from '../../core/api/points.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { AnswerDictation } from './answer-dictation';
-import { AnswerMcq } from './answer-mcq';
+import { AnswerMcq, optionWords } from './answer-mcq';
 import { AnswerNumber } from './answer-number';
 import { PointsBar } from '../points-bar/points-bar';
 import { Feedback } from './feedback';
@@ -41,6 +41,9 @@ import { MediaUrlPipe } from '../../core/api/media-url';
 import { DiagramSrcPipe } from '../../core/api/diagram-src';
 
 type Phase = 'loading' | 'question' | 'checking' | 'feedback' | 'summary' | 'over' | 'error';
+
+/** With a stop at its end, so the voice pauses between answers. */
+const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 
 /**
  * S7 question player. Shows what the server serves, sends the raw answer, and shows the server's verdict
@@ -268,7 +271,15 @@ export class Play implements OnInit, OnDestroy {
 
   protected readAloud() {
     const it = this.shown();
-    if (it) this.speech.speak(it.speak ?? it.stem.text);
+    if (!it) return;
+    // The server says whether the answers may be heard too (docs#184): not where reading them is the task.
+    const answers = it.readOptions ? (it.options ?? []).map((o) => sentence(optionWords(o))) : [];
+    this.speech.speak(it.speak ?? [it.stem.text, ...answers].join(' '));
+  }
+
+  /** Junior hears the answer they tap, so a child who cannot read yet knows which is which. */
+  protected hearChoice(words: string) {
+    if (this.item()?.readOptions && this.band.readEveryQuestion()) this.speech.speak(words);
   }
 
   protected askHint() {
@@ -321,6 +332,9 @@ export class Play implements OnInit, OnDestroy {
   /** Wrong answers: first the hint, then "Why?" adds the explanation, then Next. */
   protected showWhy() {
     this.why.set(true);
+    const it = this.item();
+    const r = this.result();
+    if (it?.readOptions && r && this.band.readEveryQuestion()) this.speech.speak(r.feedback.explanation);
   }
 
   protected next() {

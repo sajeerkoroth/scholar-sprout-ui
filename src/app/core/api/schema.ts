@@ -647,6 +647,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/media/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pictures that need a credit, for the app's credits page
+         * @description docs#182. Public, like the pictures themselves. Pictures made for ScholarSprout and those free of any condition
+         *     are not listed.
+         */
+        get: operations["getPictureCredits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/{sha256}": {
         parameters: {
             query?: never;
@@ -1368,13 +1389,18 @@ export interface components {
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
-        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"];
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"];
         MissionTalkStep: {
             /** @enum {string} */
             kind: "story" | "recap";
             /** @description What the robot says; read aloud to Junior */
             say: string;
             pics?: components["schemas"]["MissionPicture"][];
+            /** @description Something to try at home (docs#183); on a recap only */
+            home?: {
+                pic?: components["schemas"]["MissionPicture"];
+                todo: string[];
+            };
         };
         /** @description Cut a bar into smaller pieces; the shaded share stays the same */
         MissionCutStep: {
@@ -1495,6 +1521,112 @@ export interface components {
             /** @description In the right order; the client mixes them */
             items: components["schemas"]["MissionOrderItem"][];
         };
+        /** @description Tap the button and the picture changes, stage by stage (docs#183) */
+        MissionWatchStep: {
+            /** @enum {string} */
+            kind: "watch";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            button: string;
+            /** @description The first is shown before the tap */
+            frames: components["schemas"]["MissionPicture"][];
+        };
+        /** @description Tap a guess; none is wrong (docs#183). The client keeps it for the lesson and shows it in later watch, try and why steps */
+        MissionGuessStep: {
+            /** @enum {string} */
+            kind: "guess";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description The guesses */
+            options: {
+                /** @description Named by the endings of a why step */
+                id: string;
+                text: string;
+                pic: components["schemas"]["MissionPicture"];
+            }[];
+        };
+        /** @description Change one thing and see the result; done when every choice is tried (docs#183) */
+        MissionTryStep: {
+            /** @enum {string} */
+            kind: "try";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            start?: components["schemas"]["MissionPicture"];
+            /** @description In the order shown */
+            choices: {
+                text: string;
+                pic?: components["schemas"]["MissionPicture"];
+                result: components["schemas"]["MissionPicture"];
+                /** @description What the robot says with the result */
+                reply: string;
+            }[];
+        };
+        /** @description A close-up in parts, one sentence each (docs#183); done at the last part */
+        MissionWhyStep: {
+            /** @enum {string} */
+            kind: "why";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description In order */
+            frames: {
+                pic: components["schemas"]["MissionPicture"];
+                say: string;
+                /** @description The word to learn */
+                label?: string;
+            }[];
+            /** @description Added to the last sentence when the child guessed this */
+            endings?: {
+                /** @description Id of an option of the guess step before */
+                guess: string;
+                say: string;
+            }[];
+        };
+        /** @description Tap each picture to see a photo and one sentence; done when all are seen (docs#183) */
+        MissionMeetStep: {
+            /** @enum {string} */
+            kind: "meet";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description In the order shown */
+            things: {
+                text: string;
+                pic: components["schemas"]["MissionPicture"];
+                photo: components["schemas"]["MissionPicture"];
+                say: string;
+            }[];
+        };
+        /** @description Put things one at a time into groups; a wrong group gets a hint and another try (docs#183) */
+        MissionSortStep: {
+            /** @enum {string} */
+            kind: "sort";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Two or three */
+            groups: {
+                id: string;
+                text: string;
+                pic?: components["schemas"]["MissionPicture"];
+            }[];
+            /** @description In the order asked */
+            things: {
+                text: string;
+                pic: components["schemas"]["MissionPicture"];
+                /** @description Id of the group it belongs in */
+                group: string;
+                /** @description What the robot says after a wrong group */
+                hint: string;
+            }[];
+        };
         /** @description Add or take away with egg boxes of ten and loose eggs, beside the written sum (docs#154; the kind keeps the name of its first picture, a garland). Adding makes at most one new ten, and taking away opens at most one. The answer is never above 99 or below 0. */
         MissionGarlandStep: {
             /** @enum {string} */
@@ -1541,11 +1673,16 @@ export interface components {
             reply: string;
             pics?: components["schemas"]["MissionPicture"][];
         };
+        /** @description Has an icon or, in picture lessons (docs#183), a pic */
         MissionOrderItem: {
-            icon: string;
+            /** @description One emoji */
+            icon?: string;
+            pic?: components["schemas"]["MissionPicture"];
             text: string;
+            /** @description What the robot says when it is put in its place */
+            reply?: string;
         };
-        MissionPicture: components["schemas"]["MissionBarPicture"] | components["schemas"]["MissionIconsPicture"] | components["schemas"]["MissionStackPicture"];
+        MissionPicture: components["schemas"]["MissionBarPicture"] | components["schemas"]["MissionIconsPicture"] | components["schemas"]["MissionStackPicture"] | components["schemas"]["MissionImagePicture"];
         MissionBarPicture: {
             /** @enum {string} */
             type: "bar";
@@ -1567,6 +1704,17 @@ export interface components {
             count: number;
             /** @description Shown under the picture */
             label?: string;
+        };
+        /** @description A drawing or photo from the media repo (docs#182). It keeps still; the app changes between pictures. */
+        MissionImagePicture: {
+            /** @enum {string} */
+            type: "image";
+            /** @description Relative URL of the image, /api/v1/media/{sha256} */
+            url: string;
+            /** @description Alt text from the media repo */
+            alt: string;
+            /** @description A short sentence under the picture, where it would mislead without one */
+            caption?: string;
         };
         MissionStackPicture: {
             /** @enum {string} */
@@ -1678,7 +1826,10 @@ export interface components {
             type: "MCQ" | "NUMBER" | "FILL_BLANK" | "DICTATION";
             difficulty: number;
             stem: components["schemas"]["ItemStem"];
-            /** @description The type-specific body exactly as released (options, answers, error tags) */
+            /**
+             * @description The type-specific body as released (options, answers, error tags), except that an option's picture is a
+             *     MediaRef
+             */
             body: {
                 [key: string]: unknown;
             };
@@ -1709,6 +1860,19 @@ export interface components {
             /** @enum {string} */
             kind: "FRACTION_STRIP" | "SHADED_SHAPE" | "NUMBER_LINE" | "BLOCK_STACK" | "BALANCE" | "CLOCK" | "FLAT_SHAPE" | "SHAPE_ROW" | "LINES" | "PICTOGRAPH" | "PLAN" | "RULER" | "SQUARE_GRID" | "FRACTION_WALL" | "BAR_GRAPH" | "TURN" | "CLOCK_TURN" | "ANGLE" | "GLYPHS" | "DESIGN" | "STREET_MAP" | "KEY_MAP" | "METRO_MAP" | "NUMBERED_GRID" | "POLYGON" | "TILING" | "SHAPE_PIECES" | "CIRCLE" | "WEAVE" | "CUBE_NET" | "CUBES";
             diagram: components["schemas"]["Diagram"];
+        };
+        PictureCredit: {
+            /** @description Relative URL of the image, /api/v1/media/{sha256} */
+            url: string;
+            alt: string;
+            /** @description The credit line as the source asks for it */
+            credit: string;
+            /** @example CC BY 4.0 */
+            licence: string;
+            /** @description The page the picture came from */
+            sourceUrl?: string;
+            /** @description What was changed, e.g. cropped; absent when nothing was */
+            changes?: string;
         };
         MediaRef: {
             /** @description Relative URL of the image, /api/v1/media/{sha256} */
@@ -1842,6 +2006,11 @@ export interface components {
             speak?: string | null;
             /** @description MCQ only, in display order */
             options?: components["schemas"]["ServedOption"][];
+            /**
+             * @description True on a written question whose answers may be read aloud with it (docs#184), so a child can answer by
+             *     listening. Absent where reading the answers is the task, and on generated questions.
+             */
+            readOptions?: boolean;
             /** @description NUMBER only, when the answer has a unit */
             unit?: string | null;
             /**
@@ -1861,7 +2030,9 @@ export interface components {
         ServedOption: {
             /** @description Send this as the attempt's response */
             id: string;
+            /** @description Empty when the picture is the whole answer (docs#184); its alt text then says what it shows */
             text: string;
+            media?: components["schemas"]["MediaRef"];
         };
         AttemptRequest: {
             /**
@@ -1897,8 +2068,13 @@ export interface components {
             hint: string;
             /** @description Shown after the answer; explains the right answer */
             explanation: string;
-            /** @description The right answer as text, shown only after the child has answered */
+            /**
+             * @description The right answer as text, shown only after the child has answered; the alt text when it is a picture
+             *     without words
+             */
             correctAnswer?: string;
+            /** @description The picture of the right answer, when it has one (docs#184) */
+            correctMedia?: components["schemas"]["MediaRef"];
         };
         Hint: {
             slot: number;
@@ -3463,6 +3639,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    getPictureCredits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One entry per picture, in the order of their credit lines; empty when none needs a credit */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PictureCredit"][];
+                };
             };
         };
     };

@@ -9,17 +9,23 @@ import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { subjectOfSkill, subjectPath } from '../../core/subjects';
 import { MissionPics } from './mission-pics';
-import { spoken, thingScale } from './mission-text';
+import { alsoOnScreen, captionsOf, Guess, Said, spoken, thingScale } from './mission-text';
 import { StepBalance } from './step-balance';
 import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
 import { StepEggBox } from './step-egg-box';
+import { StepGuess } from './step-guess';
 import { StepJump } from './step-jump';
 import { StepMeasure } from './step-measure';
+import { StepMeet } from './step-meet';
 import { StepOrder } from './step-order';
 import { StepPour } from './step-pour';
 import { StepRows } from './step-rows';
 import { StepShade } from './step-shade';
+import { StepSort } from './step-sort';
+import { StepTry } from './step-try';
+import { StepWatch } from './step-watch';
+import { StepWhy } from './step-why';
 
 /**
  * Plays a chapter mission (docs#107) or a topic lesson (docs#181), /mission/:code. The robot says one short thing for each step, read aloud to
@@ -31,7 +37,8 @@ import { StepShade } from './step-shade';
 @Component({
   selector: 'app-mission',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepJump, StepMeasure, StepOrder, StepPour, StepRows, StepShade],
+  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepGuess, StepJump, StepMeasure, StepMeet, StepOrder, StepPour, StepRows,
+    StepShade, StepSort, StepTry, StepWatch, StepWhy],
   templateUrl: './mission.html',
   styleUrls: ['../play/play.scss', './mission.scss'],
 })
@@ -52,6 +59,11 @@ export class MissionPage implements OnDestroy {
   protected readonly index = signal(0);
   /** What the robot says now: the step's words, a reply, or its "done" words. */
   protected readonly says = signal('');
+  /** Heard after it, because it is written elsewhere on the screen. */
+  private readonly also = signal('');
+  /** The guess the child made in this lesson, shown again beside the results (docs#183). */
+  protected readonly guessed = signal<Guess | null>(null);
+  protected readonly showsGuess = computed(() => ['watch', 'try', 'why'].includes(this.view()?.step.kind ?? ''));
   /** The step on screen is played. */
   protected readonly solved = signal(false);
   /** How many steps have been played, so the child can go back to them and forward again without replaying. */
@@ -97,6 +109,7 @@ export class MissionPage implements OnDestroy {
   protected load() {
     this.error.set(null);
     this.mission.set(null);
+    this.guessed.set(null);
     // The band is known before the first step, so a Junior child hears it too.
     this.band.load().pipe(switchMap(() => this.api.get(this.code())), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (m) => {
@@ -113,22 +126,24 @@ export class MissionPage implements OnDestroy {
   }
 
   /** What an activity answers. On a phone the words may be above the screen by then, so they come back into view. */
-  protected reply(text: string) {
-    this.say(text);
+  protected reply(said: string | Said) {
+    if (typeof said === 'string') this.say(said);
+    else this.say(said.say, captionsOf(said.pics));
     const words = this.words()?.nativeElement;
     if (words && words.getBoundingClientRect().top < 0) words.scrollIntoView?.({ block: 'start' });
   }
 
-  protected say(text: string) {
+  protected say(text: string, also = '') {
     this.says.set(text);
+    this.also.set(also);
     if (this.band.readEveryQuestion()) this.readAloud();
   }
 
   protected readAloud() {
-    this.speech.speak(spoken(this.says()));
+    this.speech.speak(spoken(`${this.says()} ${this.also()}`.trim()));
   }
 
-  /** `choose` has said its reply already; the others end with their "done" words. */
+  /** The picture steps, `order` and `choose` have said their reply already; the others end with their "done" words. */
   protected finishStep(done?: string) {
     this.markPlayed();
     if (done) this.reply(done);
@@ -168,7 +183,8 @@ export class MissionPage implements OnDestroy {
     this.index.set(index);
     this.solved.set(false);
     if (this.talks()) this.markPlayed();
-    this.say(this.view()?.step.say ?? '');
+    const step = this.view()?.step;
+    this.say(step?.say ?? '', alsoOnScreen(step));
     window.scrollTo?.({ top: 0 });
   }
 }

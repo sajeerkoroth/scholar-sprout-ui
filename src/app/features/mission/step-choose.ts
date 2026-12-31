@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { components } from '../../core/api/schema';
 import { MissionPics } from './mission-pics';
+import { Said } from './mission-text';
 
 type Option = components['schemas']['MissionOption'];
 
@@ -25,7 +26,7 @@ type Option = components['schemas']['MissionOption'];
 })
 export class StepChoose {
   readonly step = input.required<components['schemas']['MissionChooseStep']>();
-  readonly reply = output<string>();
+  readonly reply = output<Said>();
   readonly solved = output<void>();
 
   protected readonly picked = signal<Option | null>(null);
@@ -34,7 +35,7 @@ export class StepChoose {
   protected pick(o: Option) {
     if (this.picked()?.right) return;
     this.picked.set(o);
-    this.reply.emit(o.reply);
+    this.reply.emit({ say: o.reply, pics: o.pics });
     if (o.right) this.solved.emit();
   }
 }

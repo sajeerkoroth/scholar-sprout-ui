@@ -1,10 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, OnDestroy, output, signal } from '@angular/core';
+import { MediaUrlPipe } from '../../core/api/media-url';
 import { AttemptResult, ServedItem } from '../../core/api/practice.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { Star } from '../stars/star';
 
 const CELEBRATE_MS = 1600;
 const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
+
+/** The words of the right answer; empty when it is a picture alone, whose alt text the server sends as the answer (docs#184). */
+export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer === f.correctMedia?.alt ? '' : (f.correctAnswer ?? ''));
 
 /**
  * S8 feedback. Correct: a short, skippable celebration and the points the server awarded.
@@ -14,7 +18,7 @@ const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
 @Component({
   selector: 'app-feedback',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Star],
+  imports: [Star, MediaUrlPipe],
   template: `
     @if (result().correct) {
       <button type="button" class="panel yes" (click)="next.emit()" aria-live="assertive">
@@ -35,7 +39,10 @@ const CHEERS = ['Great job!', 'You got it!', 'Brilliant!', 'Super!'];
         } @else if (why()) {
           <p class="why">{{ result().feedback.explanation }}</p>
           @if (showAnswer()) {
-            <p class="why">The answer is <strong>{{ result().feedback.correctAnswer }}</strong>.</p>
+            <p class="why">The answer is @if (rightWords(); as words) {<strong>{{ words }}</strong>.} @else {this one:}</p>
+            @if (result().feedback.correctMedia; as m) {
+              <img [src]="m.url | mediaUrl" [alt]="m.alt" />
+            }
           }
         }
       </section>
@@ -64,6 +71,7 @@ export class Feedback implements OnDestroy {
   protected readonly showAnswer = computed(
     () => this.itemType() !== 'DICTATION' && !!this.result().feedback.correctAnswer,
   );
+  protected readonly rightWords = computed(() => rightWords(this.result()));
   private timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {

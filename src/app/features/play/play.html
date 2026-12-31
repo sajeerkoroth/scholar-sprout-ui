@@ -80,7 +80,7 @@
               @switch (it.type) {
                 @case ('MCQ') {
                   <app-answer-mcq [options]="it.options ?? []" [disabled]="phase() !== 'question'"
-                                  [(value)]="value" />
+                                  [(value)]="value" (picked)="hearChoice($event)" />
                 }
                 @case ('NUMBER') {
                   <app-answer-number [unit]="it.unit" [disabled]="phase() !== 'question'" [(value)]="value" />
