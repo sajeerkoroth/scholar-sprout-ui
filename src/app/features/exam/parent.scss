@@ -31,6 +31,9 @@ legend { padding: 0; margin-bottom: 0.5rem; font-weight: 600; }
 .pick .pdf { margin-left: 2.25rem; }
 /* Keyboard focus never ends up under the Save bar. */
 form :is(input, select, a, .head button) { scroll-margin-block: 8rem; }
+form section + section { margin-top: 1.5rem; }
+/* A subject's own tick (docs#171): the heading of its part of the form. */
+h2.pick { margin-bottom: 1rem; }
 .note, .save { margin-top: 1rem; }
 .save button { width: 100%; min-height: 56px; font-size: 1.15rem; }
 .save p { margin: 0 0 0.5rem; }

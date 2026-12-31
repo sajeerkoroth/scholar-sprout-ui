@@ -3,6 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { WideScreen } from '../../core/layout/wide-screen';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { of } from 'rxjs';
+import { MenuService } from '../../core/menu/menu.service';
 import { ExamChapter } from './exam-chapter';
 
 /** Synthetic data only. */
@@ -28,7 +31,8 @@ describe('Exam chapter for a child (#66)', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
+        { provide: OidcSecurityService, useValue: { isAuthenticated$: of({ isAuthenticated: true }) } }],
     });
     http = TestBed.inject(HttpTestingController);
     go = [];
@@ -197,12 +201,42 @@ describe('Exam chapter for a child (#66)', () => {
     });
   });
 
-  it.each([['Maths from a chapter of the book', 1, '/my-book'], ['Home from an exam chapter outside it', 2, '/']])(
+  it.each([['Maths from a chapter of the book', 1, '/my-book/maths'], ['Home from an exam chapter outside it', 2, '/']])(
     'leads back to %s (#148)', (_, inBook, link) => {
       const el = open('NCERT.TB5.C01', undefined, { ...BOOK, chapters: [bookChapter(inBook)] });
       expect(el.querySelector('.back')?.getAttribute('href')).toBe(link);
       expect(el.querySelector('app-book-chapters')).toBeNull();
     });
+
+  describe('with books in two subjects (#171)', () => {
+    const ENGLISH = { ...BOOK, subject: 'ENGLISH', book: 'Test Reader' };
+    const start = (maths: object | null) => {
+      const f = TestBed.createComponent(ExamChapter);
+      f.componentRef.setInput('code', 'NCERT.TB5.C02');
+      f.detectChanges();
+      http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+      http.expectOne('/api/v1/me/books').flush([BOOK, ENGLISH]);
+      http.expectOne('/api/v1/me/books/MATHS').flush(maths, maths ? {} : { status: 500, statusText: 'Error' });
+      http.expectOne('/api/v1/me/books/ENGLISH').flush({ ...ENGLISH, chapters: [bookChapter(2)] });
+      http.expectOne('/api/v1/me/exam-seasons').flush({ examMode: false, seasons: [] });
+      http.expectOne('/api/v1/me/missions').flush({ doneToday: false, chapters: [] });
+      f.detectChanges();
+      return f;
+    };
+
+    it.each([['', { ...BOOK, chapters: [bookChapter(1)] }], [', also when the Maths book cannot be read', null]])(
+      'belongs to the English book%s', (_, maths) => {
+        const f = start(maths);
+        const el = f.nativeElement as HTMLElement;
+        expect(el.querySelector('.back')?.textContent).toBe('‹ English');
+        expect(el.querySelector('.back')?.getAttribute('href')).toBe('/my-book/english');
+        expect(TestBed.inject(MenuService).subject()).toBe('ENGLISH');
+        [...el.querySelectorAll('button')].find((b) => b.textContent!.includes("We're on this chapter"))!.click();
+        http.expectOne({ method: 'PUT', url: '/api/v1/me/books/ENGLISH/current-chapter' }).flush(ENGLISH);
+        f.detectChanges();
+        expect(el.textContent).toContain('Our class is here');
+      });
+  });
 
   describe('on a wide screen (#148)', () => {
     beforeEach(() => TestBed.inject(WideScreen).on.set(true));

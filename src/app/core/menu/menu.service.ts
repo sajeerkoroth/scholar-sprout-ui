@@ -5,18 +5,22 @@ import { ActivatedRouteSnapshot, NavigationEnd, Router } from '@angular/router';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { catchError, filter, forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { BookService } from '../api/book.service';
+import { ExamSubjectName } from '../api/exam.service';
 import { MeService } from '../api/me.service';
 import { GradeBandService } from '../band/grade-band.service';
+import { SUBJECT_LABEL, subjectOfPath, subjectPath } from '../subjects';
 
-export type MenuKey = 'home' | 'maths' | 'topics' | 'book' | 'exam';
+/** What a route's `menu` says; `subject` stands for the subject on screen. */
+type PageKey = 'home' | 'subject' | 'topics' | 'book' | 'exam';
+export type MenuKey = PageKey | ExamSubjectName;
 
 export interface MenuItem {
-  key: MenuKey;
+  key: Exclude<MenuKey, 'subject'>;
   label: string;
   link: string;
 }
 
-/** The menu does not wait longer than this to learn whether the child has a Maths book. */
+/** The menu does not wait longer than this to learn which subjects the child has a book in. */
 const BOOK_WAIT_MS = 4000;
 /** Nor longer than this for anything: Log out must not wait for a server that does not answer. */
 const LOAD_WAIT_MS = 8000;
@@ -36,17 +40,24 @@ export class MenuService {
   private readonly band = inject(GradeBandService);
 
   private readonly signedIn = toSignal(this.oidc.isAuthenticated$.pipe(map((r) => r.isAuthenticated)), { initialValue: false });
-  private readonly page = signal<MenuKey | null>(null);
+  private readonly page = signal<PageKey | null>(null);
   private readonly role = signal<'STUDENT' | 'PARENT' | null>(null);
-  private readonly hasBook = signal(false);
+  /** The subjects the child follows a book in; each has its own item (docs#171). */
+  private readonly subjects = signal<ExamSubjectName[]>([]);
   private state: 'idle' | 'loading' | 'done' = 'idle';
 
   /** The child a parent is looking at, kept while the app is open. School book and Exam prep belong to one child. */
   readonly child = signal<string | null>(null);
+  /** The subject on screen. A chapter's address does not say it, so its page sets it; until then an only subject is taken. */
+  readonly subject = signal<ExamSubjectName | null>(null);
   /** False until the items are known, so none moves under a finger. */
   readonly ready = signal(false);
   /** The item of the page on screen; null when the page has no menu. */
-  readonly current = computed(() => (this.signedIn() ? this.page() : null));
+  readonly current = computed<MenuKey | null>(() => {
+    const page = this.signedIn() ? this.page() : null;
+    if (page !== 'subject') return page;
+    return this.subject() ?? (this.subjects().length === 1 ? this.subjects()[0] : page);
+  });
   /** Junior has the large top menu at every width. */
   readonly large = computed(() => this.role() === 'STUDENT' && this.band.isJunior());
 
@@ -57,7 +68,7 @@ export class MenuService {
   readonly items = computed<MenuItem[]>(() => {
     const items = [HOME];
     if (this.role() === 'STUDENT') {
-      if (this.hasBook()) items.push({ key: 'maths', label: 'Maths', link: '/my-book' });
+      items.push(...this.subjects().map((s) => ({ key: s, label: SUBJECT_LABEL[s], link: `/my-book/${subjectPath(s)}` })));
       if (!this.band.isJunior()) items.push({ key: 'topics', label: 'All topics', link: '/topics' });
     }
     const child = this.child();
@@ -92,6 +103,9 @@ export class MenuService {
     let route: ActivatedRouteSnapshot = this.router.routerState.snapshot.root;
     while (route.firstChild) route = route.firstChild;
     this.page.set(route.data['menu'] ?? null);
+    // From a book to one of its chapters the subject stays; any other page forgets it.
+    const subject = subjectOfPath(route.paramMap.get('subject'));
+    if (subject || this.page() !== 'subject') this.subject.set(subject ?? null);
     const child = route.paramMap.get('childId');
     if (child) this.child.set(child);
   }
@@ -102,15 +116,15 @@ export class MenuService {
     this.state = 'loading';
     this.meApi.getMe().pipe(switchMap((me) => {
       if (!me.roles.includes('STUDENT')) {
-        return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null, hasBook: false as boolean | null });
+        return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null, subjects: [] as ExamSubjectName[] | null });
       }
-      const book = this.bookApi.hasMine().pipe(timeout(BOOK_WAIT_MS), catchError(() => of(null)));
-      return forkJoin([book, this.band.load()]).pipe(map(([hasBook]) => ({ role: 'STUDENT' as const, hasBook })));
+      const books = this.bookApi.mySubjects().pipe(timeout(BOOK_WAIT_MS), catchError(() => of(null)));
+      return forkJoin([books, this.band.load()]).pipe(map(([subjects]) => ({ role: 'STUDENT' as const, subjects })));
     }), timeout(LOAD_WAIT_MS)).subscribe({
-      next: ({ role, hasBook }) => {
-        this.state = hasBook === null ? 'idle' : 'done'; // a book that could not be read is asked for again
+      next: ({ role, subjects }) => {
+        this.state = subjects === null ? 'idle' : 'done'; // books that could not be read is asked for again
         this.role.set(role);
-        this.hasBook.set(!!hasBook);
+        this.subjects.set(subjects ?? []);
         this.ready.set(true);
       },
       error: () => {

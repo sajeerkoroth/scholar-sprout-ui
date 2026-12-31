@@ -14,13 +14,14 @@ import { MissionOverview, MissionService } from '../../core/api/mission.service'
 import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
-import { examToday, SUBJECT_LABEL, whenLabel } from '../exam/exam-text';
+import { SUBJECT_LABEL } from '../../core/subjects';
+import { examToday, whenLabel } from '../exam/exam-text';
 import { PointsBar } from '../points-bar/points-bar';
 import { ItemPreviewView } from '../items/item-preview';
 import { DiagramSamples } from '../items/diagram-samples';
 import { ReviewList } from '../review/review-list';
 import { SpeechService } from '../../core/speech/speech.service';
-import { currentChapterOf, MathsCard } from './maths-card';
+import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
 
 /** Today's practice does not wait longer than this for the child's book, nor for the missions. */
@@ -34,7 +35,7 @@ const EXTRAS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
- * below that, "My subjects" has the child's school book, whose card opens the current chapter (docs#144), and in exam mode
+ * below that, "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
  * a parent sees one of their children at a time (`ParentHome`);
  * an admin picks an item of the active content pack to preview it.
@@ -42,7 +43,7 @@ const EXTRAS_WAIT_MS = 4000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, MathsCard, ReviewList],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, ReviewList],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -88,15 +89,15 @@ export class Home {
     const today = examToday();
     return (this.exams()?.seasons.find((s) => s.status === 'ACTIVE')?.subjects ?? []).filter((s) => s.examDate >= today);
   });
-  /** The child's school book; null when they follow none or it cannot be read, and Home is then as without one. */
-  protected readonly book = signal<BookProgress | null>(null);
+  /** The child's school books, one per subject at most. One that cannot be read is left out, as if not set. */
+  protected readonly books = signal<BookProgress[]>([]);
   /** What Read aloud says for "My subjects" and for the exam quest. */
   protected readonly subjectsAloud = computed(() => {
-    const b = this.book();
-    if (!b) return '';
-    const c = currentChapterOf(b);
-    const chapter = c ? `Chapter ${c.number}. ${c.title}.` : 'Which chapter is your class on?';
-    return `My subjects. ${SUBJECT_LABEL[b.subject]}, ${b.book}. ${chapter}`;
+    return ['My subjects.', ...this.books().map((b) => {
+      const c = currentChapterOf(b);
+      const chapter = c ? `Chapter ${c.number}. ${c.title}.` : 'Which chapter is your class on?';
+      return `${SUBJECT_LABEL[b.subject]}, ${b.book}. ${chapter}`;
+    })].join(' ');
   });
   protected readonly questAloud = computed(() => [
     'Exam quest.',
@@ -182,12 +183,12 @@ export class Home {
   protected loadExams() {
     this.examsFailed.set(false);
     // Both are shown together, so "Learn first" never pushes the quest's button down under a finger.
-    forkJoin({ exams: this.examApi.getMine(), book: this.readBook() }).pipe(switchMap(({ exams, book }) =>
+    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks() }).pipe(switchMap(({ exams, books }) =>
       (exams.examMode ? this.readMissions() : of(null)).pipe(
-        map((missions) => ({ exams, book, missions })),
+        map((missions) => ({ exams, books, missions })),
       ))).subscribe({
-      next: ({ exams, book, missions }) => {
-        this.book.set(book);
+      next: ({ exams, books, missions }) => {
+        this.books.set(books);
         this.missions.set(missions);
         this.exams.set(exams);
       },
@@ -205,9 +206,9 @@ export class Home {
     return this.missionApi.getMine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
   }
 
-  /** So is the book: without it the child sees Home as it was before book mode. */
-  private readBook() {
-    return this.bookApi.mine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
+  /** So are the books: without them the child sees Home as it was before book mode. */
+  private readBooks() {
+    return this.bookApi.allMine().pipe(map((mine) => mine.books), timeout(EXTRAS_WAIT_MS), catchError(() => of([])));
   }
 
   /** An installed app can stay open overnight: back on screen, "done for today" (quest or mission) is read again. */

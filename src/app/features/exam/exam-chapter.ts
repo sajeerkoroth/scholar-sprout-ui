@@ -2,10 +2,12 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, injec
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
 import { catchError, forkJoin, of, switchMap, timeout } from 'rxjs';
-import { BookProgress, BookService } from '../../core/api/book.service';
-import { ChapterProgress, ExamService } from '../../core/api/exam.service';
+import { BookService, MyBooks } from '../../core/api/book.service';
+import { ExamService, ExamSubject } from '../../core/api/exam.service';
 import { MissionOverview, MissionService } from '../../core/api/mission.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
+import { MenuService } from '../../core/menu/menu.service';
+import { SUBJECT_LABEL, subjectPath } from '../../core/subjects';
 import { WideScreen } from '../../core/layout/wide-screen';
 import { BookChapters } from '../book/book-chapters';
 import { BookTitle } from '../book/book-title';
@@ -14,7 +16,7 @@ import { MissionPath } from '../mission/mission-path';
 import { ChapterStars } from './chapter-stars';
 import { failText } from './exam-text';
 
-/** An exam chapter does not wait longer than this for the child's book. */
+/** An exam chapter does not wait longer than this for the child's books. */
 const BOOK_WAIT_MS = 4000;
 
 /**
@@ -31,8 +33,8 @@ const BOOK_WAIT_MS = 4000;
     <main class="card" [class.wide]="list()">
       @if (list(); as b) {
         <app-book-title [book]="b" />
-      } @else if (inBook()) {
-        <a class="back" routerLink="/my-book">‹ Maths</a>
+      } @else if (book(); as b) {
+        <a class="back" [routerLink]="['/my-book', subjectPath(b.subject)]">‹ {{ subjectLabel[b.subject] }}</a>
       } @else {
         <a class="back" routerLink="/">‹ Home</a>
       }
@@ -124,20 +126,25 @@ export class ExamChapter {
   /** Route param of /chapter/:code. */
   readonly code = input.required<string>();
 
-  /** What was read: the chapters of the coming exams, and the child's book, or why it could not be read. */
-  private readonly data = signal<{ exam: ChapterProgress[]; book: BookProgress | null; bookFailed?: number } | null>(null);
+  /** What was read: the coming exams, and the child's books, or why one could not be read. */
+  private readonly data = signal<({ exams: ExamSubject[] } & MyBooks) | null>(null);
   private readonly missionData = signal<MissionOverview | null>(null);
   private loading = false;
 
-  private readonly bookChapter = computed(() => this.data()?.book?.chapters.find((c) => c.code === this.code()));
-  protected readonly chapter = computed(() => this.data()?.exam.find((c) => c.code === this.code()) ?? this.bookChapter());
-  protected readonly inBook = computed(() => !!this.bookChapter());
+  private readonly exam = computed(() => this.data()?.exams.find((s) => s.chapters.some((c) => c.code === this.code())));
+  /** The child's book this chapter is in, if any. */
+  protected readonly book = computed(() => this.data()?.books.find((b) => b.chapters.some((c) => c.code === this.code())));
+  protected readonly chapter = computed(() =>
+    (this.exam() ?? this.book())?.chapters.find((c) => c.code === this.code()));
+  protected readonly inBook = computed(() => !!this.book());
   /** The book whose chapters stand beside this one, on a wide screen. */
-  protected readonly list = computed(() => (this.wide.on() && this.inBook() ? this.data()?.book : null));
+  protected readonly list = computed(() => (this.wide.on() ? this.book() : null));
   protected readonly missions = computed(() =>
     this.missionData()?.chapters.find((c) => c.chapterCode === this.code())?.missions ?? []);
-  /** Code of the chapter the class is on. */
-  protected readonly classAt = signal<string | undefined>(undefined);
+  /** Code of the chapter the class is on, in this chapter's book. */
+  protected readonly classAt = computed(() => this.book()?.currentChapter?.code);
+  protected readonly subjectLabel = SUBJECT_LABEL;
+  protected readonly subjectPath = subjectPath;
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -146,6 +153,11 @@ export class ExamChapter {
     effect(() => {
       this.code(); // the router keeps this component when only the code changes
       untracked(() => this.open());
+    });
+    const menu = inject(MenuService);
+    effect(() => {
+      const subject = (this.book() ?? this.exam())?.subject;
+      if (subject) menu.subject.set(subject);
     });
   }
 
@@ -156,17 +168,12 @@ export class ExamChapter {
     this.band.load().pipe(switchMap(() => forkJoin({
       o: this.api.getMine(),
       // An exam chapter still opens when the book cannot be read, or not in time.
-      book: this.bookApi.mine().pipe(timeout(BOOK_WAIT_MS), catchError((e: { status?: number }) => of({ failed: e.status ?? 0 }))),
+      mine: this.bookApi.allMine().pipe(timeout(BOOK_WAIT_MS),
+        catchError((e: { status?: number }) => of<MyBooks>({ books: [], failed: e.status ?? 0 }))),
     })), takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: ({ o, book }) => {
+      next: ({ o, mine }) => {
         this.loading = false;
-        const failed = book && 'failed' in book ? book : null;
-        const mine = book && 'chapters' in book ? book : null;
-        this.data.set({
-          exam: o.seasons.filter((s) => s.status === 'ACTIVE').flatMap((s) => s.subjects).flatMap((s) => s.chapters),
-          book: mine, bookFailed: failed?.failed,
-        });
-        this.classAt.set(mine?.currentChapter?.code);
+        this.data.set({ exams: o.seasons.filter((s) => s.status === 'ACTIVE').flatMap((s) => s.subjects), ...mine });
         this.settle();
       },
       error: (e) => {
@@ -178,12 +185,15 @@ export class ExamChapter {
 
   protected setCurrent() {
     const code = this.code();
+    const book = this.book();
+    const currentChapter = book?.chapters.find((c) => c.code === code);
+    if (!book || !currentChapter) return;
     this.saving.set(true);
     this.saveError.set(null);
-    this.bookApi.setMyChapter(code).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.bookApi.setMyChapter(book.subject, code).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.saving.set(false);
-        this.classAt.set(code);
+        this.data.update((d) => d && { ...d, books: d.books.map((b) => (b.subject === book.subject ? { ...b, currentChapter } : b)) });
       },
       error: (e) => {
         this.saving.set(false);
@@ -195,7 +205,7 @@ export class ExamChapter {
   private open() {
     this.saveError.set(null);
     const data = this.data();
-    if (data && data.bookFailed === undefined) {
+    if (data && data.failed === undefined) {
       this.error.set(null);
       window.scrollTo?.({ top: 0 }); // from a chapter further down the list
       this.settle();
@@ -204,7 +214,7 @@ export class ExamChapter {
 
   /** The data is there: this chapter's missions, or why there is no chapter. */
   private settle() {
-    const failed = this.data()?.bookFailed;
+    const failed = this.data()?.failed;
     if (this.chapter()) {
       if (!this.missionData()) this.loadMissions();
     } else if (failed !== undefined) this.fail(failed);

@@ -371,14 +371,15 @@ describe('Home (S4 Today)', () => {
       notInApp: [], progress: 40, skillsMastered: 0, skillsInApp: 2, ...extra,
     });
     /** `book` null: the book itself cannot be read. */
-    const open = (book: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM, grade = 5) => {
+    const open = (book: object | null, exam: { examMode: boolean; [k: string]: unknown } = NO_EXAM, grade = 5, english?: object) => {
       const f = TestBed.createComponent(Home);
       f.detectChanges();
       http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
       http.expectOne('/api/v1/me/skills').flush({ grade, skills: [{ code: 'M.ONE', title: 'Skill one', subject: 'MATHS', grade: 5 }] });
       http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
       const base = { subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' };
-      http.expectOne('/api/v1/me/books').flush([base]);
+      http.expectOne('/api/v1/me/books').flush(english ? [base, english] : [base]);
+      if (english) http.expectOne('/api/v1/me/books/ENGLISH').flush(english);
       http.expectOne('/api/v1/me/books/MATHS').flush(book && { ...base, chapters: [chapter(1), chapter(2)], ...book },
         book ? {} : { status: 500, statusText: 'Error' });
       http.expectOne('/api/v1/me/exam-seasons').flush(exam);
@@ -392,7 +393,7 @@ describe('Home (S4 Today)', () => {
     };
     /** Every link of the page, in order. */
     const links = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-    const card = (el: HTMLElement) => el.querySelector('app-maths-card')?.textContent?.replace(/\s+/g, ' ').trim();
+    const card = (el: HTMLElement) => el.querySelector('app-subject-card')?.textContent?.replace(/\s+/g, ' ').trim();
 
     it('comes after the Daily Mix, and opens the current chapter', () => {
       const el = open({ currentChapter: CURRENT }).nativeElement as HTMLElement;
@@ -405,13 +406,13 @@ describe('Home (S4 Today)', () => {
       const none = chapter(2, { progress: undefined, skillsInApp: 0 });
       const el = open({ currentChapter: CURRENT, chapters: [none] }).nativeElement as HTMLElement;
       expect(card(el)).toContain('Use your book');
-      expect(el.querySelector('app-maths-card .stars')).toBeNull();
+      expect(el.querySelector('app-subject-card .stars')).toBeNull();
     });
 
     it('asks which chapter the class is on when none is set, and opens the book', () => {
       const el = open({}).nativeElement as HTMLElement;
       expect(card(el)).toContain('Which chapter is your class on?');
-      expect(links(el)).toEqual(['/play/mix', '/my-book']);
+      expect(links(el)).toEqual(['/play/mix', '/my-book/maths']);
     });
 
     it('is between the quest and the exam chapters in exam mode', () => {
@@ -426,6 +427,15 @@ describe('Home (S4 Today)', () => {
       const el = open(null).nativeElement as HTMLElement;
       expect(links(el)).toEqual(['/play/mix']);
       expect(el.textContent).not.toMatch(/My subjects|Test Book/);
+    });
+
+    it('has a card for each book, also when another cannot be read (#171)', () => {
+      const english = { subject: 'ENGLISH', publisher: 'NCERT', book: 'Test Reader', chapters: [] };
+      const cards = (el: HTMLElement) => [...el.querySelectorAll('app-subject-card strong')].map((s) => s.textContent);
+      expect(cards(open({ currentChapter: CURRENT }, NO_EXAM, 5, english).nativeElement)).toEqual(['Maths', 'English']);
+      const el = open(null, NO_EXAM, 5, english).nativeElement as HTMLElement;
+      expect(cards(el)).toEqual(['English']);
+      expect(links(el)).toEqual(['/play/mix', '/my-book/english']);
     });
 
     it('reads the main card and the subjects aloud for Junior', () => {

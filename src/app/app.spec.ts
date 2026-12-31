@@ -7,6 +7,7 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { BehaviorSubject, of } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
+import { MenuService } from './core/menu/menu.service';
 
 @Component({ template: '' })
 class Page {}
@@ -64,6 +65,7 @@ describe('App shell and menu (#142)', () => {
     await go('/topics');
     expect(current()).toBe('All topics page');
     await go('/my-book');
+    expect(TestBed.inject(Router).url).toBe('/my-book/maths');
     expect(current()).toBe('Maths page');
     await go('/chapter/NCERT.TB5.C01');
     expect(current()).toBe('Maths true');
@@ -77,6 +79,23 @@ describe('App shell and menu (#142)', () => {
     expect(items()).toEqual(['Home', 'Maths', 'Log out']);
     expect(el().querySelector('nav')!.classList).toContain('large');
     expect(el().classList).not.toContain('side');
+  });
+
+  it('has an item for each subject with a book, and marks the one on screen (#171)', async () => {
+    await go('/');
+    child(2, ['SCIENCE', 'MATHS', 'ENGLISH'].map((subject) => ({ subject, publisher: 'NCERT', book: 'Test Book' })));
+    expect(items()).toEqual(['Home', 'Maths', 'English', 'Science', 'Log out']);
+    await go('/my-book/english');
+    expect(current()).toBe('English page');
+    await go('/chapter/NCERT.TE2.C01');
+    expect(current()).toBe('English true');
+    await go('/');
+    await go('/chapter/NCERT.TW2.C01'); // its page says the subject once it has read the books
+    expect(current()).toBeNull();
+    expect(el().querySelector('nav')).not.toBeNull();
+    TestBed.inject(MenuService).subject.set('SCIENCE');
+    f.detectChanges();
+    expect(current()).toBe('Science true');
   });
 
   it('hides Maths without a Maths book', async () => {

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
 import { BookProgress } from '../../core/api/book.service';
-import { SUBJECT_LABEL } from '../exam/exam-text';
+import { SUBJECT_ICON, SUBJECT_LABEL } from '../../core/subjects';
 
-/** The child's book as a heading: the Maths icon (the only book subject so far), then "Maths (Maths Mela)". */
+/** The child's book as a heading: the icon of its subject, then "Maths (Maths Mela)". */
 @Component({
   selector: 'app-book-title',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 17h2M14 17h2" /></svg>
+  template: `<svg viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon[book().subject]" /></svg>
     <span class="text"><strong>{{ subjectLabel[book().subject] }}</strong>&ngsp;<span class="name">({{ book().book }})</span></span>`,
   styles: `
     :host { display: flex; align-items: center; gap: 0.6rem; font-size: 1.5rem; line-height: 1.3; }
@@ -20,5 +20,6 @@ import { SUBJECT_LABEL } from '../exam/exam-text';
 })
 export class BookTitle {
   readonly book = input.required<Pick<BookProgress, 'subject' | 'book'>>();
+  protected readonly icon = SUBJECT_ICON;
   protected readonly subjectLabel = SUBJECT_LABEL;
 }

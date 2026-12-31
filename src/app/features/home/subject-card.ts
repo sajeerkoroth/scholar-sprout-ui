@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { RouterLink } from '@angular/router';
 import { BookProgress } from '../../core/api/book.service';
 import { ChapterStars } from '../exam/chapter-stars';
-import { SUBJECT_LABEL } from '../exam/exam-text';
+import { SUBJECT_ICON, SUBJECT_LABEL, subjectPath } from '../../core/subjects';
 
 /** The chapter the class is on, as the book lists it; undefined when none is set. */
 export const currentChapterOf = (b: BookProgress) => b.chapters.find((c) => c.code === b.currentChapter?.code);
@@ -12,12 +12,12 @@ export const currentChapterOf = (b: BookProgress) => b.chapters.find((c) => c.co
  * link, to that chapter's page (missions and Practise are there) or to the book when no chapter is set.
  */
 @Component({
-  selector: 'app-maths-card',
+  selector: 'app-subject-card',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [RouterLink, ChapterStars],
   template: `
-    <a [routerLink]="chapter() ? ['/chapter', chapter()!.code] : '/my-book'">
-      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 17h2M14 17h2" /></svg>
+    <a [routerLink]="chapter() ? ['/chapter', chapter()!.code] : ['/my-book', path()]">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon[book().subject]" /></svg>
       <span class="text">
         <span class="name"><strong>{{ subjectLabel[book().subject] }}</strong> ({{ book().book }})</span>
         @if (chapter(); as c) {
@@ -47,8 +47,10 @@ export const currentChapterOf = (b: BookProgress) => b.chapters.find((c) => c.co
     .go { inline-size: 1.5rem; block-size: 1.5rem; color: var(--ss-slate); }
   `,
 })
-export class MathsCard {
+export class SubjectCard {
   readonly book = input.required<BookProgress>();
   protected readonly chapter = computed(() => currentChapterOf(this.book()));
+  protected readonly path = computed(() => subjectPath(this.book().subject));
+  protected readonly icon = SUBJECT_ICON;
   protected readonly subjectLabel = SUBJECT_LABEL;
 }

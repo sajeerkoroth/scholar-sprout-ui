@@ -18,22 +18,24 @@
   <div class="layout">
     <section class="book" aria-labelledby="book-title">
       <h2 id="book-title">School book</h2>
-      @if (book().data; as b) {
-        <a class="tile" [routerLink]="['/book', id]">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8M8 12h2M14 12h2M8 17h2M14 17h2" /></svg>
-          <span class="text">
-            @if (b.maths; as m) {
-              <span><strong>{{ subjectLabel[m.subject] }}</strong> ({{ m.book }})</span>
-              <span class="muted">
-                @if (m.currentChapter; as c) { {{ c.number }}. {{ c.title }} } @else { Which chapter is the class on? }
-              </span>
-            } @else {
-              <strong>Maths</strong>
-              <span class="muted">Which textbook does the school use?</span>
-            }
-          </span>
-          <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
-        </a>
+      @if (book().data; as subjects) {
+        @for (s of subjects; track s.subject) {
+          <a class="tile" [routerLink]="['/book', id]">
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icon[s.subject]" /></svg>
+            <span class="text">
+              @if (s.book; as b) {
+                <span><strong>{{ subjectLabel[s.subject] }}</strong> ({{ b.book }})</span>
+                <span class="muted">
+                  @if (b.currentChapter; as c) { {{ c.number }}. {{ c.title }} } @else { Which chapter is the class on? }
+                </span>
+              } @else {
+                <strong>{{ subjectLabel[s.subject] }}</strong>
+                <span class="muted">Which textbook does the school use?</span>
+              }
+            </span>
+            <svg class="go" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+          </a>
+        }
       } @else if (book().failed) {
         <p class="error" role="alert">The school book did not load.</p>
         <button type="button" (click)="loadBook(id)">Try again</button>

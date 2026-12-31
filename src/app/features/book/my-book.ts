@@ -1,13 +1,14 @@
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, OnInit, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
-import { switchMap } from 'rxjs';
+import { Subscription, switchMap } from 'rxjs';
 import { BookProgress, BookService } from '../../core/api/book.service';
 import { GradeBandService } from '../../core/band/grade-band.service';
 import { WideScreen } from '../../core/layout/wide-screen';
 import { ChapterStars } from '../exam/chapter-stars';
 import { failText } from '../exam/exam-text';
-import { currentChapterOf } from '../home/maths-card';
+import { subjectOfPath } from '../../core/subjects';
+import { currentChapterOf } from '../home/subject-card';
 import { BookChapters } from './book-chapters';
 import { BookTitle } from './book-title';
 import { ClassHere } from './class-here';
@@ -65,13 +66,17 @@ import { ClassHere } from './class-here';
     .again { min-height: var(--ss-tap); margin-top: 1rem; }
   `,
 })
-export class MyBook implements OnInit {
+export class MyBook {
   private readonly api = inject(BookService);
   private readonly band = inject(GradeBandService);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly wide = inject(WideScreen);
 
+  /** Route param of /my-book/:subject. */
+  readonly subject = input.required<string>();
+
+  private reading?: Subscription;
   private readonly book = signal<BookProgress | null>(null);
   protected readonly error = signal<string | null>(null);
   protected readonly current = computed(() => {
@@ -83,6 +88,10 @@ export class MyBook implements OnInit {
 
   constructor() {
     effect(() => {
+      this.subject(); // the router keeps this component when only the subject changes
+      untracked(() => this.load());
+    });
+    effect(() => {
       const c = this.current();
       // Replaced, so Back leaves Maths instead of coming here again.
       if (c && this.wide.on()) {
@@ -92,14 +101,16 @@ export class MyBook implements OnInit {
     });
   }
 
-  ngOnInit() {
-    this.load();
-  }
-
   protected load() {
     this.error.set(null);
     this.book.set(null);
-    this.band.load().pipe(switchMap(() => this.api.mine()), takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.reading?.unsubscribe(); // a late answer about another subject is dropped
+    const subject = subjectOfPath(this.subject());
+    if (!subject) {
+      this.router.navigateByUrl('/');
+      return;
+    }
+    this.reading = this.band.load().pipe(switchMap(() => this.api.mine(subject)), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (b) => (b ? this.book.set(b) : this.router.navigateByUrl('/')),
       error: (e) => {
         if ([401, 403, 404].includes(e.status)) this.router.navigateByUrl('/');
