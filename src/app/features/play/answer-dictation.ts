@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 
 const MAX_LETTERS = 20;
 
@@ -6,23 +6,26 @@ const MAX_LETTERS = 20;
  * DICTATION: the child hears the word (never sees it), then spells it with the letter pad, or (Explorer) by
  * typing. Junior has no typing field: the spelling so far shows in a read-only line above the pad.
  * The word itself is not an input here: the player owns the read-aloud.
+ * FILL_BLANK (docs#174) uses the same pad for the word missing from a sentence: there is no word to hear.
  */
 @Component({
   selector: 'app-answer-dictation',
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <button type="button" class="tap listen" [disabled]="disabled() || !canSpeak()" (click)="listen.emit()">
-      🔊 Hear the word
-    </button>
+    @if (heard()) {
+      <button type="button" class="tap listen" [disabled]="disabled() || !canSpeak()" (click)="listen.emit()">
+        🔊 Hear the word
+      </button>
+    }
     @if (typing()) {
       <label class="field">
-        <span class="sr">Your spelling</span>
+        <span class="sr">{{ label() }}</span>
         <input type="text" class="typed" [value]="value()" [disabled]="disabled()" [attr.maxlength]="max"
                autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"
                (input)="typed($event)" />
       </label>
     } @else {
-      <output class="typed shown" aria-live="polite" aria-label="Your spelling">{{ value() || '?' }}</output>
+      <output class="typed shown" aria-live="polite" [attr.aria-label]="label()">{{ value() || '?' }}</output>
     }
     <div class="pad" role="group" aria-label="Letter pad">
       @for (k of letters; track k) {
@@ -47,12 +50,15 @@ const MAX_LETTERS = 20;
 })
 export class AnswerDictation {
   readonly canSpeak = input(true);
+  /** Dictation: the word is heard. False when it is missing from a sentence the child reads. */
+  readonly heard = input(true);
   /** Explorer may type; Junior spells with the letter pad only (no free typing). */
   readonly typing = input(true);
   readonly disabled = input(false);
   readonly value = model('');
   readonly listen = output<void>();
 
+  protected readonly label = computed(() => (this.heard() ? 'Your spelling' : 'Your word'));
   protected readonly max = MAX_LETTERS;
   protected readonly letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
 

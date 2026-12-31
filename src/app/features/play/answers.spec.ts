@@ -59,6 +59,20 @@ describe('answer types', () => {
     expect(f.componentInstance.value()).toBe('rain');
   });
 
+  it('FILL_BLANK: the same pad without a word to hear', async () => {
+    await TestBed.configureTestingModule({ imports: [AnswerDictation] }).compileComponents();
+    const f = TestBed.createComponent(AnswerDictation);
+    f.componentRef.setInput('heard', false);
+    f.componentRef.setInput('typing', false);
+    f.detectChanges();
+    const el: HTMLElement = f.nativeElement;
+    expect(el.textContent).not.toContain('Hear the word');
+    for (const k of ['f', 'e', 'e', 't']) byText(el, k).click();
+    f.detectChanges();
+    expect(el.querySelector('output')?.getAttribute('aria-label')).toBe('Your word');
+    expect(f.componentInstance.value()).toBe('feet');
+  });
+
   it('DICTATION: the listen button is off when speech is unavailable', async () => {
     await TestBed.configureTestingModule({ imports: [AnswerDictation] }).compileComponents();
     const f = TestBed.createComponent(AnswerDictation);

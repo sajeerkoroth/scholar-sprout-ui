@@ -90,6 +90,10 @@
                                         [disabled]="phase() !== 'question'"
                                         [(value)]="value" (listen)="readAloud()" />
                 }
+                @case ('FILL_BLANK') {
+                  <app-answer-dictation [heard]="false" [typing]="band.allowTyping()" [disabled]="phase() !== 'question'"
+                                        [(value)]="value" />
+                }
               }
             }
             <footer class="bar">
