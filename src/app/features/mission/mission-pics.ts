@@ -54,7 +54,7 @@ import { range } from './mission-text';
     figcaption { font-weight: 600; margin-block-start: 0.2rem; }
     /* The place is kept while a picture loads, so the buttons below do not move. */
     .image { flex: 1 1 6rem; max-inline-size: 26rem; }
-    img { display: block; inline-size: 100%; block-size: clamp(8rem, 24vh, 18rem); object-fit: contain; }
+    img { display: block; inline-size: 100%; block-size: var(--pic-size, clamp(8rem, 24vh, 18rem)); object-fit: contain; }
     .image figcaption { font-weight: 400; text-align: center; }
     .stack figcaption { text-align: center; }
     .whole { display: flex; box-sizing: border-box; block-size: 2.75rem; border: 2px solid var(--ss-ink);

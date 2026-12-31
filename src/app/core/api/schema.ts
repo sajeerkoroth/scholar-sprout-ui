@@ -1304,13 +1304,18 @@ export interface components {
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
-        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"];
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"];
         MissionTalkStep: {
             /** @enum {string} */
             kind: "story" | "recap";
             /** @description What the robot says; read aloud to Junior */
             say: string;
             pics?: components["schemas"]["MissionPicture"][];
+            /** @description Something to try at home (docs#183); on a recap only */
+            home?: {
+                pic?: components["schemas"]["MissionPicture"];
+                todo: string[];
+            };
         };
         /** @description Cut a bar into smaller pieces; the shaded share stays the same */
         MissionCutStep: {
@@ -1431,6 +1436,112 @@ export interface components {
             /** @description In the right order; the client mixes them */
             items: components["schemas"]["MissionOrderItem"][];
         };
+        /** @description Tap the button and the picture changes, stage by stage (docs#183) */
+        MissionWatchStep: {
+            /** @enum {string} */
+            kind: "watch";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            button: string;
+            /** @description The first is shown before the tap */
+            frames: components["schemas"]["MissionPicture"][];
+        };
+        /** @description Tap a guess; none is wrong (docs#183). The client keeps it for the lesson and shows it in later watch, try and why steps */
+        MissionGuessStep: {
+            /** @enum {string} */
+            kind: "guess";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description The guesses */
+            options: {
+                /** @description Named by the endings of a why step */
+                id: string;
+                text: string;
+                pic: components["schemas"]["MissionPicture"];
+            }[];
+        };
+        /** @description Change one thing and see the result; done when every choice is tried (docs#183) */
+        MissionTryStep: {
+            /** @enum {string} */
+            kind: "try";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            start?: components["schemas"]["MissionPicture"];
+            /** @description In the order shown */
+            choices: {
+                text: string;
+                pic?: components["schemas"]["MissionPicture"];
+                result: components["schemas"]["MissionPicture"];
+                /** @description What the robot says with the result */
+                reply: string;
+            }[];
+        };
+        /** @description A close-up in parts, one sentence each (docs#183); done at the last part */
+        MissionWhyStep: {
+            /** @enum {string} */
+            kind: "why";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description In order */
+            frames: {
+                pic: components["schemas"]["MissionPicture"];
+                say: string;
+                /** @description The word to learn */
+                label?: string;
+            }[];
+            /** @description Added to the last sentence when the child guessed this */
+            endings?: {
+                /** @description Id of an option of the guess step before */
+                guess: string;
+                say: string;
+            }[];
+        };
+        /** @description Tap each picture to see a photo and one sentence; done when all are seen (docs#183) */
+        MissionMeetStep: {
+            /** @enum {string} */
+            kind: "meet";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description In the order shown */
+            things: {
+                text: string;
+                pic: components["schemas"]["MissionPicture"];
+                photo: components["schemas"]["MissionPicture"];
+                say: string;
+            }[];
+        };
+        /** @description Put things one at a time into groups; a wrong group gets a hint and another try (docs#183) */
+        MissionSortStep: {
+            /** @enum {string} */
+            kind: "sort";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Two or three */
+            groups: {
+                id: string;
+                text: string;
+                pic?: components["schemas"]["MissionPicture"];
+            }[];
+            /** @description In the order asked */
+            things: {
+                text: string;
+                pic: components["schemas"]["MissionPicture"];
+                /** @description Id of the group it belongs in */
+                group: string;
+                /** @description What the robot says after a wrong group */
+                hint: string;
+            }[];
+        };
         /** @description Add or take away with egg boxes of ten and loose eggs, beside the written sum (docs#154; the kind keeps the name of its first picture, a garland). Adding makes at most one new ten, and taking away opens at most one. The answer is never above 99 or below 0. */
         MissionGarlandStep: {
             /** @enum {string} */
@@ -1477,9 +1588,14 @@ export interface components {
             reply: string;
             pics?: components["schemas"]["MissionPicture"][];
         };
+        /** @description Has an icon or, in picture lessons (docs#183), a pic */
         MissionOrderItem: {
-            icon: string;
+            /** @description One emoji */
+            icon?: string;
+            pic?: components["schemas"]["MissionPicture"];
             text: string;
+            /** @description What the robot says when it is put in its place */
+            reply?: string;
         };
         MissionPicture: components["schemas"]["MissionBarPicture"] | components["schemas"]["MissionIconsPicture"] | components["schemas"]["MissionStackPicture"] | components["schemas"]["MissionImagePicture"];
         MissionBarPicture: {
