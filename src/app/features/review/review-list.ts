@@ -107,7 +107,7 @@ export class ReviewList implements OnDestroy {
     for (const m of this.mastery()?.skills ?? []) {
       const badge = STATE_BADGE[m.state];
       const skill = skills.get(m.skillCode);
-      if (!badge || !skill) continue;
+      if (!badge || !skill || m.playable === false) continue; // one asked only in a story cannot start here (docs#179)
       // The contract makes the date optional: a row without one goes last. Equal dates keep the API's order.
       const nextReviewAt = m.nextReviewAt ? Date.parse(m.nextReviewAt) : Number.MAX_VALUE;
       rows.push({ code: m.skillCode, title: skill.title, subject: SUBJECT_LABEL[skill.subject], badge, nextReviewAt });
