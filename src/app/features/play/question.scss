@@ -20,6 +20,7 @@ img { display: block; inline-size: 100%; max-inline-size: 20rem; block-size: aut
 img.diagram { box-sizing: border-box; padding: 0.5rem; background: #fff; border-radius: var(--ss-radius); }
 .aids { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .aids .tap { flex: 1; padding-inline: 0.35rem; }
+.stem .hint + .tap { margin-block-start: 0.5rem; }
 
 /* The answers and the Check bar are one block only when they stand beside the question. */
 .asking { display: flex; flex-direction: column; padding-block-end: 0; }

@@ -19,7 +19,8 @@ class FakeSpeech {
   spoken: string[] = [];
   speak(t: string) { this.spoken.push(t); }
   prime() {}
-  stop() {}
+  stopped = 0;
+  stop() { this.stopped++; }
 }
 
 describe('Mission player (#107)', () => {
@@ -181,10 +182,16 @@ describe('Mission player (#107)', () => {
     ], 2);
     expect([...el().querySelectorAll('img')].map((i) => [i.getAttribute('src'), i.alt])).toEqual([['/api/v1/media/1', 'Picture 1'], ['/api/v1/media/2', 'Picture 2']]);
     expect([...el().querySelectorAll('figcaption')].map((c) => c.textContent)).toEqual(['A radar map.']);
+    const hear = () => tap('🔊 Read aloud');
+    hear();
     tap('Next');
+    hear();
     tap('B');
+    hear();
     tap('A');
+    hear();
     tap('Next');
+    hear();
     expect(speech.spoken).toEqual(['Here is Venus. A radar map.', 'Which is it?', 'Not yet.', 'Yes! The answer.', 'Colour as much. A cake.']);
   });
 
@@ -196,12 +203,16 @@ describe('Mission player (#107)', () => {
     expect(go[0][0]).toEqual(['/lessons', 'science']);
   });
 
-  it('reads every step and reply aloud to Junior', () => {
+  it('is silent for Junior too, and 🔊 reads the step or reply on screen', () => {
     const steps: MissionStep[] = [story, { kind: 'cut', say: 'Cut it.', done: 'Still 1/2!', parts: 2, shaded: 1, times: 2 }];
     open(steps, 2);
     tap('Next');
+    const before = speech.stopped;
     tap('✂️ Cut');
-    expect(speech.spoken).toEqual(['Hello there!', 'Cut it.', 'Still 1 over 2!']);
+    expect(speech.spoken).toEqual([]);
+    expect(speech.stopped).toBeGreaterThan(before); // old words never run on over new ones
+    tap('🔊 Read aloud');
+    expect(speech.spoken).toEqual(['Still 1 over 2!']);
   });
 
   it('is silent for Explorer until 🔊 is tapped', () => {

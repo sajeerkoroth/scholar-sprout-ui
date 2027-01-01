@@ -11,7 +11,7 @@ export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
 /**
  * An earlier question opened from the points at the top (docs#138): the child's answer and the explanation, to look at only.
  * An answer counts once, so nothing here can be changed or sent. As in feedback, a dictation word is never shown
- * as text, so its answer is left out and its explanation is read aloud.
+ * as text, so its answer is left out and its explanation can only be heard.
  */
 @Component({
   selector: 'app-look-back',
@@ -20,9 +20,7 @@ export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
   template: `
     <section class="panel" [class.yes]="past().result.correct">
       <p class="big">@if (past().result.correct) {<app-star /> You got it!} @else {Nearly!}</p>
-      @if (past().item.type === 'DICTATION') {
-        <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
-      } @else {
+      @if (past().item.type !== 'DICTATION') {
         <p>Your answer: <strong>{{ answer() }}</strong></p>
         @if (picked()?.media; as m) {
           <img [src]="m.url | mediaUrl" [alt]="m.alt" />
@@ -35,6 +33,7 @@ export type PastAnswer = Pick<AnsweredItem, 'item' | 'response' | 'result'>;
         }
         <p>{{ past().result.feedback.explanation }}</p>
       }
+      <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
     </section>
   `,
   styleUrl: './panel.scss',

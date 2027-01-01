@@ -69,12 +69,13 @@ describe('Picture lesson steps (#183)', () => {
     expect([shown(), nextOpen()]).toEqual(['Picture dry', false]);
     wait(1500);
     expect([says(), nextOpen()]).toEqual(['It is gone!', true]);
-    expect(spoken).toEqual(['Look.', 'It is gone! All dry.']);
+    tap('🔊 Read aloud');
+    expect(spoken).toEqual(['It is gone! All dry.']);
     tap('Watch again');
     expect(shown()).toBe('Picture big');
     wait(4500);
     expect(shown()).toBe('Picture dry');
-    expect(spoken).toHaveLength(2);
+    expect(spoken).toHaveLength(1);
   });
 
   it('guess: no guess is wrong, it can be changed, and later steps show it and end with it', () => {
@@ -119,7 +120,8 @@ describe('Picture lesson steps (#183)', () => {
     expect([says(), shown(), nextOpen()]).toEqual(['Nearly all left. Hotter is faster!', 'Picture full', true]);
     tap('Hot'); // to look again
     expect(says()).toBe('All gone.');
-    expect(spoken[1]).toBe('All gone. After one hour.');
+    tap('🔊 Read aloud');
+    expect(spoken.at(-1)).toBe('All gone. After one hour.');
   });
 
   it('meet: shows the photo and sentence of each, and is done when all are seen', () => {
@@ -129,12 +131,14 @@ describe('Picture lesson steps (#183)', () => {
     expect([says(), shown(), nextOpen()]).toEqual(['It is red.', 'Picture mars', false]);
     tap('Venus');
     expect([says(), nextOpen()]).toEqual(['It is hot. You met them all!', true]);
+    tap('🔊 Read aloud');
     expect(spoken.at(-1)).toBe('It is hot. You met them all! A radar map.');
   });
 
   it('sort: a wrong group gets a hint and another try', () => {
     open([{ kind: 'sort', say: 'Put them in groups.', done: 'All sorted!', groups: [{ id: 'dry', text: 'Keeps dry' }, { id: 'wet', text: 'Gets wet' }],
       things: [{ text: 'Coat', pic: pic('coat'), group: 'dry', hint: 'It is plastic.' }, { text: 'Sock', pic: pic('sock'), group: 'wet', hint: 'It is cloth.' }] }, recap], 2);
+    tap('🔊 Read aloud');
     expect(spoken).toEqual(['Put them in groups. Coat.']);
     tap('Gets wet');
     expect([says(), el().querySelector('.thing')?.textContent]).toEqual(['It is plastic.', 'Coat']);
@@ -159,10 +163,11 @@ describe('Picture lesson steps (#183)', () => {
     expect([says(), nextOpen()]).toEqual(['Our home. You built it!', true]);
   });
 
-  it('recap: has a card to try at home, read aloud to Junior', () => {
+  it('recap: has a card to try at home, read aloud with the words', () => {
     open([{ kind: 'recap', say: 'That is all.', home: { todo: ['Fill a glass.', 'Look each day.'], pic: pic('glass') } }], 2);
     expect(activity().querySelector('h2')?.textContent).toBe('Try it at home');
     expect([...activity().querySelectorAll('li')].map((l) => l.textContent)).toEqual(['Fill a glass.', 'Look each day.']);
+    tap('🔊 Read aloud');
     expect(spoken).toEqual(['That is all. Try it at home. Fill a glass. Look each day.']);
   });
 });

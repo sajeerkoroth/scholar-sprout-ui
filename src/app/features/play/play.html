@@ -73,6 +73,7 @@
             }
             @if (hint() && phase() !== 'feedback' && !past()) {
               <p class="hint"><strong>Clue:</strong> {{ hint() }}</p>
+              <button type="button" class="tap" [disabled]="!speech.available()" (click)="speech.speak(hint()!)">🔊 Hear the clue</button>
             }
           </section>
 

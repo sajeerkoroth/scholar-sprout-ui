@@ -33,8 +33,8 @@ import { StepWatch } from './step-watch';
 import { StepWhy } from './step-why';
 
 /**
- * Plays a chapter mission (docs#107) or a topic lesson (docs#181), /mission/:code. The robot says one short thing for each step, read aloud to
- * Junior. The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
+ * Plays a chapter mission (docs#107) or a topic lesson (docs#181), /mission/:code. The robot says one short thing for each step, read aloud
+ * when 🔊 is tapped. The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
  * quick check, /play/mission/:mission, which the server grades. The points at the top
  * open any step played before, and the next one. A mission left part-way goes on at the next step, and one done before
  * starts at the first step with every point open (docs#138).
@@ -115,7 +115,7 @@ export class MissionPage implements OnDestroy {
     this.error.set(null);
     this.mission.set(null);
     this.guessed.set(null);
-    // The band is known before the first step, so a Junior child hears it too.
+    // The band is known before the first step, so it opens at the right size.
     this.band.load().pipe(switchMap(() => this.api.get(this.code())), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (m) => {
         this.mission.set(m);
@@ -141,7 +141,7 @@ export class MissionPage implements OnDestroy {
   protected say(text: string, also = '') {
     this.says.set(text);
     this.also.set(also);
-    if (this.band.readEveryQuestion()) this.readAloud();
+    this.speech.stop(); // the words before it may still be read aloud
   }
 
   protected readAloud() {
