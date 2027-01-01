@@ -189,6 +189,28 @@ describe('Play (S7–S9)', () => {
     expect(http.expectOne(API).request.body).toEqual({ kind: 'DAILY_MIX' });
   });
 
+  it('FILL_BLANK: types the missing word; the sentence is read with "blank", and Why? shows the answer', () => {
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, itemCount: 1, item: {
+      slot: 0, type: 'FILL_BLANK', skillCode: 'E.GRAM.TENSES', difficulty: 4,
+      stem: { text: 'Yesterday we ___ to the park. (go)' }, speak: 'Yesterday we blank to the park. (go)',
+    } });
+    f.detectChanges();
+    expect(el().textContent).not.toContain('Hear the word');
+    tap('🔊 Read aloud');
+    expect(speech.spoken).toEqual(['Yesterday we blank to the park. (go)']);
+    for (const k of ['g', 'o', 'e', 'd']) tap(k);
+    tap('Check');
+    const a = http.expectOne(`${API}/${SID}/attempts`);
+    expect(a.request.body).toMatchObject({ slot: 0, response: 'goed' });
+    a.flush({ ...result(0, false, 0), feedback: { hint: 'Look at the time words.', explanation: 'Go changes to went.', correctAnswer: 'went' } });
+    f.detectChanges();
+    expect(el().textContent).not.toContain('went');
+    tap('Why?');
+    expect(el().textContent).toContain('Go changes to went.');
+    expect(el().textContent).toContain('The answer is went');
+  });
+
   it('the points open answered questions to look at, and the question to answer now is kept as it was', () => {
     grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, kind: 'EXAM', itemCount: 4, answered: 1 }); // resumed: one answered before

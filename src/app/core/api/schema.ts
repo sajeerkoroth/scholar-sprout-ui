@@ -1989,19 +1989,23 @@ export interface components {
          * @description An item as the child sees it. Never carries answers, correct flags, accepted answers or error tags.
          *     Single exception, until server-made audio exists (DECISIONS, M3 practice): `speak`, set only on items
          *     where hearing the word is the task (dictation, spoken spelling prompts), holds that word for the
-         *     browser's speech. No other field carries an answer, and other items have no `speak`.
+         *     browser's speech. No other field carries an answer. A sentence with a gap has a `speak` without its answer.
          */
         ServedItem: {
             /** @description Position in the session; the attempt names it so a late answer cannot hit the next item */
             slot: number;
-            /** @enum {string} */
-            type: "MCQ" | "NUMBER" | "DICTATION";
+            /**
+             * @description FILL_BLANK (docs#174) is a sentence with a gap, shown as `___`; the child types the missing word
+             * @enum {string}
+             */
+            type: "MCQ" | "NUMBER" | "FILL_BLANK" | "DICTATION";
             skillCode: string;
             difficulty: number;
             stem: components["schemas"]["ItemStem"];
             /**
              * @description Dictation and spoken spelling prompts only: the word for the browser's speech to read aloud.
-             *     The single field that may carry an answer (DECISIONS, M3 practice). Absent on every other item.
+             *     The single field that may carry an answer (DECISIONS, M3 practice). A sentence with a gap has it too, with
+             *     "blank" for the gap, so it gives nothing away. Absent on every other item.
              */
             speak?: string | null;
             /** @description MCQ only, in display order */
