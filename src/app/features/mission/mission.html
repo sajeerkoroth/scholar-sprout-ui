@@ -22,7 +22,7 @@
           <span class="face" aria-hidden="true">🤖</span>
           <div class="bubble" [class.yes]="solved() && !talks()">
             <p class="says" aria-live="polite">{{ says() }}</p>
-            <button type="button" class="tap" [disabled]="!speech.available()" (click)="readAloud()">🔊 Read aloud</button>
+            <button type="button" class="tap" [disabled]="!speech.available()" (click)="toggleVoice()">{{ voice() ? '🔇 Stop reading' : '🔊 Read aloud' }}</button>
           </div>
         </div>
         @if (!speech.available()) {
