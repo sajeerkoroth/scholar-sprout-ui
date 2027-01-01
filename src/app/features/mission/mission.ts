@@ -15,13 +15,18 @@ import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
 import { StepEggBox } from './step-egg-box';
 import { StepGuess } from './step-guess';
+import { StepHalves } from './step-halves';
+import { StepHop } from './step-hop';
 import { StepJump } from './step-jump';
+import { StepLand } from './step-land';
 import { StepMeasure } from './step-measure';
 import { StepMeet } from './step-meet';
 import { StepOrder } from './step-order';
 import { StepPour } from './step-pour';
+import { StepRace } from './step-race';
 import { StepRows } from './step-rows';
 import { StepShade } from './step-shade';
+import { StepSides } from './step-sides';
 import { StepSort } from './step-sort';
 import { StepTry } from './step-try';
 import { StepWatch } from './step-watch';
@@ -37,8 +42,8 @@ import { StepWhy } from './step-why';
 @Component({
   selector: 'app-mission',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepGuess, StepJump, StepMeasure, StepMeet, StepOrder, StepPour, StepRows,
-    StepShade, StepSort, StepTry, StepWatch, StepWhy],
+  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepGuess, StepHalves, StepHop, StepJump, StepLand, StepMeasure, StepMeet, StepOrder, StepPour, StepRace,
+    StepRows, StepShade, StepSides, StepSort, StepTry, StepWatch, StepWhy],
   templateUrl: './mission.html',
   styleUrls: ['../play/play.scss', './mission.scss'],
 })

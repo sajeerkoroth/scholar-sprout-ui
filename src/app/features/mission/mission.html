@@ -52,6 +52,11 @@
                 @case ('sort') { <app-step-sort [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
                 @case ('garland') { <app-step-egg-box [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
                 @case ('rows') { <app-step-rows [step]="step" (reply)="reply($event)" (solved)="finishStep(step.done)" /> }
+                @case ('race') { <app-step-race [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('halves') { <app-step-halves [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('sides') { <app-step-sides [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('hop') { <app-step-hop [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
+                @case ('land') { <app-step-land [step]="step" (reply)="reply($event)" (solved)="finishStep()" /> }
                 @default {
                   @if (step.pics; as pics) { <app-mission-pics [pics]="pics" /> }
                   @if (step.home; as home) {
