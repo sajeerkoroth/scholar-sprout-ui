@@ -79,6 +79,7 @@ describe('Reading stories (#179)', () => {
     http.expectOne('/api/v1/me/passages').flush({ next: 'E.PASSAGE.B',
       passages: [one, { ...one, code: 'E.PASSAGE.B', title: 'B', parts: 2 }] });
     f.detectChanges();
+    expect(el().querySelector('a.back')!.getAttribute('href')).toBe('/english');
     const [a, b] = [...el().querySelectorAll('a.story')];
     expect(a.getAttribute('href')).toBe('/story/E.PASSAGE.A/1');
     expect(a.textContent).toContain('Read it again');

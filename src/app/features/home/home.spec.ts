@@ -41,6 +41,7 @@ describe('Home (S4 Today)', () => {
   /** The Science lessons (docs#181), the stories (docs#179) and the reward (docs#159); none unless given. Cancelled when the exams could not be read. */
   const lessons = (body: object = { topics: [] }, stories: object = { passages: [] }, reward: object = {}) => {
     http.match('/api/v1/me/lessons/SCIENCE').filter((r) => !r.cancelled).forEach((r) => r.flush(body));
+    http.match('/api/v1/me/lessons/ENGLISH').filter((r) => !r.cancelled).forEach((r) => r.flush({ topics: [] }));
     http.match('/api/v1/me/passages').filter((r) => !r.cancelled).forEach((r) => r.flush(stories));
     http.match('/api/v1/me/reward').filter((r) => !r.cancelled).forEach((r) => r.flush(reward));
   };

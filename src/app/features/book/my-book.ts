@@ -24,7 +24,11 @@ import { ClassHere } from './class-here';
   imports: [RouterLink, BookChapters, BookTitle, ChapterStars, ClassHere, FindLink],
   template: `
     <main class="card" [class.wide]="wide.on()">
-      <a class="back" routerLink="/">‹ Home</a>
+      @if (subject() === 'english') {
+        <a class="back" routerLink="/english">‹ English</a>
+      } @else {
+        <a class="back" routerLink="/">‹ Home</a>
+      }
       @if (shown(); as b) {
         <h1><app-book-title [book]="b" /></h1>
         <app-find-link [subject]="b.subject" />

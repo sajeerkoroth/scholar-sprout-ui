@@ -32,7 +32,11 @@ const STATE_TEXT: Record<MasteryState, string> = {
   template: `
     <main class="card">
       @if (topic(); as t) {
-        <a class="back" [routerLink]="['/find', path(t.subject)]" [queryParams]="{ q: q() || null }">‹ Find a topic</a>
+        @if (t.subject === 'ENGLISH' && !q()) {
+          <a class="back" routerLink="/english">‹ English</a>
+        } @else {
+          <a class="back" [routerLink]="['/find', path(t.subject)]" [queryParams]="{ q: q() || null }">‹ Find a topic</a>
+        }
         <h1>{{ t.title }}</h1>
         @if (t.ready) {
           @if (t.canPractise) {

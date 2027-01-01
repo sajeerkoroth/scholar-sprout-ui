@@ -30,10 +30,10 @@ describe('Topic page (docs#190)', () => {
     delete document.documentElement.dataset['band'];
   });
 
-  function open(topic: Topic | null, status = 200, grade = 5) {
+  function open(topic: Topic | null, status = 200, grade = 5, q: string | undefined = 'clok') {
     const f = TestBed.createComponent(TopicPage);
     f.componentRef.setInput('code', 'M.TIME');
-    f.componentRef.setInput('q', 'clok');
+    f.componentRef.setInput('q', q);
     f.detectChanges();
     http.expectOne('/api/v1/me/skills').flush({ grade, skills: [] });
     const read = http.expectOne('/api/v1/me/topics/M.TIME');
@@ -43,6 +43,10 @@ describe('Topic page (docs#190)', () => {
     return f.nativeElement as HTMLElement;
   }
   const links = (el: HTMLElement) => [...el.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+
+  it.each([['clok', '/find/english?q=clok'], ['', '/english']])('goes back from an English topic searched with "%s" to %s (#209)', (q, back) => {
+    expect(links(open({ ...TOPIC, subject: 'ENGLISH' }, 200, 5, q))[0]).toBe(back);
+  });
 
   it('leads to the first lesson not done, with practice, lessons and an easier topic', () => {
     const el = open(TOPIC);

@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { catchError, forkJoin, map, Observable, of } from 'rxjs';
+import { catchError, forkJoin, map, Observable, of, timeout } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { LESSON_SUBJECTS } from '../subjects';
 import { ExamSubjectName } from './exam.service';
@@ -16,6 +16,12 @@ export type MissionPicture = components['schemas']['MissionPicture'];
 
 /** A subject's topic lessons, for a page that shows several subjects. */
 export interface SubjectLessons extends LessonOverview { subject: ExamSubjectName }
+
+/** The subjects whose lessons could be read, and whether another one could not. */
+export interface AllLessons { lessons: SubjectLessons[]; failed: boolean }
+
+/** A page that shows several subjects does not wait longer than this for the lessons of one. */
+const LESSONS_WAIT_MS = 4000;
 
 /** STUDENT: chapter missions (docs#106) and topic lessons (docs#181). Their quick check is a practice session of kind MISSION. */
 @Injectable({ providedIn: 'root' })
@@ -33,16 +39,16 @@ export class MissionService {
     return this.http.get<LessonOverview>(`${environment.apiBaseUrl}/me/lessons/${subject}`);
   }
 
-  /** The subjects that have topic lessons for the child, with their lessons. */
-  allLessons(): Observable<SubjectLessons[]> {
+  /** The subjects that have topic lessons for the child, with their lessons. One that cannot be read, or not in time, does not hide the others. */
+  allLessons(): Observable<AllLessons> {
     return forkJoin(LESSON_SUBJECTS.map((subject) => this.lessons(subject).pipe(
+      timeout(LESSONS_WAIT_MS),
       map((l) => ({ ...l, subject })),
-      // An API from before docs#181 does not know the address.
       catchError((e: { status?: number }) => {
-        if (e.status === 404) return of({ subject, topics: [] });
-        throw e;
+        // An API from before docs#181 does not know the address.
+        return of(e.status === 404 ? { subject, topics: [] } : null);
       }),
-    ))).pipe(map((all) => all.filter((l) => l.topics.length)));
+    ))).pipe(map((all) => ({ lessons: all.filter((l) => l !== null).filter((l) => l.topics.length), failed: all.includes(null) })));
   }
 
   /** One mission with its steps. */

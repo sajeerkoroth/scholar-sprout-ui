@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 
-/** `menu` names the menu item a page belongs to; a page without it has no menu (docs#142). `subject`: the item of the subject on screen. */
+/** `menu` names the menu item a page belongs to; a page without it has no menu (docs#142). `subject`: the item of the subject on screen, from the address or `data.subject`. */
 export const routes: Routes = [
   { path: '', data: { menu: 'home' }, loadComponent: () => import('./features/home/home').then((m) => m.Home) },
   { path: 'play/mix', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
@@ -20,7 +20,8 @@ export const routes: Routes = [
   { path: 'my-book', redirectTo: 'my-book/maths' }, // the address before docs#171
   { path: 'my-book/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/book/my-book').then((m) => m.MyBook) },
   { path: 'lessons/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/lessons/lessons').then((m) => m.Lessons) },
-  { path: 'stories', data: { menu: 'stories' }, loadComponent: () => import('./features/stories/stories').then((m) => m.Stories) },
+  { path: 'english', data: { menu: 'subject', subject: 'ENGLISH' }, loadComponent: () => import('./features/english/english').then((m) => m.English) },
+  { path: 'stories', data: { menu: 'subject', subject: 'ENGLISH' }, loadComponent: () => import('./features/stories/stories').then((m) => m.Stories) },
   { path: 'story/:code/:part', loadComponent: () => import('./features/stories/story').then((m) => m.StoryReader) },
   { path: 'play/passage/:passage/:part', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'credits', data: { menu: 'home' }, loadComponent: () => import('./features/credits/credits').then((m) => m.Credits) },
