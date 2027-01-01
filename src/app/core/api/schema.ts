@@ -2211,7 +2211,7 @@ export interface components {
             status: "NOT_YET" | "NOT_NEEDED" | "OPEN" | "DONE" | "MISSED";
             /**
              * @description The share of right answers in the Proof Round divided by the share right without a hint in the week's practice,
-             *     from 0.5 to 1. 1 while it is not known yet, 0.5 when no question was answered
+             *     reading stories left out, from 0.5 to 1. 1 while it is not known yet, 0.5 when no question was answered
              */
             factor: number;
             questions?: number;
