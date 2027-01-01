@@ -36,6 +36,7 @@ describe('App shell and menu (#142)', () => {
     http.verify();
     delete document.documentElement.dataset['band'];
     delete document.documentElement.dataset['role'];
+    sessionStorage.clear();
   });
 
   const go = async (url: string) => {
@@ -136,14 +137,14 @@ describe('App shell and menu (#142)', () => {
     expect(el().querySelectorAll('nav a')[1].getAttribute('href')).toBe('/my-book/science');
   });
 
-  it('gives a parent School book and Exam prep for the child in the address, and keeps them on Home', async () => {
+  it('gives a parent School book, Exam prep and Rewards for the child in the address, and keeps them on Home', async () => {
     await go('/exam/c-1/setup');
     me('PARENT');
     f.detectChanges();
-    expect(items()).toEqual(['Home', 'School book', 'Exam prep', 'Log out']);
+    expect(items()).toEqual(['Home', 'School book', 'Exam prep', 'Rewards', 'Log out']);
     expect(current()).toBe('Exam prep true');
     await go('/');
-    expect([...el().querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/book/c-1', '/exam/c-1']);
+    expect([...el().querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toEqual(['/', '/book/c-1', '/exam/c-1', '/rewards/c-1']);
   });
 
   it('gives a parent the parents\' look at once on their own pages, and never a grade band (#150)', async () => {
@@ -235,5 +236,21 @@ describe('App shell and menu (#142)', () => {
     await go('/topics');
     child(5);
     expect(items()).toHaveLength(4);
+  });
+
+  it('brings a parent back to the page that asked for the password, unless that was long ago (#159)', async () => {
+    const back = async (at: number) => {
+      sessionStorage.setItem('ss-return', JSON.stringify({ url: '/rewards/kid-1', at }));
+      signedIn.next({ isAuthenticated: false });
+      f.detectChanges();
+      signedIn.next({ isAuthenticated: true });
+      f.detectChanges();
+      await f.whenStable();
+      expect(sessionStorage.getItem('ss-return')).toBeNull();
+      return TestBed.inject(Router).url;
+    };
+    expect(await back(Date.now() - 11 * 60_000)).toBe('/');
+    expect(await back(Date.now() - 60_000)).toBe('/rewards/kid-1');
+    http.match(() => true);
   });
 });

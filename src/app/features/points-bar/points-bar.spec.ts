@@ -51,6 +51,20 @@ describe('PointsBar (S4)', () => {
     expect(el.querySelectorAll('.stars .on')).toHaveLength(10);
   });
 
+  it('says what the points are worth so far, as the server worked it out (#159)', () => {
+    const worth = (reward: Points['reward']) => {
+      const f = TestBed.createComponent(PointsBar);
+      f.detectChanges();
+      http.expectOne(POINTS).flush({ ...week(640), reward });
+      f.detectChanges();
+      return (f.nativeElement as HTMLElement).querySelector('.worth')?.textContent?.trim();
+    };
+    expect(worth({ kind: 'MONEY', amount: 6, currency: 'QAR', weeklyBudget: 10 })).toBe('🎁 6 QR so far');
+    expect(worth({ kind: 'GIFT', giftName: 'Pool trip', giftPoints: 800, giftEarned: false })).toBe('🎁 Pool trip at 800 points');
+    expect(worth({ kind: 'GIFT', giftName: 'Pool trip', giftPoints: 600, giftEarned: true })).toBe('🎁 Pool trip: you reached it!');
+    expect(worth(undefined)).toBeUndefined();
+  });
+
   it('is one star and the number for both bands when compact (#146)', () => {
     TestBed.inject(GradeBandService).set('junior');
     const f = TestBed.createComponent(PointsBar);

@@ -38,11 +38,11 @@ describe('Home (S4 Today)', () => {
     http.expectOne('/api/v1/me/missions').flush(body, body ? {} : { status: 500, statusText: 'Error' });
   /** The child's book list; empty for a child without one. */
   const noBook = () => http.expectOne('/api/v1/me/books').flush([]);
-  /** The Science lessons (docs#181); none unless given. Cancelled when the exams could not be read. */
-  const lessons = (body: object = { topics: [] }, stories: object = { passages: [] }) => {
+  /** The Science lessons (docs#181), the reading stories (docs#179) and the reward (docs#159); none unless given. Cancelled when the exams could not be read. */
+  const lessons = (body: object = { topics: [] }, stories: object = { passages: [] }, reward: object = {}) => {
     http.match('/api/v1/me/lessons/SCIENCE').filter((r) => !r.cancelled).forEach((r) => r.flush(body));
-    // The reading stories (docs#179) are read with them; none unless given.
     http.match('/api/v1/me/passages').filter((r) => !r.cancelled).forEach((r) => r.flush(stories));
+    http.match('/api/v1/me/reward').filter((r) => !r.cancelled).forEach((r) => r.flush(reward));
   };
   const exams = (body: { examMode: boolean; [k: string]: unknown } = NO_EXAM, mine: object | null = NO_MISSIONS) => {
     noBook();
@@ -50,6 +50,26 @@ describe('Home (S4 Today)', () => {
     http.expectOne('/api/v1/me/exam-seasons').flush(body);
     if (body.examMode) missions(mine);
   };
+
+  it('shows a waiting Proof Round together with the Daily Mix, so neither Start moves under a finger', () => {
+    const f = TestBed.createComponent(Home);
+    f.detectChanges();
+    http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+    http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
+    http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+    http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+    http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+    f.detectChanges();
+    http.match('/api/v1/me/points').forEach((r) => r.flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 }));
+    const starts = () => [...(f.nativeElement as HTMLElement).querySelectorAll('a.start')].map((a) => a.getAttribute('href'));
+    noBook();
+    http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
+    f.detectChanges();
+    expect(starts()).toEqual([]);
+    lessons(undefined, undefined, { proof: { weekStart: '2026-12-13', lastDay: '2026-12-22', questions: 15, answered: 0, secondsPerQuestion: 90 } });
+    f.detectChanges();
+    expect(starts()).toEqual(['/play/proof', '/play/mix']);
+  });
 
   it('shows a child the points bar and the Daily Mix Start', () => {
     const f = TestBed.createComponent(Home);

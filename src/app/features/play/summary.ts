@@ -18,7 +18,11 @@ import { Star } from '../stars/star';
       <span class="trophy" aria-hidden="true">{{ notPassed() ? '💪' : '🏆' }}</span>
       <h1 id="sum-title">{{ title() }}</h1>
       <div class="earned">
-        <p class="pts"><app-star /> <strong>{{ total() }}</strong> {{ total() === 1 ? 'point' : 'points' }}</p>
+        @if (summary().proof) {
+          <p class="pts">{{ safe() }}</p>
+        } @else {
+          <p class="pts"><app-star /> <strong>{{ total() }}</strong> {{ total() === 1 ? 'point' : 'points' }}</p>
+        }
         @if (bonus(); as text) {
           <p>{{ text }}</p>
         }
@@ -42,7 +46,7 @@ import { Star } from '../stars/star';
           <a class="tap primary" [routerLink]="link" replaceUrl>Read part {{ link[2] }}</a>
         }
         <button type="button" class="tap" [class.primary]="!failed() && !(isStory() && summary().complete && nextPart())" (click)="done.emit()">Done</button>
-        @if (!isMission() && !isQuest() && !isStory()) {
+        @if (!isMission() && !isQuest() && !isStory() && !isProof()) {
           <button type="button" class="tap" (click)="again.emit()">One more</button>
         } @else if (isQuest() && !summary().complete) {
           <button type="button" class="tap" (click)="again.emit()">Keep going</button>
@@ -81,6 +85,13 @@ export class Summary {
   /** One quest a day: a finished one offers no second, a stopped one goes on. */
   protected readonly isQuest = computed(() => this.summary().kind === 'EXAM');
 
+  /** A week's Proof Round (docs#160): it earns no points, and says how many of the week's points count. */
+  protected readonly isProof = computed(() => this.summary().kind === 'PROOF');
+  protected readonly safe = computed(() => {
+    const p = this.summary().proof;
+    return !p ? '' : p.payablePoints >= p.points ? 'All your points are safe!' : `${p.payablePoints} of your ${p.points} points count.`;
+  });
+
   /** A finished mission is played again from its chapter, not from its check. */
   protected readonly isMission = computed(() => this.summary().kind === 'MISSION');
   /** The questions of a reading story (docs#179); played again from the story. */
@@ -96,7 +107,7 @@ export class Summary {
       : 'Answer all the questions to finish your mission.';
   });
   protected readonly title = computed(() =>
-    this.notPassed() ? 'Nearly there!' : !this.summary().complete ? 'Well done!'
+    this.isProof() ? (this.summary().complete ? 'Proof Round done!' : 'The Proof Round is over') : this.notPassed() ? 'Nearly there!' : !this.summary().complete ? 'Well done!'
       : this.isMission() ? 'Mission done!' : this.summary().kind === 'BOOK' ? 'Chapter practice done!' : this.isStory() ? (this.nextPart() ? 'Part done!' : 'You finished the story!') : this.isQuest() ? 'Quest done!' : 'Daily Mix done!');
   protected readonly bonusName = computed(() =>
     this.isMission() ? 'mission bonus' : this.isQuest() ? 'bonus for keeping up your quests' : 'Daily Mix bonus');
@@ -114,6 +125,10 @@ export class Summary {
   protected readonly total = computed(() => this.summary().pointsAwarded + this.summary().bonusPoints);
 
   protected readAloud() {
+    if (this.isProof()) {
+      this.speech.speak(`${this.title()} ${this.safe()} ${this.answers().replace(' ·', ',')}.`);
+      return;
+    }
     const points = `${this.total()} ${this.total() === 1 ? 'point' : 'points'}`;
     this.speech.speak(`${this.title()} ${points}${this.bonus() ? ', ' + this.bonus() : ''}. ${this.answers().replace(' ·', ',')}.${this.note() ? ' ' + this.note() : ''}`);
   }

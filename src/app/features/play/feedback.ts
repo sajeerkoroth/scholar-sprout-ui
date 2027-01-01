@@ -27,9 +27,12 @@ export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer =
         @if (result().pointsAwarded > 0) {
           <span class="pts">+{{ result().pointsAwarded }} {{ result().pointsAwarded === 1 ? 'point' : 'points' }}</span>
         }
-        @if (auto()) {
-          <span class="skip">Tap to go on</span>
-        }
+          @if (result().late) {
+            <span>The time was over, so this one does not count.</span>
+          }
+          @if (auto()) {
+            <span class="skip">Tap to go on</span>
+          }
       </button>
     } @else {
       <section class="panel" aria-live="assertive">

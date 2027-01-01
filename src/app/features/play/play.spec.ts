@@ -672,4 +672,72 @@ describe('Play (S7–S9)', () => {
       expect(speech.spoken).toEqual(['Which spelling is right?']);
     });
   });
+
+  describe('Proof Round (#160)', () => {
+    const proof: PracticeSession = { ...mix, kind: 'PROOF', itemCount: 2, answered: 0, item: { ...num, slot: 0, secondsLeft: 90 } };
+    const open = (body: object = proof, status?: { status: number; statusText: string }) => {
+      http.expectOne(SKILLS).flush({ grade: GRADE_5, skills: [] });
+      const start = http.expectOne(API);
+      expect(start.request.body).toEqual({ kind: 'PROOF' });
+      start.flush(body, status);
+      f.detectChanges();
+    };
+    beforeEach(() => f.componentRef.setInput('proof', true));
+
+    it('has a clock and no hint, and says when a right answer came too late', () => {
+      open();
+      expect(el().querySelector('.clock')?.textContent).toContain('1:30');
+      expect(el().textContent).not.toContain('Hint');
+      expect(el().querySelector('app-points-bar')).toBeNull(); // the round earns none
+      f.componentInstance['value'].set('42');
+      f.detectChanges();
+      tap('Check');
+      http.expectOne(`${API}/${SID}/attempts`).flush({ ...result(0, true, 0), late: true });
+      f.detectChanges();
+      expect(el().textContent).toContain('does not count');
+      expect(el().querySelector('.clock')).toBeNull();
+    });
+
+    it('keeps the clock going when an answer does not arrive', () => {
+      vi.useFakeTimers();
+      try {
+        open();
+        f.componentInstance['value'].set('42');
+        f.detectChanges();
+        tap('Check');
+        http.expectOne(`${API}/${SID}/attempts`).flush(null, { status: 503, statusText: 'Down' });
+        vi.advanceTimersByTime(60_000);
+        f.detectChanges();
+        tap('Try again');
+        expect(el().querySelector('.clock')?.textContent).toContain('0:30');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('leaves without ending the round, so it can go on later', () => {
+      const go: string[] = [];
+      TestBed.inject(Router).navigateByUrl = (url) => { go.push(String(url)); return Promise.resolve(true); };
+      open();
+      tap('Stop');
+      expect(go).toEqual(['/']);
+      http.expectNone(`${API}/${SID}/finish`);
+    });
+
+    it('says how many of the points count, and offers no second round', () => {
+      open({ ...proof, item: null });
+      const summary = { id: SID, kind: 'PROOF', itemCount: 2, complete: true, status: 'FINISHED', startedAt: mix.startedAt,
+        attempts: 2, correct: 1, pointsAwarded: 0, bonusPoints: 0, proof: { points: 640, payablePoints: 400 } };
+      http.expectOne(`${API}/${SID}/finish`).flush(summary);
+      f.detectChanges();
+      expect(el().textContent).toContain('Proof Round done!');
+      expect(el().textContent).toContain('400 of your 640 points count.');
+      expect(el().textContent).not.toMatch(/One more|(^|\D)0 points/);
+    });
+
+    it('explains when it is done or there is none', () => {
+      open({}, { status: 409, statusText: 'Conflict' });
+      expect(el().textContent).toContain('Your Proof Round is done');
+    });
+  });
 });

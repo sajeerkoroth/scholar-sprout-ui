@@ -56,7 +56,8 @@ const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
  * /play/skill/:code (one skill), /play/mission/:mission (the quick check of a chapter mission, docs#107),
  * /play/chapter/:chapter (practice of one chapter of the child's book, docs#121), /play/chapter/:chapter/advanced (its advanced questions, docs#131)
  * /play/passage/:passage/:part (the questions of a reading story, docs#179: the story can be read again from a question, and
- * every answer shows the sentence that proves it)
+ * every answer shows the sentence that proves it), /play/proof (last week's Proof Round, docs#160: a clock, no hints; Stop
+ * leaves, and starting again goes on with it)
  * and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
@@ -100,6 +101,9 @@ export class Play implements OnInit, OnDestroy {
   /** Route data of /play/exam. */
   readonly exam = input(false, { transform: booleanAttribute });
 
+  /** Route data of /play/proof. */
+  readonly proof = input(false, { transform: booleanAttribute });
+
   /** Route data of /play/chapter/:chapter/advanced. */
   readonly advanced = input(false, { transform: booleanAttribute });
 
@@ -129,7 +133,7 @@ export class Play implements OnInit, OnDestroy {
   protected readonly peeking = signal(false);
   protected readonly peekPage = signal(0);
   /** Where the story proves the answer on screen; only once the question is answered. */
-  protected readonly proof = computed(() => {
+  protected readonly storyProof = computed(() => {
     const evidence = (this.past()?.result ?? this.result())?.feedback.evidence;
     const page = evidence && this.story()?.parts[this.part() - 1]?.pages[evidence.page - 1];
     return evidence && page ? { evidence, page } : null;
@@ -167,6 +171,14 @@ export class Play implements OnInit, OnDestroy {
     () => this.phase() === 'question' && this.value().trim().length > 0,
   );
 
+  /** Seconds left on a Proof Round's question, counted down from what the server sent; null anywhere else. */
+  protected readonly secondsLeft = signal<number | null>(null);
+  protected readonly clockText = computed(() => {
+    const s = this.secondsLeft() ?? 0;
+    return s > 0 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : 'Time is up';
+  });
+  private ticking?: ReturnType<typeof setInterval>;
+
   private attemptId = crypto.randomUUID();
   private readonly destroyRef = inject(DestroyRef);
   /** What "Try again" repeats after an error. */
@@ -198,6 +210,7 @@ export class Play implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    clearInterval(this.ticking);
     this.speech.stop();
   }
 
@@ -234,6 +247,7 @@ export class Play implements OnInit, OnDestroy {
         // 409 on a quest: today's is done, or exam mode is off. 409 on the Mix: exam mode is on, so Home has the quest.
         error: (e) => {
           if (e.status === 409 && this.passage()) this.router.navigate(['/story', this.passage(), this.part()], { replaceUrl: true });
+          else if (this.proof() && (e.status === 409 || e.status === 404)) this.proofOver(e.status);
           else if (e.status !== 409 || code || this.mission() || this.chapter()) this.fail(e, () => this.start());
           else if (subject) this.toPlacement();
           else if (this.exam()) this.questOver();
@@ -270,12 +284,14 @@ export class Play implements OnInit, OnDestroy {
     if (passageCode) return { kind: 'PASSAGE', passageCode, part: this.part() };
     if (chapterCode) return { kind: 'BOOK', chapterCode, ...(this.advanced() && { advanced: true }) };
     if (missionCode) return { kind: 'MISSION', missionCode };
+    if (this.proof()) return { kind: 'PROOF' };
     return code ? { kind: 'SKILL', skillCode: code } : { kind: this.exam() ? 'EXAM' : 'DAILY_MIX' };
   }
 
-  /** Stop: a placement is left unfinished (the server resumes it); any other session ends with its summary. */
+  /** Stop: a placement or Proof Round is left unfinished (the server resumes it); any other session ends with its summary. */
   protected stop() {
-    this.finish();
+    if (this.proof()) this.home(); // the server keeps it, and its clock runs on
+    else this.finish();
   }
 
   protected wasPlayedHere(index: number): boolean {
@@ -350,13 +366,14 @@ export class Play implements OnInit, OnDestroy {
     const it = this.item();
     if (!s || !it || !this.canCheck()) return;
     const response = this.value().trim();
-    this.phase.set('checking');
+    this.phase.set('checking'); // the clock goes on: the server's does too when this answer never arrives
     this.speech.stop();
     this.api
       .attempt(s.id, it.slot, response, this.attemptId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (r) => {
+          clearInterval(this.ticking);
           this.result.set(r);
           this.history.update((h) => ({ ...h, [this.answered()]: { item: it, response, result: r } }));
           this.answered.update((n) => n + 1);
@@ -449,6 +466,11 @@ export class Play implements OnInit, OnDestroy {
       });
   }
 
+  private proofOver(status: number) {
+    this.overText.set(status === 409 ? 'Your Proof Round is done. Well done!' : 'There is no Proof Round now.');
+    this.phase.set('over');
+  }
+
   private toPlacement() {
     this.router.navigateByUrl('/placement');
   }
@@ -466,7 +488,8 @@ export class Play implements OnInit, OnDestroy {
       .subscribe({
         next: (it) => (it ? this.show(it) : this.isPlacement() ? this.closePlacement() : this.finish()),
         // 409 on a quest: its day is over or exam mode went off, so it ends with its summary.
-        error: (e) => (this.exam() && e.status === 409 ? this.finish() : this.fail(e, () => this.reload())),
+        // The same on a Proof Round after its last day.
+        error: (e) => ((this.exam() || this.proof()) && e.status === 409 ? this.finish() : this.fail(e, () => this.reload())),
       });
   }
 
@@ -474,11 +497,26 @@ export class Play implements OnInit, OnDestroy {
     this.reset();
     this.item.set(it);
     this.hint.set(it.hint ?? null);
+    this.startClock(it.secondsLeft);
     this.phase.set('question');
     if (it.type === 'DICTATION' || this.band.readEveryQuestion()) this.readAloud();
   }
 
+  /** Counts from the time of day, so a phone that slept shows the right time. The server decides what was too late. */
+  private startClock(seconds: number | undefined) {
+    if (seconds === undefined) return;
+    const end = Date.now() + seconds * 1000;
+    this.secondsLeft.set(seconds);
+    this.ticking = setInterval(() => {
+      const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+      this.secondsLeft.set(left);
+      if (!left) clearInterval(this.ticking);
+    }, 1000);
+  }
+
   private reset() {
+    clearInterval(this.ticking);
+    this.secondsLeft.set(null);
     this.item.set(null);
     this.pastIndex.set(null);
     this.peeking.set(false);
