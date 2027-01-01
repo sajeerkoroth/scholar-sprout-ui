@@ -1389,7 +1389,7 @@ export interface components {
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
-        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"];
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"] | components["schemas"]["MissionRaceStep"] | components["schemas"]["MissionHalvesStep"] | components["schemas"]["MissionSidesStep"] | components["schemas"]["MissionHopStep"] | components["schemas"]["MissionLandStep"];
         MissionTalkStep: {
             /** @enum {string} */
             kind: "story" | "recap";
@@ -1665,6 +1665,88 @@ export interface components {
             known: number[];
             /** @description False asks for the answer first and shows the rows only when the child needs help. True when absent. */
             picture?: boolean;
+        };
+        /** @description Two robots each run a fraction of the same track (docs#157). The app says what the race shows, then done. */
+        MissionRaceStep: {
+            /** @enum {string} */
+            kind: "race";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /**
+             * @description where: the child puts a flag where each robot will stop, any guess is fine, and then they run. who: the child picks who goes further, with the half line on the track, and then they run
+             * @enum {string}
+             */
+            ask: "where" | "who";
+            /** @description The first is played. After a wrong pick (who) the next one is, and after the last the first again */
+            races: {
+                blue: components["schemas"]["MissionFraction"];
+                yellow: components["schemas"]["MissionFraction"];
+            }[];
+        };
+        /** @description Build different fractions that stop exactly on the half line (docs#157); every run shows where the fraction ends. */
+        MissionHalvesStep: {
+            /** @enum {string} */
+            kind: "halves";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description How many different fractions to find, with at most 12 parts */
+            find: number;
+        };
+        /** @description Say of each fraction whether it is before the half or past it, then see the robot run it (docs#157). */
+        MissionSidesStep: {
+            /** @enum {string} */
+            kind: "sides";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Asked in this order; none is equal to one half */
+            fractions: components["schemas"]["MissionFraction"][];
+        };
+        /** @description Hop a frog along the number line to a fly, in tens and ones, any way the child likes (docs#157). */
+        MissionHopStep: {
+            /** @enum {string} */
+            kind: "hop";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Where the frog starts */
+            from: number;
+            /** @description Where the fly is, further on */
+            to: number;
+            /** @description The hop of 10 comes only after five hops of 1, so the child sees why it helps. False when absent */
+            late?: boolean;
+            /** @description The child may also hop back 1. False when absent */
+            back?: boolean;
+            /** @description Only the way with the fewest hops finishes the step; any way does when absent or false */
+            fewest?: boolean;
+        };
+        /** @description Say where the frog will land, then see it hop the tens and the ones (docs#157). */
+        MissionLandStep: {
+            /** @enum {string} */
+            kind: "land";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description The first is asked. After a mistake the next one is, and after the last the first again */
+            sums: {
+                from: number;
+                /** @description How many it hops on */
+                change: number;
+            }[];
+        };
+        /** @description A part of the track, run/parts */
+        MissionFraction: {
+            /** @description Parts to run, the top number */
+            run: number;
+            /** @description Equal parts of the whole track, the bottom number */
+            parts: number;
         };
         MissionOption: {
             text: string;
