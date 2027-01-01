@@ -79,7 +79,7 @@
 
         <div class="subjects">
           <app-find-link class="find" />
-          @if (books().length || lessons().length) {
+          @if (books().length || lessons().length || stories()) {
             <section aria-labelledby="subjects-title">
               <div class="head">
                 <h2 id="subjects-title">My subjects</h2>
@@ -91,6 +91,9 @@
                 }
                 @for (l of lessons(); track l.subject) {
                   <app-lesson-card [lessons]="l" />
+                }
+                @if (stories(); as s) {
+                  <app-story-card [stories]="s" />
                 }
               </div>
             </section>

@@ -30,16 +30,17 @@ export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer =
         @if (result().late) {
           <span>The time was over, so this one does not count.</span>
         }
-        <span class="skip">Tap to go on</span>
+        @if (auto()) {
+          <span class="skip">Tap to go on</span>
+        }
       </button>
     } @else {
       <section class="panel" aria-live="assertive">
         <p class="big">Nearly! Let's look together.</p>
         <p class="hint"><strong>Clue:</strong> {{ result().feedback.hint }}</p>
-        @if (why() && itemType() === 'DICTATION') {
-          <!-- The explanation names the word, so a dictation item reads it aloud instead of showing it. -->
-          <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
-        } @else if (why()) {
+        <button type="button" class="tap" [disabled]="!speech.available()" (click)="speech.speak(result().feedback.hint)">🔊 Hear the clue</button>
+        <!-- The explanation names the word, so a dictation item only reads it aloud and never shows it. -->
+        @if (why() && itemType() !== 'DICTATION') {
           <p class="why">{{ result().feedback.explanation }}</p>
           @if (showAnswer()) {
             <p class="why">The answer is @if (rightWords(); as words) {<strong>{{ words }}</strong>.} @else {this one:}</p>
@@ -47,6 +48,9 @@ export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer =
               <img [src]="m.url | mediaUrl" [alt]="m.alt" />
             }
           }
+        }
+        @if (why()) {
+          <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
         }
       </section>
     }
@@ -66,6 +70,8 @@ export class Feedback implements OnDestroy {
   readonly itemType = input.required<ServedItem['type']>();
   /** Wrong answers: false shows the hint only, true adds the explanation. */
   readonly why = input(false);
+  /** False when there is something to read below, so a right answer waits for Next (docs#179). */
+  readonly auto = input(true);
   /** Correct answers move on by themselves after a short celebration (or a tap). */
   readonly next = output<void>();
 
@@ -80,7 +86,7 @@ export class Feedback implements OnDestroy {
   constructor() {
     effect(() => {
       clearTimeout(this.timer);
-      if (this.result().correct) this.timer = setTimeout(() => this.next.emit(), CELEBRATE_MS);
+      if (this.result().correct && this.auto()) this.timer = setTimeout(() => this.next.emit(), CELEBRATE_MS);
     });
   }
 

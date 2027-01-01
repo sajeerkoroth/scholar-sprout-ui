@@ -19,7 +19,8 @@ class FakeSpeech {
   spoken: string[] = [];
   speak(t: string) { this.spoken.push(t); }
   prime() {}
-  stop() {}
+  stopped = 0;
+  stop() { this.stopped++; }
 }
 
 describe('Mission player (#107)', () => {
@@ -181,6 +182,7 @@ describe('Mission player (#107)', () => {
     ], 2);
     expect([...el().querySelectorAll('img')].map((i) => [i.getAttribute('src'), i.alt])).toEqual([['/api/v1/media/1', 'Picture 1'], ['/api/v1/media/2', 'Picture 2']]);
     expect([...el().querySelectorAll('figcaption')].map((c) => c.textContent)).toEqual(['A radar map.']);
+    tap('🔊 Read aloud');
     tap('Next');
     tap('B');
     tap('A');
@@ -196,12 +198,20 @@ describe('Mission player (#107)', () => {
     expect(go[0][0]).toEqual(['/lessons', 'science']);
   });
 
-  it('reads every step and reply aloud to Junior', () => {
+  it('the voice is off at the start for Junior too; on, it reads every step and reply until it is turned off (#204)', () => {
     const steps: MissionStep[] = [story, { kind: 'cut', say: 'Cut it.', done: 'Still 1/2!', parts: 2, shaded: 1, times: 2 }];
     open(steps, 2);
+    expect(speech.spoken).toEqual([]);
+    tap('🔊 Read aloud');
     tap('Next');
     tap('✂️ Cut');
     expect(speech.spoken).toEqual(['Hello there!', 'Cut it.', 'Still 1 over 2!']);
+    const before = speech.stopped;
+    tap('🔇 Stop reading');
+    expect(speech.stopped).toBe(before + 1);
+    el().querySelector<HTMLButtonElement>('.steps button')!.click(); // back to the first step
+    f.detectChanges();
+    expect(speech.spoken).toHaveLength(3);
   });
 
   it('is silent for Explorer until 🔊 is tapped', () => {
@@ -545,6 +555,144 @@ describe('Mission player (#107)', () => {
     expect(el().querySelectorAll('.strip')).toHaveLength(8);
     answer(48);
     expect(nextOpen()).toBe(true);
+  });
+
+  describe('robot race and frog hops (#157)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+    const wait = (ms = 2000) => { vi.advanceTimersByTime(ms); f.detectChanges(); };
+    const play = (step: MissionStep, grade = 5) => open([step, { kind: 'recap', say: 'Well done.' }], grade);
+    const fr = (run: number, parts: number) => ({ run, parts });
+
+    it('race, where: both flags first, then the robots show where they stop; no guess is wrong', () => {
+      play({ kind: 'race', say: 'Where?', done: 'Now what?', ask: 'where', races: [{ blue: fr(5, 8), yellow: fr(3, 7) }] });
+      const flag = (i: number, v: string) => {
+        const s = el().querySelectorAll<HTMLInputElement>('input[type="range"]')[i];
+        s.value = v;
+        s.dispatchEvent(new Event('input'));
+        f.detectChanges();
+      };
+      flag(0, '20');
+      expect(button('Run the race!').disabled).toBe(true);
+      flag(1, '70');
+      tap('Run the race!');
+      expect(nextOpen()).toBe(false);
+      wait();
+      expect(robot()).toBe('Surprise! Blue went further. Now what?');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('race, who: a wrong pick leads to a new race', () => {
+      play({ kind: 'race', say: 'Who?', done: 'Easy!', ask: 'who', races: [{ blue: fr(4, 9), yellow: fr(7, 12) }, { blue: fr(5, 8), yellow: fr(4, 11) }] });
+      tap('Blue 4/9');
+      wait();
+      expect(robot()).toContain('Look where they stopped.');
+      expect(nextOpen()).toBe(false);
+      tap('New race');
+      expect(robot()).toContain('Blue runs 5/8.');
+      tap('Blue 5/8');
+      wait();
+      expect(robot()).toBe('Yes! 5/8 is past the half, and 4/11 is before it. Easy!');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('halves: says where a wrong one stops, counts each right one once', () => {
+      play({ kind: 'halves', say: 'Find two.', done: 'What is the same?', find: 2 });
+      tap('Run!');
+      wait();
+      expect(robot()).toBe('1/3 stops before the half. Can you share 3 parts into two equal groups?');
+      tap('One part less in all');
+      tap('Run!');
+      wait();
+      expect(robot()).toContain('Yes! 1/2 stops exactly on the half.');
+      tap('Run!');
+      wait();
+      expect(robot()).toContain('you have it already');
+      expect(nextOpen()).toBe(false);
+      tap('One part more in all', 2);
+      tap('One part more to run');
+      tap('Run!');
+      wait();
+      expect(robot()).toBe('You found 1/2, 2/4! What is the same?');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('sides: a question after the first mistake, the bar after the second', () => {
+      play({ kind: 'sides', say: '5/9?', done: 'No picture needed.', fractions: [fr(5, 9), fr(4, 10)] });
+      tap('Before half');
+      expect(robot()).toContain('What is half of 9?');
+      expect(el().querySelector('app-step-sides app-mission-pics')).toBeNull();
+      tap('Before half');
+      expect(robot()).toContain('Half of 9 is 4 and a bit.');
+      expect(el().querySelector('app-step-sides app-mission-pics')).not.toBeNull();
+      tap('Past half');
+      wait();
+      expect(robot()).toBe('Yes! Half of 9 is 4 and a bit, and 5 is more.');
+      tap('Next one');
+      tap('Before half');
+      wait();
+      expect(robot()).toBe('Yes! Half of 10 is 5, and 4 is less. No picture needed.');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('hop: the big hop comes after five little ones', () => {
+      play({ kind: 'hop', say: 'Hop!', done: 'Yum!', from: 27, to: 47, late: true }, 2);
+      expect(() => button('Hop on 10')).toThrow();
+      tap('Hop on 1', 5);
+      expect(robot()).toContain('Here is a big hop.');
+      tap('Hop on 10', 2);
+      expect(robot()).toBe('Too far! The fly is on 47. Tap Undo.');
+      expect(nextOpen()).toBe(false);
+      tap('Undo');
+      tap('Hop on 1', 5);
+      expect(robot()).toBe('Yum!');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('hop: with fewest, only the shortest way finishes the step', () => {
+      play({ kind: 'hop', say: 'Hop!', done: 'Yum!', from: 34, to: 57, fewest: true }, 2);
+      tap('Hop on 10');
+      tap('Hop on 1', 13);
+      expect(robot()).toContain('You caught it in 14 hops! Now start again and try with only 5.');
+      expect(nextOpen()).toBe(false);
+      tap('Start again');
+      tap('Hop on 10', 2);
+      tap('Hop on 1', 3);
+      expect(robot()).toBe('Yum!');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('hop: past the fly and back is the shortest way to 19 more', () => {
+      play({ kind: 'hop', say: 'Hop!', done: 'Yum!', from: 28, to: 47, back: true }, 2);
+      tap('Hop on 10');
+      tap('Hop on 1', 9);
+      expect(robot()).toContain('There is a way with only 3! Start again and try hopping past the fly');
+      expect(nextOpen()).toBe(true);
+      tap('Start again');
+      tap('Hop on 10', 2);
+      tap('Hop back 1');
+      expect(robot()).toBe('Yum!');
+    });
+
+    it('land: the fly sits on the child\'s answer, and a mistake leads to a new sum', () => {
+      play({ kind: 'land', say: 'Where?', done: 'Well done!', sums: [{ from: 45, change: 32 }, { from: 36, change: 42 }] }, 2);
+      tap('8'); tap('7'); tap('Hop!');
+      wait(5000);
+      expect(robot()).toBe('Frog landed on 77. Your fly was on 87. That is 10 too far. Look at the tens. How many big hops did Frog do?');
+      tap('Try a new one');
+      tap('7'); tap('8'); tap('Hop!');
+      wait(5000);
+      expect(robot()).toBe('Yum! 36 + 40 = 76, and 2 more is 78. Well done!');
+      expect(nextOpen()).toBe(true);
+    });
+
+    it('says nothing after the child has left', () => {
+      play({ kind: 'sides', say: '5/9?', done: 'Done.', fractions: [fr(5, 9), fr(4, 10)] });
+      tap('Past half');
+      const waiting = vi.getTimerCount();
+      f.destroy();
+      expect(vi.getTimerCount()).toBeLessThan(waiting);
+    });
   });
 
   it('loads the other mission when only the code changes', () => {

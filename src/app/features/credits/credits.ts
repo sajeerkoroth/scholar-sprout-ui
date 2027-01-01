@@ -5,6 +5,12 @@ import { ContentService, PictureCredit } from '../../core/api/content.service';
 import { MediaUrlPipe } from '../../core/api/media-url';
 import { failText } from '../exam/exam-text';
 
+/** The pictures of one story share their credit word for word, so they get one entry (docs#179). */
+const oncePerWork = (all: PictureCredit[]) => {
+  const key = (c: PictureCredit) => [c.credit, c.licence, c.sourceUrl, c.changes].join('|');
+  return [...new Map([...all].reverse().map((c) => [key(c), c])).values()].reverse();
+};
+
 /**
  * The pictures by others and the credit each asks for (docs#182), /credits. Their sources are written out, not linked: the
  * app has no links to other sites for children.
@@ -70,7 +76,7 @@ export class Credits {
   protected load() {
     this.error.set(null);
     this.api.pictureCredits().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (all) => this.credits.set(all),
+      next: (all) => this.credits.set(oncePerWork(all)),
       error: (e) => this.error.set(failText(e.status)),
     });
   }

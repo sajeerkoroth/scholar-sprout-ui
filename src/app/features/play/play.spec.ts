@@ -189,6 +189,28 @@ describe('Play (S7–S9)', () => {
     expect(http.expectOne(API).request.body).toEqual({ kind: 'DAILY_MIX' });
   });
 
+  it('FILL_BLANK: types the missing word; the sentence is read with "blank", and Why? shows the answer', () => {
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, itemCount: 1, item: {
+      slot: 0, type: 'FILL_BLANK', skillCode: 'E.GRAM.TENSES', difficulty: 4,
+      stem: { text: 'Yesterday we ___ to the park. (go)' }, speak: 'Yesterday we blank to the park. (go)',
+    } });
+    f.detectChanges();
+    expect(el().textContent).not.toContain('Hear the word');
+    tap('🔊 Read aloud');
+    expect(speech.spoken).toEqual(['Yesterday we blank to the park. (go)']);
+    for (const k of ['g', 'o', 'e', 'd']) tap(k);
+    tap('Check');
+    const a = http.expectOne(`${API}/${SID}/attempts`);
+    expect(a.request.body).toMatchObject({ slot: 0, response: 'goed' });
+    a.flush({ ...result(0, false, 0), feedback: { hint: 'Look at the time words.', explanation: 'Go changes to went.', correctAnswer: 'went' } });
+    f.detectChanges();
+    expect(el().textContent).not.toContain('went');
+    tap('Why?');
+    expect(el().textContent).toContain('Go changes to went.');
+    expect(el().textContent).toContain('The answer is went');
+  });
+
   it('the points open answered questions to look at, and the question to answer now is kept as it was', () => {
     grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, kind: 'EXAM', itemCount: 4, answered: 1 }); // resumed: one answered before
@@ -514,17 +536,21 @@ describe('Play (S7–S9)', () => {
   describe('grade bands (#18)', () => {
     const band = () => document.documentElement.dataset['band'];
 
-    it('Junior (Grade 2): reads every question aloud, letter pad only, 64 px targets', () => {
+    it('Junior (Grade 2): reads aloud only on a tap, except dictation; letter pad only, 64 px targets', () => {
       expect(band()).toBeUndefined();
       http.expectNone(API); // no session before the band is known
       grade(GRADE_2);
       expect(band()).toBe('junior');
       http.expectOne(API).flush({ ...mix, item: mcq });
       f.detectChanges();
+      expect(speech.spoken).toEqual([]);
+      tap('🔊 Read aloud');
       expect(speech.spoken).toEqual(['Which spelling is right?']);
       tap('💡 Hint');
       http.expectOne(`${API}/${SID}/hint`).flush({ slot: 0, hint: 'Long a in the middle.' });
       f.detectChanges();
+      expect(speech.spoken).toHaveLength(1);
+      tap('🔊 Hear the clue');
       expect(speech.spoken.at(-1)).toBe('Long a in the middle.');
       tap('train');
       tap('Check');
@@ -540,6 +566,8 @@ describe('Play (S7–S9)', () => {
       tap('Check');
       http.expectOne(`${API}/${SID}/attempts`).flush(result(2, false, 0));
       f.detectChanges();
+      expect(speech.spoken.at(-1)).toBe('rain');
+      tap('🔊 Hear the clue');
       expect(speech.spoken.at(-1)).toBe('Listen for the long a.');
       expect(el().textContent).not.toMatch(/rain/i);
     });
@@ -573,6 +601,7 @@ describe('Play (S7–S9)', () => {
       grade(GRADE_2);
       http.expectOne(API).flush({ ...mix, item: pictures });
       f.detectChanges();
+      tap('🔊 Read aloud');
       expect(speech.spoken).toEqual(['Which hat keeps the rain out? Wool. A shiny yellow hat.']);
       const images = [...el().querySelectorAll<HTMLImageElement>('.choice img')];
       expect(images.map((i) => [i.getAttribute('src'), i.alt])).toEqual([
@@ -587,9 +616,11 @@ describe('Play (S7–S9)', () => {
       sent.flush({ ...result(0, false, 0), feedback: { hint: 'Water runs off plastic.', explanation: 'Plastic keeps water out.',
         correctAnswer: 'A shiny yellow hat.', correctMedia: pictures.options![1].media } });
       f.detectChanges();
+      tap('🔊 Hear the clue');
       expect(speech.spoken.at(-1)).toBe('Water runs off plastic.');
       expect(el().querySelector('.panel img')).toBeNull(); // the answer waits for Why?
       tap('Why?');
+      tap('🔊 Hear why');
       expect(speech.spoken.at(-1)).toBe('Plastic keeps water out.');
       expect(el().querySelector('.panel img')?.getAttribute('alt')).toBe('A shiny yellow hat.');
       expect(el().querySelector('.panel')?.textContent).toMatch(/The answer is\s+this one:/);
@@ -607,6 +638,8 @@ describe('Play (S7–S9)', () => {
       http.expectOne(API).flush({ ...mix, item: { ...pictures, readOptions: undefined } });
       f.detectChanges();
       tap('Wool');
+      expect(speech.spoken).toEqual([]);
+      tap('🔊 Read aloud');
       expect(speech.spoken).toEqual(['Which hat keeps the rain out?']);
     });
 
@@ -647,7 +680,8 @@ describe('Play (S7–S9)', () => {
       expect(band()).toBe('junior');
       http.expectOne(API).flush({ ...mix, item: mcq });
       f.detectChanges();
-      expect(speech.spoken).toEqual(['Which spelling is right?']);
+      expect(speech.spoken).toEqual([]);
+      expect(el().textContent).toContain('Which spelling is right?');
     });
   });
 

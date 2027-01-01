@@ -50,13 +50,15 @@ describe('Placement screen (#38)', () => {
     f.detectChanges();
   };
 
-  it('Junior: the first subject not done, read aloud, no grade or level named', () => {
+  it('Junior: the first subject not done, read aloud on a tap, no grade or level named', () => {
     load(2, [{ subject: 'MATHS', status: 'DONE' }, { subject: 'ENGLISH', status: 'NOT_STARTED' }]);
     expect(el().textContent).toContain('2 of 2');
     expect(el().textContent).toContain('English');
     expect(el().textContent).not.toMatch(/grade|level/i);
     expect(el().querySelector('a.start')?.getAttribute('href')).toBe('/play/placement/ENGLISH');
     expect(el().querySelector('a.start')?.textContent?.trim()).toBe('Start');
+    expect(speech.spoken).toEqual([]);
+    [...el().querySelectorAll('button')].find((b) => b.textContent?.includes('🔊'))!.click();
     expect(speech.spoken).toHaveLength(1);
     expect(speech.spoken[0]).toContain('English');
   });

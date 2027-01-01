@@ -21,7 +21,7 @@ const SUBJECT_LABEL: Record<PlacementSubject, string> = { MATHS: 'Maths', ENGLIS
 /**
  * First-run placement (docs#38): shown while `GET /me/placement` has a subject that is not DONE. One subject at a
  * time, in the order the API lists them; its items are played in the player (/play/placement/:subject). The
- * wording never names a grade or a level, and Junior hears it read aloud. When every subject is done, Home.
+ * wording never names a grade or a level, and 🔊 reads it aloud. When every subject is done, Home.
  */
 @Component({
   selector: 'app-placement',
@@ -125,7 +125,6 @@ export class Placement implements OnInit, OnDestroy {
             this.router.navigateByUrl('/');
             return;
           }
-          if (this.band.readEveryQuestion()) this.readAloud();
         },
         // 404: no child profile, or no placement at this grade; 401/403: not a student. Home handles each.
         error: (e) =>

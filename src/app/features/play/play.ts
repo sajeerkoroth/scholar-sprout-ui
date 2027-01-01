@@ -9,6 +9,7 @@ import {
   HostListener,
   inject,
   input,
+  numberAttribute,
   OnDestroy,
   OnInit,
   signal,
@@ -16,8 +17,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, of, switchMap, tap } from 'rxjs';
 import { ExamService } from '../../core/api/exam.service';
+import { Passage, PassageService } from '../../core/api/passage.service';
 import { PlacementService, PlacementSubject } from '../../core/api/placement.service';
 import {
   AttemptResult,
@@ -36,6 +38,8 @@ import { AnswerNumber } from './answer-number';
 import { PointsBar } from '../points-bar/points-bar';
 import { Feedback } from './feedback';
 import { LookBack, PastAnswer } from './look-back';
+import { StoryPeek } from '../stories/story-peek';
+import { StoryProof } from '../stories/story-proof';
 import { Summary } from './summary';
 import { MediaUrlPipe } from '../../core/api/media-url';
 import { DiagramSrcPipe } from '../../core/api/diagram-src';
@@ -52,22 +56,26 @@ const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
  * /play/skill/:code (one skill), /play/mission/:mission (the quick check of a chapter mission, docs#107),
  * /play/chapter/:chapter (practice of one chapter of the child's book, docs#121), /play/chapter/:chapter/advanced (its advanced questions, docs#131)
  * /play/proof (last week's Proof Round, docs#160: a clock, no hints; Stop leaves, and starting again goes on with it)
+ * /play/passage/:passage/:part (the questions of a reading story, docs#179: the story can be read again from a question, and
+ * every answer shows the sentence that proves it)
  * and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
  * The points at the top open the questions already answered, to look at only (an answer counts once, docs#138).
- * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
+ * The child's grade band (#18) sets sizes: Junior hears the answer they tap, Explorer may type.
+ * Everything else is read aloud only from its 🔊 button, except a dictation word, which plays by itself.
  */
 @Component({
   selector: 'app-play',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, LookBack, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
+  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, LookBack, StoryPeek, StoryProof, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
   templateUrl: './play.html',
   styleUrls: ['./play.scss', './question.scss'],
 })
 export class Play implements OnInit, OnDestroy {
   private readonly api = inject(PracticeService);
   private readonly placementApi = inject(PlacementService);
+  private readonly passageApi = inject(PassageService);
   private readonly examApi = inject(ExamService);
   private readonly router = inject(Router);
   protected readonly speech = inject(SpeechService);
@@ -81,6 +89,9 @@ export class Play implements OnInit, OnDestroy {
   readonly mission = input<string>();
   /** Route param of /play/chapter/:chapter. */
   readonly chapter = input<string>();
+  /** Route params of /play/passage/:passage/:part. */
+  readonly passage = input<string>();
+  readonly part = input(1, { transform: numberAttribute });
   /** Route param of /play/placement/:subject. */
   readonly subject = input<PlacementSubject>();
 
@@ -117,6 +128,20 @@ export class Play implements OnInit, OnDestroy {
   protected readonly playing = computed(() => this.phase() !== 'summary' && this.phase() !== 'over');
   protected readonly isMix = computed(() => this.session()?.kind === 'DAILY_MIX');
   protected readonly isPlacement = computed(() => !!this.subject());
+  /** The reading story the questions are about, read before the first one. */
+  protected readonly story = signal<Passage | null>(null);
+  /** The story is on screen instead of the question, at this page. */
+  protected readonly peeking = signal(false);
+  protected readonly peekPage = signal(0);
+  /** Where the story proves the answer on screen; only once the question is answered. */
+  protected readonly storyProof = computed(() => {
+    const evidence = (this.past()?.result ?? this.result())?.feedback.evidence;
+    const page = evidence && this.story()?.parts[this.part() - 1]?.pages[evidence.page - 1];
+    return evidence && page ? { evidence, page } : null;
+  });
+  /** The address of the story's next part, offered on the summary. */
+  protected readonly nextPart = computed(() =>
+    this.part() < (this.story()?.parts.length ?? 0) ? ['/story', this.passage()!, String(this.part() + 1)] : null);
   /** Mix: one dot per item it needs. Skill session (open-ended): the answered ones plus the current one. */
   protected readonly dots = computed(() => {
     const total = this.session()?.itemCount ?? this.answered() + 1;
@@ -175,7 +200,7 @@ export class Play implements OnInit, OnDestroy {
     if (this.session() && this.phase() !== 'summary') e.preventDefault();
   }
 
-  /** iOS Safari plays speech only after a first call inside a tap; later auto read-aloud then works. */
+  /** iOS Safari plays speech only after a first call inside a tap; a dictation word then plays by itself. */
   @HostListener('pointerdown')
   protected unlockSpeech() {
     this.speech.prime();
@@ -202,8 +227,9 @@ export class Play implements OnInit, OnDestroy {
     const subject = this.subject();
     // Placement starts or resumes through POST /placement; its items then use the session endpoints.
     const begin = (): Observable<PracticeSession> =>
-      subject ? this.placementApi.start(subject) : this.api.start(this.startBody());
-    // The band is known before the first question, so a Junior child hears it read aloud too.
+      subject ? this.placementApi.start(subject)
+        : this.readStory().pipe(switchMap(() => this.api.start(this.startBody())));
+    // The band is known before the first question, so it opens at the right size.
     this.band
       .load()
       .pipe(
@@ -218,15 +244,23 @@ export class Play implements OnInit, OnDestroy {
           s.item ? this.show(s.item) : this.finish();
         },
         // 409 on placement: this subject is already done, so the placement screen shows what is next.
+        // 409 on a story: there was no time to read it yet, so it opens once more.
         // 409 on a quest: today's is done, or exam mode is off. 409 on the Mix: exam mode is on, so Home has the quest.
         error: (e) => {
           if (this.proof() && (e.status === 409 || e.status === 404)) this.proofOver(e.status);
+          else if (e.status === 409 && this.passage()) this.router.navigate(['/story', this.passage(), this.part()], { replaceUrl: true });
           else if (e.status !== 409 || code || this.mission() || this.chapter()) this.fail(e, () => this.start());
           else if (subject) this.toPlacement();
           else if (this.exam()) this.questOver();
           else this.home();
         },
       });
+  }
+
+  private readStory(): Observable<unknown> {
+    const code = this.passage();
+    if (!code || this.story()) return of(null);
+    return this.passageApi.get(code).pipe(tap((s) => this.story.set(s)));
   }
 
   /** Never holds up the quest: without them the earlier points just stay closed. */
@@ -247,6 +281,8 @@ export class Play implements OnInit, OnDestroy {
     const code = this.code();
     const missionCode = this.mission();
     const chapterCode = this.chapter();
+    const passageCode = this.passage();
+    if (passageCode) return { kind: 'PASSAGE', passageCode, part: this.part() };
     if (chapterCode) return { kind: 'BOOK', chapterCode, ...(this.advanced() && { advanced: true }) };
     if (missionCode) return { kind: 'MISSION', missionCode };
     if (this.proof()) return { kind: 'PROOF' };
@@ -269,7 +305,15 @@ export class Play implements OnInit, OnDestroy {
     return index === this.answered() ? this.phase() === 'question' : this.wasPlayedHere(index);
   }
 
+  /** The story instead of the question, or back; the answer chosen so far stays. */
+  protected peek(open: boolean) {
+    this.speech.stop();
+    this.peeking.set(open);
+    window.scrollTo?.({ top: 0 });
+  }
+
   protected goTo(index: number) {
+    this.peeking.set(false);
     if (!this.canOpen(index) || index === this.shownIndex()) return;
     // The question just answered shows its feedback again, not a look back.
     const current = this.answered() - (this.phase() === 'feedback' ? 1 : 0);
@@ -295,7 +339,7 @@ export class Play implements OnInit, OnDestroy {
 
   /** Junior hears the answer they tap, so a child who cannot read yet knows which is which. */
   protected hearChoice(words: string) {
-    if (this.item()?.readOptions && this.band.readEveryQuestion()) this.speech.speak(words);
+    if (this.item()?.readOptions && this.band.hearsChoices()) this.speech.speak(words);
   }
 
   protected askHint() {
@@ -309,7 +353,6 @@ export class Play implements OnInit, OnDestroy {
         next: (h) => {
           this.hint.set(h.hint);
           this.hintLoading.set(false);
-          if (this.band.readEveryQuestion()) this.speech.speak(h.hint);
         },
         error: (e) => {
           this.hintLoading.set(false);
@@ -336,8 +379,6 @@ export class Play implements OnInit, OnDestroy {
           this.answered.update((n) => n + 1);
           if (r.pointsAwarded > 0) this.points.refresh();
           this.phase.set('feedback');
-          // Junior hears the clue too; the hint never names the answer (the explanation may, so it waits for Why?).
-          if (!r.correct && this.band.readEveryQuestion()) this.speech.speak(r.feedback.hint);
         },
         // A retry keeps the same attemptId, so the server can never count it twice. A 409 means the slot is
         // no longer the current one (answered elsewhere, or the item changed): load what the server has now.
@@ -348,10 +389,8 @@ export class Play implements OnInit, OnDestroy {
 
   /** Wrong answers: first the hint, then "Why?" adds the explanation, then Next. */
   protected showWhy() {
+    this.speech.stop(); // the clue may still be read aloud
     this.why.set(true);
-    const it = this.item();
-    const r = this.result();
-    if (it?.readOptions && r && this.band.readEveryQuestion()) this.speech.speak(r.feedback.explanation);
   }
 
   protected next() {
@@ -385,9 +424,10 @@ export class Play implements OnInit, OnDestroy {
       });
   }
 
-  /** Done on the summary: back to the topic's page, or Home. */
+  /** Done on the summary: back to the topic's page, the stories, or Home. */
   protected leave() {
-    if (this.topic() && this.code()) {
+    if (this.passage()) this.router.navigateByUrl('/stories');
+    else if (this.topic() && this.code()) {
       this.router.navigate(['/topic', this.code()], { queryParams: { q: this.q() || null } });
     } else this.home();
   }
@@ -450,12 +490,13 @@ export class Play implements OnInit, OnDestroy {
   }
 
   private show(it: ServedItem) {
+    this.speech.stop(); // the question before it, or its clue, may still be read aloud
     this.reset();
     this.item.set(it);
     this.hint.set(it.hint ?? null);
     this.startClock(it.secondsLeft);
     this.phase.set('question');
-    if (it.type === 'DICTATION' || this.band.readEveryQuestion()) this.readAloud();
+    if (it.type === 'DICTATION') this.readAloud();
   }
 
   /** Counts from the time of day, so a phone that slept shows the right time. The server decides what was too late. */
@@ -475,6 +516,7 @@ export class Play implements OnInit, OnDestroy {
     this.secondsLeft.set(null);
     this.item.set(null);
     this.pastIndex.set(null);
+    this.peeking.set(false);
     this.value.set('');
     this.hint.set(null);
     this.result.set(null);

@@ -25,7 +25,7 @@
     }
   </header>
 
-  <main class="body" [class.asking]="asking()">
+  <main class="body" [class.asking]="asking() && !peeking()">
     @switch (phase()) {
       @case ('loading') {
         <p class="wait" role="status">Getting ready…</p>
@@ -45,11 +45,13 @@
       }
       @case ('summary') {
         @if (summary(); as s) {
-          <app-summary [summary]="s" [mission]="mission()" (done)="leave()" (again)="start()" />
+          <app-summary [summary]="s" [mission]="mission()" [nextPart]="nextPart()" (done)="leave()" (again)="start()" />
         }
       }
       @default {
-        @if (shown(); as it) {
+        @if (peeking() && story(); as s) {
+          <app-story-peek [story]="s" [part]="part()" [(page)]="peekPage" (done)="peek(false)" />
+        } @else if (shown(); as it) {
           <section class="stem" aria-live="polite">
             <p class="q">{{ it.stem.text }}</p>
             @if (it.stem.media; as m) {
@@ -65,6 +67,9 @@
               @if (!past() && !proof()) {
                 <button type="button" class="tap" [disabled]="!!hint() || hintLoading() || phase() !== 'question'"
                         (click)="askHint()">💡 Hint</button>
+                @if (story() && phase() === 'question') {
+                  <button type="button" class="tap" (click)="peek(true)">📖 Look back at the story</button>
+                }
               }
             </div>
             @if (!speech.available()) {
@@ -73,6 +78,7 @@
             }
             @if (hint() && phase() !== 'feedback' && !past()) {
               <p class="hint"><strong>Clue:</strong> {{ hint() }}</p>
+              <button type="button" class="tap" [disabled]="!speech.available()" (click)="speech.speak(hint()!)">🔊 Hear the clue</button>
             }
           </section>
 
@@ -80,7 +86,7 @@
             @if (past(); as p) {
               <app-look-back [past]="p" />
             } @else if (phase() === 'feedback' && result(); as r) {
-              <app-feedback [result]="r" [itemType]="it.type" [why]="why()" (next)="next()" />
+              <app-feedback [result]="r" [itemType]="it.type" [why]="why()" [auto]="!storyProof()" (next)="next()" />
             } @else {
               @switch (it.type) {
                 @case ('MCQ') {
@@ -95,7 +101,14 @@
                                         [disabled]="phase() !== 'question'"
                                         [(value)]="value" (listen)="readAloud()" />
                 }
+                @case ('FILL_BLANK') {
+                  <app-answer-dictation [heard]="false" [typing]="band.allowTyping()" [disabled]="phase() !== 'question'"
+                                        [(value)]="value" />
+                }
               }
+            }
+            @if (storyProof(); as p) {
+              <app-story-proof [page]="p.page" [evidence]="p.evidence" />
             }
             <footer class="bar">
               @if (past()) {

@@ -38,9 +38,10 @@ describe('Home (S4 Today)', () => {
     http.expectOne('/api/v1/me/missions').flush(body, body ? {} : { status: 500, statusText: 'Error' });
   /** The child's book list; empty for a child without one. */
   const noBook = () => http.expectOne('/api/v1/me/books').flush([]);
-  /** The Science lessons (docs#181) and the reward (docs#159); none unless given. Cancelled when the exams could not be read. */
-  const lessons = (body: object = { topics: [] }, reward: object = {}) => {
+  /** The Science lessons (docs#181), the stories (docs#179) and the reward (docs#159); none unless given. Cancelled when the exams could not be read. */
+  const lessons = (body: object = { topics: [] }, stories: object = { passages: [] }, reward: object = {}) => {
     http.match('/api/v1/me/lessons/SCIENCE').filter((r) => !r.cancelled).forEach((r) => r.flush(body));
+    http.match('/api/v1/me/passages').filter((r) => !r.cancelled).forEach((r) => r.flush(stories));
     http.match('/api/v1/me/reward').filter((r) => !r.cancelled).forEach((r) => r.flush(reward));
   };
   const exams = (body: { examMode: boolean; [k: string]: unknown } = NO_EXAM, mine: object | null = NO_MISSIONS) => {
@@ -65,7 +66,7 @@ describe('Home (S4 Today)', () => {
     http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
     f.detectChanges();
     expect(starts()).toEqual([]);
-    lessons(undefined, { proof: { weekStart: '2026-12-13', lastDay: '2026-12-22', questions: 15, answered: 0, secondsPerQuestion: 90 } });
+    lessons(undefined, undefined, { proof: { weekStart: '2026-12-13', lastDay: '2026-12-22', questions: 15, answered: 0, secondsPerQuestion: 90 } });
     f.detectChanges();
     expect(starts()).toEqual(['/play/proof', '/play/mix']);
   });
@@ -490,6 +491,28 @@ describe('Home (S4 Today)', () => {
       expect(links(el)).toEqual(['/play/mix', '/find/maths', '/lessons/science']);
       expect(el.querySelector('app-lesson-card')?.textContent).toMatch(/Science lessons.*Next: Lesson 2.*15 points/s);
       expect(openWith(undefined).querySelector('app-lesson-card')?.textContent).toContain('All done');
+    });
+
+    it('has a card for the reading stories, when there are any (#179)', () => {
+      const openWith = (next: string | undefined) => {
+        const f = TestBed.createComponent(Home);
+        f.detectChanges();
+        http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+        http.expectOne('/api/v1/me/skills').flush({ grade: 2, skills: [] });
+        http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+        noBook();
+        lessons({ topics: [] }, { next, passages: [{ code: 'E.PASSAGE.A', title: 'A test story', parts: 1, partsDone: next ? 0 : 1 }] });
+        http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
+        http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+        http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+        f.detectChanges();
+        http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+        return f.nativeElement as HTMLElement;
+      };
+      const el = openWith('E.PASSAGE.A');
+      expect(links(el)).toContain('/stories');
+      expect(el.querySelector('app-story-card')?.textContent).toContain('Next: A test story');
+      expect(openWith(undefined).querySelector('app-story-card')?.textContent).toContain('All done');
     });
 
     it('shows the book it has when another one does not answer (#171)', () => {

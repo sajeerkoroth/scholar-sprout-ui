@@ -11,6 +11,7 @@ import { ChildSummary, FamilyService, SkillCatalog } from '../../core/api/family
 import { MasteryOverview, MasteryService, PowerUp } from '../../core/api/mastery.service';
 import { Me, MeService } from '../../core/api/me.service';
 import { MissionOverview, MissionService, SubjectLessons } from '../../core/api/mission.service';
+import { PassageOverview, PassageService } from '../../core/api/passage.service';
 import { PlacementService } from '../../core/api/placement.service';
 import { bandForGrade, GradeBandService } from '../../core/band/grade-band.service';
 import { ChapterList } from '../exam/chapter-list';
@@ -23,6 +24,7 @@ import { ReviewList } from '../review/review-list';
 import { SpeechService } from '../../core/speech/speech.service';
 import { FindLink } from '../topic/find-link';
 import { LessonCard, nextLessonOf } from './lesson-card';
+import { nextStoryOf, StoryCard } from './story-card';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
 import { MyReward, RewardService } from '../../core/api/reward.service';
@@ -41,7 +43,7 @@ const EXTRAS_WAIT_MS = 4000;
  * (docs#38);
  * above it, a waiting Proof Round or last week's reward (docs#159, docs#160);
  * below that, the way to the topic search (docs#190) and "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and for the topic
- * lessons of a subject (docs#181), and in exam mode
+ * lessons of a subject (docs#181), and for the reading stories (docs#179), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
  * a parent sees one of their children at a time (`ParentHome`);
  * an admin picks an item of the active content pack to preview it.
@@ -49,7 +51,7 @@ const EXTRAS_WAIT_MS = 4000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, ReviewList, FindLink, RewardCard],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, StoryCard, ReviewList, FindLink, RewardCard],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -65,6 +67,7 @@ export class Home {
   private readonly masteryApi = inject(MasteryService);
   private readonly examApi = inject(ExamService);
   private readonly missionApi = inject(MissionService);
+  private readonly passageApi = inject(PassageService);
   private readonly bookApi = inject(BookService);
   private readonly rewardApi = inject(RewardService);
   private readonly router = inject(Router);
@@ -102,6 +105,8 @@ export class Home {
   protected readonly lessons = signal<SubjectLessons[]>([]);
   /** The waiting Proof Round or last week's reward (docs#159, docs#160), left out when it cannot be read. */
   protected readonly reward = signal<MyReward | null>(null);
+  /** The reading stories (docs#179); null when there are none or they cannot be read. */
+  protected readonly stories = signal<PassageOverview | null>(null);
   /** What Read aloud says for "My subjects" and for the exam quest. */
   protected readonly subjectsAloud = computed(() => {
     return ['My subjects.', ...this.books().map((b) => {
@@ -111,7 +116,7 @@ export class Home {
     }), ...this.lessons().map((l) => {
       const next = nextLessonOf(l);
       return `${SUBJECT_LABEL[l.subject]} lessons. ${next ? `Next: ${next.title}.` : 'All done.'}`;
-    })].join(' ');
+    }), ...[this.stories()].flatMap((o) => (o ? `Stories. ${nextStoryOf(o) ? `Next: ${nextStoryOf(o)?.title}.` : 'All done.'}` : []))].join(' ');
   });
   protected readonly questAloud = computed(() => [
     'Exam quest.',
@@ -197,14 +202,15 @@ export class Home {
   protected loadExams() {
     this.examsFailed.set(false);
     // All are shown together, so "Learn first" or the Proof Round never pushes the quest's button down under a finger.
-    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons(), reward: this.readReward() }).pipe(switchMap(({ exams, books, lessons, reward }) =>
-      (exams.examMode ? this.readMissions() : of(null)).pipe(
-        map((missions) => ({ exams, books, lessons, reward, missions })),
+    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons(), stories: this.readStories(), reward: this.readReward() }).pipe(switchMap((read) =>
+      (read.exams.examMode ? this.readMissions() : of(null)).pipe(
+        map((missions) => ({ ...read, missions })),
       ))).subscribe({
-      next: ({ exams, books, lessons, reward, missions }) => {
+      next: ({ exams, books, lessons, stories, reward, missions }) => {
         this.reward.set(reward);
         this.books.set(books);
         this.lessons.set(lessons);
+        this.stories.set(stories);
         this.missions.set(missions);
         this.exams.set(exams);
       },
@@ -228,6 +234,10 @@ export class Home {
 
   private readReward() {
     return this.rewardApi.mine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
+  }
+
+  private readStories() {
+    return this.passageApi.getMine().pipe(map((o) => (o.passages.length ? o : null)), timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
   }
 
   /** So are the books: without them the child sees Home as it was before book mode. */

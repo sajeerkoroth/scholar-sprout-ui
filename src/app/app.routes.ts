@@ -20,6 +20,9 @@ export const routes: Routes = [
   { path: 'my-book', redirectTo: 'my-book/maths' }, // the address before docs#171
   { path: 'my-book/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/book/my-book').then((m) => m.MyBook) },
   { path: 'lessons/:subject', data: { menu: 'subject' }, loadComponent: () => import('./features/lessons/lessons').then((m) => m.Lessons) },
+  { path: 'stories', data: { menu: 'stories' }, loadComponent: () => import('./features/stories/stories').then((m) => m.Stories) },
+  { path: 'story/:code/:part', loadComponent: () => import('./features/stories/story').then((m) => m.StoryReader) },
+  { path: 'play/passage/:passage/:part', loadComponent: () => import('./features/play/play').then((m) => m.Play) },
   { path: 'credits', data: { menu: 'home' }, loadComponent: () => import('./features/credits/credits').then((m) => m.Credits) },
   { path: 'book/:childId', data: { menu: 'book' }, loadComponent: () => import('./features/book/school-book').then((m) => m.SchoolBook) },
   { path: 'rewards/:childId', data: { menu: 'rewards' }, loadComponent: () => import('./features/reward/child-rewards').then((m) => m.ChildRewardsPage) },

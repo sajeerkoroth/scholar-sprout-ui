@@ -39,6 +39,13 @@ describe('Picture credits (#182)', () => {
     expect([...el.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/']);
   });
 
+  it('names a story once, however many pictures it has (#179)', () => {
+    const story = { alt: 'A page.', credit: 'From a story', licence: 'CC BY 4.0', changes: 'Made smaller', sourceUrl: 'https://example.org/s' };
+    const el = open().answer([{ ...story, url }, { ...story, url: `${url}b`, alt: 'Page 2.' },
+      { ...story, url: `${url}c`, sourceUrl: 'https://example.org/other' }]);
+    expect([...el.querySelectorAll('li img')].map((i) => i.getAttribute('src'))).toEqual([url, `${url}c`]);
+  });
+
   it('says so when all pictures are our own, and tries again after a failure', () => {
     const { answer } = open();
     answer(null, 500).querySelector<HTMLElement>('button')!.click();

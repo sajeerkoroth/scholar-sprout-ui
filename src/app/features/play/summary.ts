@@ -42,8 +42,11 @@ import { Star } from '../stars/star';
             <a class="tap" [routerLink]="['/mission', code]" [queryParams]="{ again: true }">See the lesson again</a>
           }
         }
-        <button type="button" class="tap" [class.primary]="!failed()" (click)="done.emit()">Done</button>
-        @if (!isMission() && !isQuest() && !isProof()) {
+        @if (isStory() && summary().complete && nextPart(); as link) {
+          <a class="tap primary" [routerLink]="link" replaceUrl>Read part {{ link[2] }}</a>
+        }
+        <button type="button" class="tap" [class.primary]="!failed() && !(isStory() && summary().complete && nextPart())" (click)="done.emit()">Done</button>
+        @if (!isMission() && !isQuest() && !isStory() && !isProof()) {
           <button type="button" class="tap" (click)="again.emit()">One more</button>
         } @else if (isQuest() && !summary().complete) {
           <button type="button" class="tap" (click)="again.emit()">Keep going</button>
@@ -72,6 +75,8 @@ export class Summary {
   readonly summary = input.required<SessionSummary>();
   /** The mission of a quick check, to open its lesson again. */
   readonly mission = input<string>();
+  /** The address of the next part of a reading story; null after the last one. */
+  readonly nextPart = input<string[] | null>(null);
   readonly done = output<void>();
   readonly again = output<void>();
   protected readonly band = inject(GradeBandService);
@@ -89,6 +94,8 @@ export class Summary {
 
   /** A finished mission is played again from its chapter, not from its check. */
   protected readonly isMission = computed(() => this.summary().kind === 'MISSION');
+  /** The questions of a reading story (docs#179); played again from the story. */
+  protected readonly isStory = computed(() => this.summary().kind === 'PASSAGE');
   /** A mission check stopped early or with too few right (docs#156). An API without `passed` is never read as failed. */
   protected readonly failed = computed(() => this.isMission() && this.summary().passed === false);
   /** Every question answered, but too few right. */
@@ -100,8 +107,9 @@ export class Summary {
       : 'Answer all the questions to finish your mission.';
   });
   protected readonly title = computed(() =>
-    this.isProof() ? (this.summary().complete ? 'Proof Round done!' : 'The Proof Round is over') : this.notPassed() ? 'Nearly there!' : !this.summary().complete ? 'Well done!'
-      : this.isMission() ? 'Mission done!' : this.summary().kind === 'BOOK' ? 'Chapter practice done!' : this.isQuest() ? 'Quest done!' : 'Daily Mix done!');
+    this.isProof() ? (this.summary().complete ? 'Proof Round done!' : 'The Proof Round is over')
+      : this.notPassed() ? 'Nearly there!' : !this.summary().complete ? 'Well done!'
+      : this.isMission() ? 'Mission done!' : this.summary().kind === 'BOOK' ? 'Chapter practice done!' : this.isStory() ? (this.nextPart() ? 'Part done!' : 'You finished the story!') : this.isQuest() ? 'Quest done!' : 'Daily Mix done!');
   protected readonly bonusName = computed(() =>
     this.isMission() ? 'mission bonus' : this.isQuest() ? 'bonus for keeping up your quests' : 'Daily Mix bonus');
 

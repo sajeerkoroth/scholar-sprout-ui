@@ -49,6 +49,12 @@ describe('ReviewList (#54)', () => {
     delete document.documentElement.dataset['band'];
   });
 
+  it('leaves out a skill that cannot be practised on its own (#179)', () => {
+    show([{ ...mastery('A', 'DUE', '2026-12-05T05:00:00Z'), playable: false } as ReturnType<typeof mastery>, mastery('B', 'DUE', '2026-12-05T05:00:00Z')]);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toContain('Title B');
+  });
+
   it('lists Due, Rusty and Relearning (as Rusty) by nextReviewAt, each starting its skill', () => {
     show([
       mastery('A', 'RUSTY', '2026-12-05T05:00:00.500Z'),

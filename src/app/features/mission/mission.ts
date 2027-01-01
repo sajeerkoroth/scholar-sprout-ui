@@ -15,21 +15,26 @@ import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
 import { StepEggBox } from './step-egg-box';
 import { StepGuess } from './step-guess';
+import { StepHalves } from './step-halves';
+import { StepHop } from './step-hop';
 import { StepJump } from './step-jump';
+import { StepLand } from './step-land';
 import { StepMeasure } from './step-measure';
 import { StepMeet } from './step-meet';
 import { StepOrder } from './step-order';
 import { StepPour } from './step-pour';
+import { StepRace } from './step-race';
 import { StepRows } from './step-rows';
 import { StepShade } from './step-shade';
+import { StepSides } from './step-sides';
 import { StepSort } from './step-sort';
 import { StepTry } from './step-try';
 import { StepWatch } from './step-watch';
 import { StepWhy } from './step-why';
 
 /**
- * Plays a chapter mission (docs#107) or a topic lesson (docs#181), /mission/:code. The robot says one short thing for each step, read aloud to
- * Junior. The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
+ * Plays a chapter mission (docs#107) or a topic lesson (docs#181), /mission/:code. The robot says one short thing for each step, read aloud
+ * while the child has the voice on (docs#204). The steps teach: they are played here, never graded or sent, and earn nothing. After the last one comes the
  * quick check, /play/mission/:mission, which the server grades. The points at the top
  * open any step played before, and the next one. A mission left part-way goes on at the next step, and one done before
  * starts at the first step with every point open (docs#138).
@@ -37,8 +42,8 @@ import { StepWhy } from './step-why';
 @Component({
   selector: 'app-mission',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepGuess, StepJump, StepMeasure, StepMeet, StepOrder, StepPour, StepRows,
-    StepShade, StepSort, StepTry, StepWatch, StepWhy],
+  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepGuess, StepHalves, StepHop, StepJump, StepLand, StepMeasure, StepMeet, StepOrder, StepPour, StepRace,
+    StepRows, StepShade, StepSides, StepSort, StepTry, StepWatch, StepWhy],
   templateUrl: './mission.html',
   styleUrls: ['../play/play.scss', './mission.scss'],
 })
@@ -61,6 +66,9 @@ export class MissionPage implements OnDestroy {
   protected readonly says = signal('');
   /** Heard after it, because it is written elsewhere on the screen. */
   private readonly also = signal('');
+  /** Off when a mission opens. On, it reads the words on screen and every step and reply after them, so that a child
+   *  who cannot read yet can follow an activity with both hands on it (docs#204). */
+  protected readonly voice = signal(false);
   /** The guess the child made in this lesson, shown again beside the results (docs#183). */
   protected readonly guessed = signal<Guess | null>(null);
   protected readonly showsGuess = computed(() => ['watch', 'try', 'why'].includes(this.view()?.step.kind ?? ''));
@@ -109,8 +117,10 @@ export class MissionPage implements OnDestroy {
   protected load() {
     this.error.set(null);
     this.mission.set(null);
+    this.voice.set(false);
+    this.speech.stop();
     this.guessed.set(null);
-    // The band is known before the first step, so a Junior child hears it too.
+    // The band is known before the first step, so it opens at the right size.
     this.band.load().pipe(switchMap(() => this.api.get(this.code())), takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (m) => {
         this.mission.set(m);
@@ -136,10 +146,16 @@ export class MissionPage implements OnDestroy {
   protected say(text: string, also = '') {
     this.says.set(text);
     this.also.set(also);
-    if (this.band.readEveryQuestion()) this.readAloud();
+    if (this.voice()) this.readAloud();
   }
 
-  protected readAloud() {
+  protected toggleVoice() {
+    this.voice.update((on) => !on);
+    if (this.voice()) this.readAloud();
+    else this.speech.stop();
+  }
+
+  private readAloud() {
     this.speech.speak(spoken(`${this.says()} ${this.also()}`.trim()));
   }
 

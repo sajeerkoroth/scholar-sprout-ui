@@ -388,6 +388,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/passages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reading stories for the signed-in child (STUDENT only)
+         * @description docs#179. Stories of the child's own grade and one grade below, the highest grade first, then the easier level.
+         */
+        get: operations["getMyPassages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passages/{passageCode}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One reading story, with its pages (STUDENT only)
+         * @description docs#179. The text and pictures of every part, the meanings of some words, and the credit to show. It never has the
+         *     questions: a session of kind PASSAGE asks them.
+         */
+        get: operations["getMyPassage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/passages/{passageCode}/parts/{part}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The child starts to read a part of a story (STUDENT only)
+         * @description docs#179. The server keeps when the part was first opened; opening it again changes nothing. Its questions can be
+         *     started after about half the time the part takes to read, or at once when the child has done the part before.
+         */
+        post: operations["openMyPassagePart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/books": {
         parameters: {
             query?: never;
@@ -956,7 +1018,9 @@ export interface paths {
          *
          *     kind DAILY_MIX (docs#16): no skillCode. The Mix uses the child's focus skills when an ADMIN set them
          *     (those still active, in grade and playable; if none of them still is, the default below), otherwise every
-         *     active, playable skill at or below the child's grade. Items take turns between the skills (sorted by code); a static item of the active pack
+         *     active, playable skill at or below the child's grade. New practice is shared between the subjects with something to
+         *     ask first (docs#172: Maths 50, English 30, Science 20, at most 3 items a skill while other subjects can use the
+         *     places); focus skills are not. Items take turns between the skills of a subject (sorted by code); a static item of the active pack
          *     comes before the skill's generator. Its length is counted in items, not time: 15 for Grades 0–3
          *     (Junior, about 10 minutes) and 30 for Grade 4 and up (Explorer, about 15–20 minutes), fewer only when
          *     the skills have fewer items than that. The Mix is complete when that many items are answered (right or
@@ -964,8 +1028,8 @@ export interface paths {
          *     per child and within the daily cap. Finishing earlier ends it with no bonus.
          *     In a subject where the child follows a textbook (docs#122), the new and in-progress share follows it: at most
          *     half from the current chapter, then skills of earlier chapters, then lower-grade skills, and none that only later
-         *     chapters teach. With a book but no current chapter it is any skill of the book. The subject keeps the number of
-         *     items it would have had. Reviews, carry-over, Power-ups and focus skills are unchanged.
+         *     chapters teach. With a book but no current chapter it is any skill of the book. The subject keeps its share of
+         *     the items. Reviews, carry-over, Power-ups and focus skills are unchanged.
          *     While exam mode is on (docs#64) the Daily Mix is paused: starting one is a 409. After an exam, the child's
          *     carry-over skills open the Mix and take up to half of it, least recently practised first.
          *
@@ -1002,6 +1066,13 @@ export interface paths {
          *     skills; fewer when the skills have only written questions and those run out. No hints. Each question has a time limit (secondsLeft on the item); a later answer is graded but does not
          *     count. Leaving does not stop the clock or change the open question. Answers earn no points; they do move mastery.
          *     The share of right answers, compared with the week's practice, sets how much of the week's points is payable.
+         *
+         *     kind PASSAGE (docs#179): needs passageCode and part. The written questions of one part of a reading story, in the
+         *     order of the story, which are served nowhere else. 409 until the part has been open long enough to be read (see
+         *     openMyPassagePart). Answering them all does the part, right or wrong. A right answer earns its normal points once
+         *     per child and question, and only the first answer to a question counts for mastery, because reading a
+         *     story again asks the same questions. There is no bonus. After an answer, feedback.evidence says where the story
+         *     proves it. Exam mode does not matter.
          *
          *     Adaptive difficulty (docs#14): each item is served at the child's working level for the skill (1–5,
          *     level 1 for a new skill), which carries over from session to session. Two correct answers in a row
@@ -1181,6 +1252,8 @@ export interface components {
             chapters?: number;
             /** @description Chapter missions in the pack (0 for packs released before missions) */
             missions?: number;
+            /** @description Reading stories in the pack (docs#179; 0 for packs released before them) */
+            passages?: number;
         };
         Chapter: {
             /**
@@ -1488,7 +1561,7 @@ export interface components {
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
-        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"];
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"] | components["schemas"]["MissionRaceStep"] | components["schemas"]["MissionHalvesStep"] | components["schemas"]["MissionSidesStep"] | components["schemas"]["MissionHopStep"] | components["schemas"]["MissionLandStep"];
         MissionTalkStep: {
             /** @enum {string} */
             kind: "story" | "recap";
@@ -1765,6 +1838,88 @@ export interface components {
             /** @description False asks for the answer first and shows the rows only when the child needs help. True when absent. */
             picture?: boolean;
         };
+        /** @description Two robots each run a fraction of the same track (docs#157). The app says what the race shows, then done. */
+        MissionRaceStep: {
+            /** @enum {string} */
+            kind: "race";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /**
+             * @description where: the child puts a flag where each robot will stop, any guess is fine, and then they run. who: the child picks who goes further, with the half line on the track, and then they run
+             * @enum {string}
+             */
+            ask: "where" | "who";
+            /** @description The first is played. After a wrong pick (who) the next one is, and after the last the first again */
+            races: {
+                blue: components["schemas"]["MissionFraction"];
+                yellow: components["schemas"]["MissionFraction"];
+            }[];
+        };
+        /** @description Build different fractions that stop exactly on the half line (docs#157); every run shows where the fraction ends. */
+        MissionHalvesStep: {
+            /** @enum {string} */
+            kind: "halves";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description How many different fractions to find, with at most 12 parts */
+            find: number;
+        };
+        /** @description Say of each fraction whether it is before the half or past it, then see the robot run it (docs#157). */
+        MissionSidesStep: {
+            /** @enum {string} */
+            kind: "sides";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Asked in this order; none is equal to one half */
+            fractions: components["schemas"]["MissionFraction"][];
+        };
+        /** @description Hop a frog along the number line to a fly, in tens and ones, any way the child likes (docs#157). */
+        MissionHopStep: {
+            /** @enum {string} */
+            kind: "hop";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Where the frog starts */
+            from: number;
+            /** @description Where the fly is, further on */
+            to: number;
+            /** @description The hop of 10 comes only after five hops of 1, so the child sees why it helps. False when absent */
+            late?: boolean;
+            /** @description The child may also hop back 1. False when absent */
+            back?: boolean;
+            /** @description Only the way with the fewest hops finishes the step; any way does when absent or false */
+            fewest?: boolean;
+        };
+        /** @description Say where the frog will land, then see it hop the tens and the ones (docs#157). */
+        MissionLandStep: {
+            /** @enum {string} */
+            kind: "land";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description The first is asked. After a mistake the next one is, and after the last the first again */
+            sums: {
+                from: number;
+                /** @description How many it hops on */
+                change: number;
+            }[];
+        };
+        /** @description A part of the track, run/parts */
+        MissionFraction: {
+            /** @description Parts to run, the top number */
+            run: number;
+            /** @description Equal parts of the whole track, the bottom number */
+            parts: number;
+        };
         MissionOption: {
             text: string;
             right: boolean;
@@ -1822,6 +1977,69 @@ export interface components {
             count: number;
             /** @description Shown under the picture */
             label?: string;
+        };
+        PassageOverview: {
+            /** @description Code of the first story with a part not done yet, in the order listed; absent when all are done */
+            next?: string;
+            passages: components["schemas"]["PassageSummary"][];
+        };
+        PassageSummary: {
+            /** @example E.PASSAGE.RAINCOAT */
+            code: string;
+            title: string;
+            level: components["schemas"]["PassageLevel"];
+            cover: components["schemas"]["MissionImagePicture"];
+            parts: number;
+            partsDone: number;
+        };
+        /**
+         * @description How hard the story is to read, from R1 (beginning to read) to R4
+         * @enum {string}
+         */
+        PassageLevel: "R1" | "R2" | "R3" | "R4";
+        Passage: {
+            code: string;
+            title: string;
+            level: components["schemas"]["PassageLevel"];
+            cover: components["schemas"]["MissionImagePicture"];
+            parts: components["schemas"]["PassagePart"][];
+            /** @description Words of the story with their meaning, shown when the child taps the word */
+            words: components["schemas"]["PassageWord"][];
+            credit: components["schemas"]["PassageCredit"];
+        };
+        PassagePart: {
+            /** @description The child has answered all its questions at least once */
+            done: boolean;
+            pages: components["schemas"]["PassagePage"][];
+        };
+        PassagePage: {
+            picture: components["schemas"]["MissionImagePicture"];
+            /** @description The paragraphs of the page, each a list of sentences */
+            text: string[][];
+        };
+        PassageWord: {
+            word: string;
+            meaning: string;
+        };
+        /** @description Who made the story; to be shown with it, as its licence asks */
+        PassageCredit: {
+            /** @description The credit line */
+            text: string;
+            /** @example CC BY 4.0 */
+            licence: string;
+            sourceUrl: string;
+            /** @description What we changed */
+            changes?: string;
+        };
+        PassageOpened: {
+            /** @description Seconds until a session of kind PASSAGE can be started on this part; 0 when it can be now */
+            questionsInSeconds: number;
+        };
+        PassageEvidence: {
+            /** @description The page, counted from 1 within the part */
+            page: number;
+            /** @description The sentences, counted from 1 through the whole page */
+            sentences: number[];
         };
         CarryOver: {
             skills: components["schemas"]["CarryOverSkill"][];
@@ -2038,6 +2256,11 @@ export interface components {
              */
             nextReviewAt?: string;
             /**
+             * @description Whether the skill can be practised on its own now (kind SKILL). False for one whose questions are only asked
+             *     within a reading story (docs#179) or a lesson, or are not in the active content.
+             */
+            playable?: boolean;
+            /**
              * @description Mastery per atom the child has answered on this skill, sorted by atom. Maths only; always empty for
              *     English skills (the atom is the answer word) and for skills not practised.
              */
@@ -2156,6 +2379,13 @@ export interface components {
             chapterCode?: string;
             /** @description Kind BOOK only (docs#131). True asks for the chapter's advanced questions; absent is the same as false */
             advanced?: boolean;
+            /**
+             * @description Required for kind PASSAGE; not allowed for the other kinds
+             * @example E.PASSAGE.RAINCOAT
+             */
+            passageCode?: string;
+            /** @description The part of the story; required for kind PASSAGE, not allowed for the other kinds */
+            part?: number;
         };
         /**
          * @description SKILL is one skill, open-ended; DAILY_MIX mixes skills and ends after itemCount answers (docs#16).
@@ -2163,11 +2393,12 @@ export interface components {
          *     EXAM is the day's exam quest while exam mode is on; it ends after itemCount answers (docs#64).
          *     MISSION is the quick check of a chapter mission; it ends after itemCount answers (docs#106).
          *     BOOK is practice on one chapter of the child's textbook; it ends after itemCount answers (docs#120).
+         *     PASSAGE is the questions of one part of a reading story; it ends after itemCount answers (docs#179).
          *     PROOF is the week's Proof Round; it ends after itemCount answers (docs#160).
          * @default SKILL
          * @enum {string}
          */
-        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION" | "BOOK" | "PROOF";
+        SessionKind: "SKILL" | "DAILY_MIX" | "PLACEMENT" | "EXAM" | "MISSION" | "BOOK" | "PASSAGE" | "PROOF";
         /**
          * @description What an exam quest is for, set by the nearest exam when the quest was planned (docs#64)
          * @enum {string}
@@ -2224,6 +2455,10 @@ export interface components {
             missionCode?: string;
             /** @description The chapter (kind BOOK) */
             chapterCode?: string;
+            /** @description The story (kind PASSAGE) */
+            passageCode?: string;
+            /** @description The part of the story (kind PASSAGE) */
+            part?: number;
             /** @description Daily Mix, exam quest, mission and chapter practice only. For a quest, mission or chapter, its skills. For a Mix, the skill codes that take turns, in serving order; the first changes each Asia/Qatar day so every skill gets turns (review and refresher items may come from others) */
             skills?: string[];
             /** @description Daily Mix, exam quest, mission and chapter practice only, the answers that complete it */
@@ -2246,21 +2481,25 @@ export interface components {
          * @description An item as the child sees it. Never carries answers, correct flags, accepted answers or error tags.
          *     Single exception, until server-made audio exists (DECISIONS, M3 practice): `speak`, set only on items
          *     where hearing the word is the task (dictation, spoken spelling prompts), holds that word for the
-         *     browser's speech. No other field carries an answer, and other items have no `speak`.
+         *     browser's speech. No other field carries an answer. A sentence with a gap has a `speak` without its answer.
          */
         ServedItem: {
             /** @description Position in the session; the attempt names it so a late answer cannot hit the next item */
             slot: number;
             /** @description Proof Round only (docs#160), the time left to answer when the item was sent */
             secondsLeft?: number;
-            /** @enum {string} */
-            type: "MCQ" | "NUMBER" | "DICTATION";
+            /**
+             * @description FILL_BLANK (docs#174) is a sentence with a gap, shown as `___`; the child types the missing word
+             * @enum {string}
+             */
+            type: "MCQ" | "NUMBER" | "FILL_BLANK" | "DICTATION";
             skillCode: string;
             difficulty: number;
             stem: components["schemas"]["ItemStem"];
             /**
              * @description Dictation and spoken spelling prompts only: the word for the browser's speech to read aloud.
-             *     The single field that may carry an answer (DECISIONS, M3 practice). Absent on every other item.
+             *     The single field that may carry an answer (DECISIONS, M3 practice). A sentence with a gap has it too, with
+             *     "blank" for the gap, so it gives nothing away. Absent on every other item.
              */
             speak?: string | null;
             /** @description MCQ only, in display order */
@@ -2336,6 +2575,8 @@ export interface components {
             correctAnswer?: string;
             /** @description The picture of the right answer, when it has one (docs#184) */
             correctMedia?: components["schemas"]["MediaRef"];
+            /** @description Questions of a reading story only (docs#179), where the story proves the right answer */
+            evidence?: components["schemas"]["PassageEvidence"];
         };
         Hint: {
             slot: number;
@@ -3152,6 +3393,136 @@ export interface operations {
                 content?: never;
             };
             /** @description No child profile, or the mission is unknown, retired or not for the child's grade */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyPassages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stories; empty when there are none for this child */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageOverview"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile for this student yet */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getMyPassage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example E.PASSAGE.RAINCOAT */
+                passageCode: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The story */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Passage"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile, or the story is unknown, retired or not for the child's grade */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    openMyPassagePart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example E.PASSAGE.RAINCOAT */
+                passageCode: string;
+                part: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description When the questions can be started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PassageOpened"];
+                };
+            };
+            /** @description Missing, expired or wrong-audience token */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Caller is not a STUDENT */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No child profile, or no such part of a story for this child */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4495,7 +4866,7 @@ export interface operations {
                     "application/json": components["schemas"]["PracticeSession"];
                 };
             };
-            /** @description Missing skill code (kind SKILL), mission code (kind MISSION) or chapter code (kind BOOK), or a code or advanced sent with a kind that does not take it */
+            /** @description Missing skill code (kind SKILL), mission code (kind MISSION), chapter code (kind BOOK) or passage code and part (kind PASSAGE), or a code or advanced sent with a kind that does not take it */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -4520,8 +4891,9 @@ export interface operations {
              * @description No child profile, or the skill is unknown, retired, above the child's grade or has no playable items
              *     (kind SKILL), or the child has no playable skill at all (kind DAILY_MIX), or the exam's chapters have
              *     none (kind EXAM), or the mission is unknown, retired, above the child's grade or has no playable question
-             *     (kind MISSION), or there is no Proof Round to take now (kind PROOF), or the chapter is not in a book the child follows, has no playable question, or with advanced
-             *     true has no advanced question (kind BOOK)
+             *     (kind MISSION), or there is no Proof Round to take now (kind PROOF), or the chapter is not in a book the child
+             *     follows, has no playable question, or with advanced true has no advanced question (kind BOOK), or there is no
+             *     such part of a story for the child (kind PASSAGE)
              */
             404: {
                 headers: {
@@ -4531,7 +4903,8 @@ export interface operations {
             };
             /**
              * @description kind DAILY_MIX while exam mode is on; kind EXAM while it is off, or when today's quest is already done;
-             *     kind PROOF when the week's Proof Round is already done
+             *     kind PROOF when the week's Proof Round is already done; kind PASSAGE before the part has been open long
+             *     enough to be read
              */
             409: {
                 headers: {
