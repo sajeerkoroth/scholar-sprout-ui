@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { components } from '../../core/api/schema';
 import { MissionPics } from './mission-pics';
-import { Said } from './mission-text';
+import { ended, Said } from './mission-text';
 
 /** One thing at a time: tap the group it belongs in. A wrong group gets its hint and another try (docs#183). */
 @Component({
@@ -11,8 +11,8 @@ import { Said } from './mission-text';
   template: `
     @if (thing(); as t) {
       <div class="thing">
-        <app-mission-pics [pics]="[t.pic]" />
-        <p class="count">{{ t.text }}</p>
+        @if (t.pic; as p) { <app-mission-pics [pics]="[p]" /> }
+        <p class="count" [class.card]="!t.pic">{{ t.text }}</p>
       </div>
     }
     <div class="tiles groups" role="group" aria-label="Groups">
@@ -21,7 +21,9 @@ import { Said } from './mission-text';
           @if (g.pic; as p) { <app-mission-pics [pics]="[p]" /> }
           <span>{{ g.text }}</span>
           <span class="in">
-            @for (t of inGroup(g.id); track $index) { <app-mission-pics [pics]="[t.pic]" /> }
+            @for (t of inGroup(g.id); track $index) {
+              @if (t.pic; as p) { <app-mission-pics [pics]="[p]" /> } @else { <span class="word">{{ t.text }}</span> }
+            }
           </span>
         </button>
       }
@@ -34,6 +36,10 @@ import { Said } from './mission-text';
     .tile.full { opacity: 1; border-color: var(--ss-green); background: var(--ss-green-soft); }
     .in { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem; min-block-size: 2.5rem; inline-size: 100%; --pic-size: 2.5rem; }
     .in app-mission-pics { inline-size: 3rem; }
+    /* Words and sentences (docs#210). */
+    .card { justify-self: center; box-sizing: border-box; max-inline-size: 100%; padding: 0.75rem 1.25rem; border: 2px solid var(--ss-blue);
+      border-radius: var(--ss-radius-md); background: #fff; overflow-wrap: anywhere; }
+    .word { max-inline-size: 100%; box-sizing: border-box; align-self: start; padding: 0.1rem 0.5rem; border-radius: 0.5rem; background: #fff; font-weight: 400; }
   `,
 })
 export class StepSort {
@@ -57,7 +63,9 @@ export class StepSort {
     }
     this.placed.update((n) => n + 1);
     const next = this.thing();
-    this.reply.emit({ say: next ? `Yes! ${t.text}: ${group.text}. Next: ${next.text}.` : this.step().done });
+    // A sentence has its own full stop, and a card the child must read is not said before it is placed.
+    const yes = ended(t.text) === t.text ? `Yes! ${ended(group.text)}` : `Yes! ${t.text}: ${ended(group.text)}`;
+    this.reply.emit({ say: !next ? this.step().done : this.step().readCards === false ? yes : `${yes} Next: ${ended(next.text)}` });
     if (!next) this.solved.emit();
   }
 }
