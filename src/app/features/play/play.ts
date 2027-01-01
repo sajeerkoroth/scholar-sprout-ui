@@ -9,6 +9,7 @@ import {
   HostListener,
   inject,
   input,
+  numberAttribute,
   OnDestroy,
   OnInit,
   signal,
@@ -16,8 +17,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router } from '@angular/router';
-import { Observable, switchMap } from 'rxjs';
+import { Observable, of, switchMap, tap } from 'rxjs';
 import { ExamService } from '../../core/api/exam.service';
+import { Passage, PassageService } from '../../core/api/passage.service';
 import { PlacementService, PlacementSubject } from '../../core/api/placement.service';
 import {
   AttemptResult,
@@ -36,6 +38,8 @@ import { AnswerNumber } from './answer-number';
 import { PointsBar } from '../points-bar/points-bar';
 import { Feedback } from './feedback';
 import { LookBack, PastAnswer } from './look-back';
+import { StoryPeek } from '../stories/story-peek';
+import { StoryProof } from '../stories/story-proof';
 import { Summary } from './summary';
 import { MediaUrlPipe } from '../../core/api/media-url';
 import { DiagramSrcPipe } from '../../core/api/diagram-src';
@@ -51,6 +55,8 @@ const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
  * Routes: /play/mix (Daily Mix), /play/exam (the day's exam quest, docs#66; starting again the same day resumes it),
  * /play/skill/:code (one skill), /play/mission/:mission (the quick check of a chapter mission, docs#107),
  * /play/chapter/:chapter (practice of one chapter of the child's book, docs#121), /play/chapter/:chapter/advanced (its advanced questions, docs#131)
+ * /play/passage/:passage/:part (the questions of a reading story, docs#179: the story can be read again from a question, and
+ * every answer shows the sentence that proves it)
  * and /play/placement/:subject (the placement test, docs#38: no summary, and Stop leaves without finishing so the test
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
@@ -60,13 +66,14 @@ const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
 @Component({
   selector: 'app-play',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, LookBack, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
+  imports: [AnswerMcq, AnswerNumber, AnswerDictation, Feedback, LookBack, StoryPeek, StoryProof, Summary, PointsBar, MediaUrlPipe, DiagramSrcPipe],
   templateUrl: './play.html',
   styleUrls: ['./play.scss', './question.scss'],
 })
 export class Play implements OnInit, OnDestroy {
   private readonly api = inject(PracticeService);
   private readonly placementApi = inject(PlacementService);
+  private readonly passageApi = inject(PassageService);
   private readonly examApi = inject(ExamService);
   private readonly router = inject(Router);
   protected readonly speech = inject(SpeechService);
@@ -80,6 +87,9 @@ export class Play implements OnInit, OnDestroy {
   readonly mission = input<string>();
   /** Route param of /play/chapter/:chapter. */
   readonly chapter = input<string>();
+  /** Route params of /play/passage/:passage/:part. */
+  readonly passage = input<string>();
+  readonly part = input(1, { transform: numberAttribute });
   /** Route param of /play/placement/:subject. */
   readonly subject = input<PlacementSubject>();
 
@@ -113,6 +123,20 @@ export class Play implements OnInit, OnDestroy {
   protected readonly playing = computed(() => this.phase() !== 'summary' && this.phase() !== 'over');
   protected readonly isMix = computed(() => this.session()?.kind === 'DAILY_MIX');
   protected readonly isPlacement = computed(() => !!this.subject());
+  /** The reading story the questions are about, read before the first one. */
+  protected readonly story = signal<Passage | null>(null);
+  /** The story is on screen instead of the question, at this page. */
+  protected readonly peeking = signal(false);
+  protected readonly peekPage = signal(0);
+  /** Where the story proves the answer on screen; only once the question is answered. */
+  protected readonly proof = computed(() => {
+    const evidence = (this.past()?.result ?? this.result())?.feedback.evidence;
+    const page = evidence && this.story()?.parts[this.part() - 1]?.pages[evidence.page - 1];
+    return evidence && page ? { evidence, page } : null;
+  });
+  /** The address of the story's next part, offered on the summary. */
+  protected readonly nextPart = computed(() =>
+    this.part() < (this.story()?.parts.length ?? 0) ? ['/story', this.passage()!, String(this.part() + 1)] : null);
   /** Mix: one dot per item it needs. Skill session (open-ended): the answered ones plus the current one. */
   protected readonly dots = computed(() => {
     const total = this.session()?.itemCount ?? this.answered() + 1;
@@ -189,7 +213,8 @@ export class Play implements OnInit, OnDestroy {
     const subject = this.subject();
     // Placement starts or resumes through POST /placement; its items then use the session endpoints.
     const begin = (): Observable<PracticeSession> =>
-      subject ? this.placementApi.start(subject) : this.api.start(this.startBody());
+      subject ? this.placementApi.start(subject)
+        : this.readStory().pipe(switchMap(() => this.api.start(this.startBody())));
     // The band is known before the first question, so a Junior child hears it read aloud too.
     this.band
       .load()
@@ -205,14 +230,22 @@ export class Play implements OnInit, OnDestroy {
           s.item ? this.show(s.item) : this.finish();
         },
         // 409 on placement: this subject is already done, so the placement screen shows what is next.
+        // 409 on a story: there was no time to read it yet, so it opens once more.
         // 409 on a quest: today's is done, or exam mode is off. 409 on the Mix: exam mode is on, so Home has the quest.
         error: (e) => {
-          if (e.status !== 409 || code || this.mission() || this.chapter()) this.fail(e, () => this.start());
+          if (e.status === 409 && this.passage()) this.router.navigate(['/story', this.passage(), this.part()], { replaceUrl: true });
+          else if (e.status !== 409 || code || this.mission() || this.chapter()) this.fail(e, () => this.start());
           else if (subject) this.toPlacement();
           else if (this.exam()) this.questOver();
           else this.home();
         },
       });
+  }
+
+  private readStory(): Observable<unknown> {
+    const code = this.passage();
+    if (!code || this.story()) return of(null);
+    return this.passageApi.get(code).pipe(tap((s) => this.story.set(s)));
   }
 
   /** Never holds up the quest: without them the earlier points just stay closed. */
@@ -233,6 +266,8 @@ export class Play implements OnInit, OnDestroy {
     const code = this.code();
     const missionCode = this.mission();
     const chapterCode = this.chapter();
+    const passageCode = this.passage();
+    if (passageCode) return { kind: 'PASSAGE', passageCode, part: this.part() };
     if (chapterCode) return { kind: 'BOOK', chapterCode, ...(this.advanced() && { advanced: true }) };
     if (missionCode) return { kind: 'MISSION', missionCode };
     return code ? { kind: 'SKILL', skillCode: code } : { kind: this.exam() ? 'EXAM' : 'DAILY_MIX' };
@@ -253,7 +288,15 @@ export class Play implements OnInit, OnDestroy {
     return index === this.answered() ? this.phase() === 'question' : this.wasPlayedHere(index);
   }
 
+  /** The story instead of the question, or back; the answer chosen so far stays. */
+  protected peek(open: boolean) {
+    this.speech.stop();
+    this.peeking.set(open);
+    window.scrollTo?.({ top: 0 });
+  }
+
   protected goTo(index: number) {
+    this.peeking.set(false);
     if (!this.canOpen(index) || index === this.shownIndex()) return;
     // The question just answered shows its feedback again, not a look back.
     const current = this.answered() - (this.phase() === 'feedback' ? 1 : 0);
@@ -368,9 +411,10 @@ export class Play implements OnInit, OnDestroy {
       });
   }
 
-  /** Done on the summary: back to the topic's page, or Home. */
+  /** Done on the summary: back to the topic's page, the stories, or Home. */
   protected leave() {
-    if (this.topic() && this.code()) {
+    if (this.passage()) this.router.navigateByUrl('/stories');
+    else if (this.topic() && this.code()) {
       this.router.navigate(['/topic', this.code()], { queryParams: { q: this.q() || null } });
     } else this.home();
   }
@@ -437,6 +481,7 @@ export class Play implements OnInit, OnDestroy {
   private reset() {
     this.item.set(null);
     this.pastIndex.set(null);
+    this.peeking.set(false);
     this.value.set('');
     this.hint.set(null);
     this.result.set(null);

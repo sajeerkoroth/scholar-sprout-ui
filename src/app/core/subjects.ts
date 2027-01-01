@@ -16,6 +16,9 @@ export const SUBJECT_ICON: Record<ExamSubjectName, string> = {
   SCIENCE: 'M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M8 15h8',
 };
 
+/** The reading stories (docs#179): a page with a star. */
+export const STORIES_ICON = 'M5 3h14v18H5zM12 7l1.5 3 3.3.4-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.4z';
+
 /** The subjects that may have topic lessons (docs#181); the API is asked for these only. */
 export const LESSON_SUBJECTS: ExamSubjectName[] = ['SCIENCE'];
 

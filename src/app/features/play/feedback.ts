@@ -27,7 +27,9 @@ export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer =
         @if (result().pointsAwarded > 0) {
           <span class="pts">+{{ result().pointsAwarded }} {{ result().pointsAwarded === 1 ? 'point' : 'points' }}</span>
         }
-        <span class="skip">Tap to go on</span>
+        @if (auto()) {
+          <span class="skip">Tap to go on</span>
+        }
       </button>
     } @else {
       <section class="panel" aria-live="assertive">
@@ -63,6 +65,8 @@ export class Feedback implements OnDestroy {
   readonly itemType = input.required<ServedItem['type']>();
   /** Wrong answers: false shows the hint only, true adds the explanation. */
   readonly why = input(false);
+  /** False when there is something to read below, so a right answer waits for Next (docs#179). */
+  readonly auto = input(true);
   /** Correct answers move on by themselves after a short celebration (or a tap). */
   readonly next = output<void>();
 
@@ -77,7 +81,7 @@ export class Feedback implements OnDestroy {
   constructor() {
     effect(() => {
       clearTimeout(this.timer);
-      if (this.result().correct) this.timer = setTimeout(() => this.next.emit(), CELEBRATE_MS);
+      if (this.result().correct && this.auto()) this.timer = setTimeout(() => this.next.emit(), CELEBRATE_MS);
     });
   }
 

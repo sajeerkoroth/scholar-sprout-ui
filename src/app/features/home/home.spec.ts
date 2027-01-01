@@ -39,8 +39,11 @@ describe('Home (S4 Today)', () => {
   /** The child's book list; empty for a child without one. */
   const noBook = () => http.expectOne('/api/v1/me/books').flush([]);
   /** The Science lessons (docs#181); none unless given. Cancelled when the exams could not be read. */
-  const lessons = (body: object = { topics: [] }) =>
+  const lessons = (body: object = { topics: [] }, stories: object = { passages: [] }) => {
     http.match('/api/v1/me/lessons/SCIENCE').filter((r) => !r.cancelled).forEach((r) => r.flush(body));
+    // The reading stories (docs#179) are read with them; none unless given.
+    http.match('/api/v1/me/passages').filter((r) => !r.cancelled).forEach((r) => r.flush(stories));
+  };
   const exams = (body: { examMode: boolean; [k: string]: unknown } = NO_EXAM, mine: object | null = NO_MISSIONS) => {
     noBook();
     lessons();
@@ -468,6 +471,28 @@ describe('Home (S4 Today)', () => {
       expect(links(el)).toEqual(['/play/mix', '/find/maths', '/lessons/science']);
       expect(el.querySelector('app-lesson-card')?.textContent).toMatch(/Science lessons.*Next: Lesson 2.*15 points/s);
       expect(openWith(undefined).querySelector('app-lesson-card')?.textContent).toContain('All done');
+    });
+
+    it('has a card for the reading stories, when there are any (#179)', () => {
+      const openWith = (next: string | undefined) => {
+        const f = TestBed.createComponent(Home);
+        f.detectChanges();
+        http.expectOne('/api/v1/me').flush({ sub: 's-1', roles: ['STUDENT'] });
+        http.expectOne('/api/v1/me/skills').flush({ grade: 2, skills: [] });
+        http.expectOne('/api/v1/me/placement').flush({ subjects: [] });
+        noBook();
+        lessons({ topics: [] }, { next, passages: [{ code: 'E.PASSAGE.A', title: 'A test story', parts: 1, partsDone: next ? 0 : 1 }] });
+        http.expectOne('/api/v1/me/exam-seasons').flush(NO_EXAM);
+        http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+        http.expectOne('/api/v1/me/powerups').flush({ powerUps: [] });
+        f.detectChanges();
+        http.expectOne('/api/v1/me/points').flush({ today: 0, thisWeek: 0, dailyCap: 200, weeklyCap: 1000 });
+        return f.nativeElement as HTMLElement;
+      };
+      const el = openWith('E.PASSAGE.A');
+      expect(links(el)).toContain('/stories');
+      expect(el.querySelector('app-story-card')?.textContent).toContain('Next: A test story');
+      expect(openWith(undefined).querySelector('app-story-card')?.textContent).toContain('All done');
     });
 
     it('shows the book it has when another one does not answer (#171)', () => {

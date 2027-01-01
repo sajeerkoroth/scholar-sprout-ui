@@ -44,9 +44,12 @@ describe('App shell and menu (#142)', () => {
   };
   const me = (role: string) => http.expectOne('/api/v1/me').flush({ sub: 'x', roles: [role] });
   const lessons = (topics: object[] = []) => http.expectOne('/api/v1/me/lessons/SCIENCE').flush({ topics });
-  const child = (grade: number, books: object[] = [{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }], topics: object[] = []) => {
+  /** The reading stories (docs#179); none unless given. */
+  const stories = (passages: object[] = []) => http.expectOne('/api/v1/me/passages').flush({ passages });
+  const child = (grade: number, books: object[] = [{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }], topics: object[] = [], passages: object[] = []) => {
     me('STUDENT');
     lessons(topics);
+    stories(passages);
     http.expectOne('/api/v1/me/books').flush(books);
     http.expectOne('/api/v1/me/skills').flush({ grade, skills: [] });
     f.detectChanges();
@@ -100,6 +103,13 @@ describe('App shell and menu (#142)', () => {
     expect(current()).toBe('Science true');
   });
 
+  it('has an item for the stories, for a child who has one (#179)', async () => {
+    await go('/stories');
+    child(2, [], [], [{ code: 'E.PASSAGE.A' }]);
+    expect(items()).toEqual(['Home', 'Stories', 'Log out']);
+    expect(current()).toBe('Stories page');
+  });
+
   it('hides Maths without a Maths book', async () => {
     await go('/');
     child(5, []);
@@ -119,6 +129,7 @@ describe('App shell and menu (#142)', () => {
     await go('/');
     me('STUDENT');
     http.expectOne('/api/v1/me/lessons/SCIENCE').flush(null, { status: 404, statusText: 'Not found' });
+    http.expectOne('/api/v1/me/passages').flush(null, { status: 404, statusText: 'Not found' });
     http.expectOne('/api/v1/me/books').flush([{ subject: 'SCIENCE', publisher: 'NCERT', book: 'Test Book' }]);
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     f.detectChanges();
@@ -171,7 +182,8 @@ describe('App shell and menu (#142)', () => {
   });
 
   it.each(['/play/mix', '/play/exam', '/play/skill/M.ONE', '/play/chapter/C', '/play/chapter/C/advanced', '/play/mission/M',
-    '/play/placement/MATHS', '/mission/M', '/placement'])('has no menu on %s', async (url) => {
+    '/play/placement/MATHS', '/mission/M', '/placement',
+    '/story/E.PASSAGE.A/1', '/play/passage/E.PASSAGE.A/1'])('has no menu on %s', async (url) => {
     await go(url);
     expect(el().querySelector('nav')).toBeNull();
     expect(el().classList).not.toContain('menu');
@@ -187,6 +199,7 @@ describe('App shell and menu (#142)', () => {
     await go('/');
     me('STUDENT');
     lessons();
+    stories();
     http.expectOne('/api/v1/me/books').flush(null, { status: 500, statusText: 'Error' });
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     f.detectChanges();
@@ -194,6 +207,7 @@ describe('App shell and menu (#142)', () => {
     await go('/topics');
     me('STUDENT');
     lessons();
+    stories();
     http.expectOne('/api/v1/me/books').flush([{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }]);
     f.detectChanges();
     expect(items()).toContain('Maths');

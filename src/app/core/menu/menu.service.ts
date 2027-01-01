@@ -8,11 +8,12 @@ import { BookService } from '../api/book.service';
 import { ExamSubjectName } from '../api/exam.service';
 import { MeService } from '../api/me.service';
 import { MissionService } from '../api/mission.service';
+import { PassageService } from '../api/passage.service';
 import { GradeBandService } from '../band/grade-band.service';
 import { SUBJECT_LABEL, subjectOfPath, subjectPath, SUBJECTS } from '../subjects';
 
 /** What a route's `menu` says; `subject` stands for the subject on screen. */
-type PageKey = 'home' | 'subject' | 'topics' | 'book' | 'exam';
+type PageKey = 'home' | 'subject' | 'stories' | 'topics' | 'book' | 'exam';
 export type MenuKey = PageKey | ExamSubjectName;
 
 export interface MenuItem {
@@ -39,6 +40,7 @@ export class MenuService {
   private readonly meApi = inject(MeService);
   private readonly bookApi = inject(BookService);
   private readonly missionApi = inject(MissionService);
+  private readonly passageApi = inject(PassageService);
   private readonly band = inject(GradeBandService);
 
   private readonly signedIn = toSignal(this.oidc.isAuthenticated$.pipe(map((r) => r.isAuthenticated)), { initialValue: false });
@@ -48,6 +50,8 @@ export class MenuService {
   private readonly books = signal<ExamSubjectName[]>([]);
   /** The subjects that have topic lessons for the child, book or not (docs#181). */
   private readonly lessons = signal<ExamSubjectName[]>([]);
+  /** There is a reading story for the child (docs#179). */
+  private readonly stories = signal(false);
   /** Each has its own item (docs#171), which opens the book, or the lessons when there is no book. */
   private readonly subjects = computed(() => SUBJECTS.filter((s) => this.books().includes(s) || this.lessons().includes(s)));
   private state: 'idle' | 'loading' | 'done' = 'idle';
@@ -75,6 +79,7 @@ export class MenuService {
     const items = [HOME];
     if (this.role() === 'STUDENT') {
       items.push(...this.subjects().map((s) => ({ key: s, label: SUBJECT_LABEL[s], link: `/${this.books().includes(s) ? 'my-book' : 'lessons'}/${subjectPath(s)}` })));
+      if (this.stories()) items.push({ key: 'stories', label: 'Stories', link: '/stories' });
       if (!this.band.isJunior()) items.push({ key: 'topics', label: 'All topics', link: '/topics' });
     }
     const child = this.child();
@@ -123,17 +128,19 @@ export class MenuService {
     this.meApi.getMe().pipe(switchMap((me) => {
       if (!me.roles.includes('STUDENT')) {
         return of({ role: me.roles.includes('PARENT') ? 'PARENT' as const : null,
-          books: [] as ExamSubjectName[] | null, lessons: [] as ExamSubjectName[] | null });
+          books: [] as ExamSubjectName[] | null, lessons: [] as ExamSubjectName[] | null, stories: false as boolean | null });
       }
       const books = this.bookApi.mySubjects().pipe(timeout(BOOK_WAIT_MS), catchError(() => of(null)));
       const lessons = this.missionApi.allLessons().pipe(map((all) => all.map((l) => l.subject)), timeout(BOOK_WAIT_MS), catchError(() => of(null)));
-      return forkJoin([books, lessons, this.band.load()]).pipe(map(([b, l]) => ({ role: 'STUDENT' as const, books: b, lessons: l })));
+      const stories = this.passageApi.getMine().pipe(map((o) => o.passages.length > 0), timeout(BOOK_WAIT_MS), catchError(() => of(null)));
+      return forkJoin([books, lessons, stories, this.band.load()]).pipe(map(([b, l, s]) => ({ role: 'STUDENT' as const, books: b, lessons: l, stories: s })));
     }), timeout(LOAD_WAIT_MS)).subscribe({
-      next: ({ role, books, lessons }) => {
-        this.state = books === null || lessons === null ? 'idle' : 'done'; // what could not be read is asked for again
+      next: ({ role, books, lessons, stories }) => {
+        this.state = books === null || lessons === null || stories === null ? 'idle' : 'done'; // what could not be read is asked for again
         this.role.set(role);
         this.books.set(books ?? []);
         this.lessons.set(lessons ?? []);
+        this.stories.set(stories ?? false);
         this.ready.set(true);
       },
       error: () => {
