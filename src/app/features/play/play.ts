@@ -61,7 +61,8 @@ const sentence = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
  * can be resumed).
  * Refresher and Power-up items look like any other item; one that opens with its hint shows it first.
  * The points at the top open the questions already answered, to look at only (an answer counts once, docs#138).
- * The child's grade band (#18) sets sizes and read-aloud: Junior hears every question, Explorer may type.
+ * The child's grade band (#18) sets sizes: Junior hears the answer they tap, Explorer may type.
+ * Everything else is read aloud only from its 🔊 button, except a dictation word, which plays by itself.
  */
 @Component({
   selector: 'app-play',
@@ -187,7 +188,7 @@ export class Play implements OnInit, OnDestroy {
     if (this.session() && this.phase() !== 'summary') e.preventDefault();
   }
 
-  /** iOS Safari plays speech only after a first call inside a tap; later auto read-aloud then works. */
+  /** iOS Safari plays speech only after a first call inside a tap; a dictation word then plays by itself. */
   @HostListener('pointerdown')
   protected unlockSpeech() {
     this.speech.prime();
@@ -215,7 +216,7 @@ export class Play implements OnInit, OnDestroy {
     const begin = (): Observable<PracticeSession> =>
       subject ? this.placementApi.start(subject)
         : this.readStory().pipe(switchMap(() => this.api.start(this.startBody())));
-    // The band is known before the first question, so a Junior child hears it read aloud too.
+    // The band is known before the first question, so it opens at the right size.
     this.band
       .load()
       .pipe(
@@ -322,7 +323,7 @@ export class Play implements OnInit, OnDestroy {
 
   /** Junior hears the answer they tap, so a child who cannot read yet knows which is which. */
   protected hearChoice(words: string) {
-    if (this.item()?.readOptions && this.band.readEveryQuestion()) this.speech.speak(words);
+    if (this.item()?.readOptions && this.band.hearsChoices()) this.speech.speak(words);
   }
 
   protected askHint() {
@@ -336,7 +337,6 @@ export class Play implements OnInit, OnDestroy {
         next: (h) => {
           this.hint.set(h.hint);
           this.hintLoading.set(false);
-          if (this.band.readEveryQuestion()) this.speech.speak(h.hint);
         },
         error: (e) => {
           this.hintLoading.set(false);
@@ -362,8 +362,6 @@ export class Play implements OnInit, OnDestroy {
           this.answered.update((n) => n + 1);
           if (r.pointsAwarded > 0) this.points.refresh();
           this.phase.set('feedback');
-          // Junior hears the clue too; the hint never names the answer (the explanation may, so it waits for Why?).
-          if (!r.correct && this.band.readEveryQuestion()) this.speech.speak(r.feedback.hint);
         },
         // A retry keeps the same attemptId, so the server can never count it twice. A 409 means the slot is
         // no longer the current one (answered elsewhere, or the item changed): load what the server has now.
@@ -374,10 +372,8 @@ export class Play implements OnInit, OnDestroy {
 
   /** Wrong answers: first the hint, then "Why?" adds the explanation, then Next. */
   protected showWhy() {
+    this.speech.stop(); // the clue may still be read aloud
     this.why.set(true);
-    const it = this.item();
-    const r = this.result();
-    if (it?.readOptions && r && this.band.readEveryQuestion()) this.speech.speak(r.feedback.explanation);
   }
 
   protected next() {
@@ -471,11 +467,12 @@ export class Play implements OnInit, OnDestroy {
   }
 
   private show(it: ServedItem) {
+    this.speech.stop(); // the question before it, or its clue, may still be read aloud
     this.reset();
     this.item.set(it);
     this.hint.set(it.hint ?? null);
     this.phase.set('question');
-    if (it.type === 'DICTATION' || this.band.readEveryQuestion()) this.readAloud();
+    if (it.type === 'DICTATION') this.readAloud();
   }
 
   private reset() {

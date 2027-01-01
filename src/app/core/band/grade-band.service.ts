@@ -14,8 +14,8 @@ export function bandForGrade(grade: number): Band {
 /**
  * The signed-in child's grade band, from `GET /me/skills` (its `grade`). Sets `data-band` on <html>, which
  * styles.scss turns into the font scale, the tap-target size (`--ss-tap`) and the background.
- * Until the grade is known, or if it cannot be read, the child gets Junior: bigger targets and read-aloud
- * never hurt an older child, while typing and small targets would block a younger one.
+ * Until the grade is known, or if it cannot be read, the child gets Junior: bigger targets and hearing
+ * a tapped answer never hurt an older child, while typing and small targets would block a younger one.
  */
 @Injectable({ providedIn: 'root' })
 export class GradeBandService {
@@ -24,8 +24,8 @@ export class GradeBandService {
 
   readonly band = signal<Band>('junior');
   readonly isJunior = computed(() => this.band() === 'junior');
-  /** Junior: every question is read aloud when it appears (a replay button stays). */
-  readonly readEveryQuestion = this.isJunior;
+  /** Junior hears an answer when tapping it. Nothing else is read aloud without 🔊, in either band. */
+  readonly hearsChoices = this.isJunior;
   /** Explorer may type answers; Junior answers by tap, keypad or word bank only. */
   readonly allowTyping = computed(() => !this.isJunior());
   /** Junior hides timers; Explorer may show them (none exist yet: fact drills and the Proof Round come later). */

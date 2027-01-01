@@ -35,10 +35,9 @@ export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer =
       <section class="panel" aria-live="assertive">
         <p class="big">Nearly! Let's look together.</p>
         <p class="hint"><strong>Clue:</strong> {{ result().feedback.hint }}</p>
-        @if (why() && itemType() === 'DICTATION') {
-          <!-- The explanation names the word, so a dictation item reads it aloud instead of showing it. -->
-          <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
-        } @else if (why()) {
+        <button type="button" class="tap" [disabled]="!speech.available()" (click)="speech.speak(result().feedback.hint)">🔊 Hear the clue</button>
+        <!-- The explanation names the word, so a dictation item only reads it aloud and never shows it. -->
+        @if (why() && itemType() !== 'DICTATION') {
           <p class="why">{{ result().feedback.explanation }}</p>
           @if (showAnswer()) {
             <p class="why">The answer is @if (rightWords(); as words) {<strong>{{ words }}</strong>.} @else {this one:}</p>
@@ -46,6 +45,9 @@ export const rightWords = ({ feedback: f }: AttemptResult) => (f.correctAnswer =
               <img [src]="m.url | mediaUrl" [alt]="m.alt" />
             }
           }
+        }
+        @if (why()) {
+          <button type="button" class="tap" [disabled]="!speech.available()" (click)="hearWhy()">🔊 Hear why</button>
         }
       </section>
     }

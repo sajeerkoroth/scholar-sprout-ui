@@ -23,16 +23,16 @@ describe('GradeBandService', () => {
     expect([4, 5, 6].map(bandForGrade)).toEqual(['explorer', 'explorer', 'explorer']);
   });
 
-  it('Explorer: sets data-band, allows typing and timers, does not read every question', () => {
+  it('Explorer: sets data-band, allows typing and timers, does not hear tapped answers', () => {
     svc.load().subscribe();
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
     expect(document.documentElement.dataset['band']).toBe('explorer');
     expect(svc.allowTyping()).toBe(true);
     expect(svc.showTimers()).toBe(true);
-    expect(svc.readEveryQuestion()).toBe(false);
+    expect(svc.hearsChoices()).toBe(false);
   });
 
-  it('Junior: no typing, timers hidden, every question read aloud; the grade is read once', () => {
+  it('Junior: no typing, timers hidden, tapped answers heard; the grade is read once', () => {
     svc.load().subscribe();
     http.expectOne('/api/v1/me/skills').flush({ grade: 2, skills: [] });
     svc.load().subscribe();
@@ -40,7 +40,7 @@ describe('GradeBandService', () => {
     expect(document.documentElement.dataset['band']).toBe('junior');
     expect(svc.allowTyping()).toBe(false);
     expect(svc.showTimers()).toBe(false);
-    expect(svc.readEveryQuestion()).toBe(true);
+    expect(svc.hearsChoices()).toBe(true);
   });
 
   it('a failed read keeps a band that is already known', () => {
