@@ -1561,7 +1561,7 @@ export interface components {
             steps: components["schemas"]["MissionStep"][];
         };
         /** @description One step of a mission, by kind (content schemas/mission.schema.json) */
-        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"] | components["schemas"]["MissionRaceStep"] | components["schemas"]["MissionHalvesStep"] | components["schemas"]["MissionSidesStep"] | components["schemas"]["MissionHopStep"] | components["schemas"]["MissionLandStep"];
+        MissionStep: components["schemas"]["MissionTalkStep"] | components["schemas"]["MissionCutStep"] | components["schemas"]["MissionShadeStep"] | components["schemas"]["MissionChooseStep"] | components["schemas"]["MissionJumpStep"] | components["schemas"]["MissionBalanceStep"] | components["schemas"]["MissionMeasureStep"] | components["schemas"]["MissionPourStep"] | components["schemas"]["MissionOrderStep"] | components["schemas"]["MissionGarlandStep"] | components["schemas"]["MissionRowsStep"] | components["schemas"]["MissionWatchStep"] | components["schemas"]["MissionGuessStep"] | components["schemas"]["MissionTryStep"] | components["schemas"]["MissionWhyStep"] | components["schemas"]["MissionMeetStep"] | components["schemas"]["MissionSortStep"] | components["schemas"]["MissionRaceStep"] | components["schemas"]["MissionHalvesStep"] | components["schemas"]["MissionSidesStep"] | components["schemas"]["MissionHopStep"] | components["schemas"]["MissionLandStep"] | components["schemas"]["MissionBuildStep"] | components["schemas"]["MissionSpotStep"] | components["schemas"]["MissionChangeStep"];
         MissionTalkStep: {
             /** @enum {string} */
             kind: "story" | "recap";
@@ -1690,6 +1690,8 @@ export interface components {
             say: string;
             /** @description What the robot says when the child has done it */
             done: string;
+            /** @description Whether the cards may be read aloud too; true when absent, false where reading them is the task (docs#210) */
+            readCards?: boolean;
             /** @description In the right order; the client mixes them */
             items: components["schemas"]["MissionOrderItem"][];
         };
@@ -1783,6 +1785,8 @@ export interface components {
             say: string;
             /** @description What the robot says when the child has done it */
             done: string;
+            /** @description Whether the cards may be read aloud too; true when absent, false where reading them is the task (docs#210) */
+            readCards?: boolean;
             /** @description Two or three */
             groups: {
                 id: string;
@@ -1792,11 +1796,66 @@ export interface components {
             /** @description In the order asked */
             things: {
                 text: string;
-                pic: components["schemas"]["MissionPicture"];
+                pic?: components["schemas"]["MissionPicture"];
                 /** @description Id of the group it belongs in */
                 group: string;
                 /** @description What the robot says after a wrong group */
                 hint: string;
+            }[];
+        };
+        /** @description Tap word cards to make a sentence (docs#210) */
+        MissionBuildStep: {
+            /** @enum {string} */
+            kind: "build";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Whether the cards may be read aloud too; true when absent, false where reading them is the task (docs#210) */
+            readCards?: boolean;
+            /** @description In the right order; the client mixes them. The same word may be there twice */
+            cards: string[];
+            /** @description Other right orders of the same cards */
+            also?: string[][];
+            /**
+             * @description Written after the last word by the client, as it writes the capital of the first
+             * @enum {string}
+             */
+            end: "." | "?" | "!";
+            /** @description What the robot says after a wrong sentence */
+            hint: string;
+        };
+        /** @description Tap the words that fit, in sentences (docs#210) */
+        MissionSpotStep: {
+            /** @enum {string} */
+            kind: "spot";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            /** @description Whether the cards may be read aloud too; true when absent, false where reading them is the task (docs#210) */
+            readCards?: boolean;
+            sentences: {
+                /** @description The words to tap are in square brackets: The girl [kicks] the ball. */
+                text: string;
+                /** @description What the robot says after a wrong word in this sentence */
+                hint: string;
+            }[];
+        };
+        /** @description Tap each word and see it change (docs#210) */
+        MissionChangeStep: {
+            /** @enum {string} */
+            kind: "change";
+            /** @description What the robot says; read aloud to Junior */
+            say: string;
+            /** @description What the robot says when the child has done it */
+            done: string;
+            words: {
+                from: string;
+                /** @description The changed letters are in square brackets: happ[ier] */
+                to: string;
+                /** @description What the robot says with the change */
+                say: string;
             }[];
         };
         /** @description Add or take away with egg boxes of ten and loose eggs, beside the written sum (docs#154; the kind keeps the name of its first picture, a garland). Adding makes at most one new ten, and taking away opens at most one. The answer is never above 99 or below 0. */
@@ -1927,7 +1986,7 @@ export interface components {
             reply: string;
             pics?: components["schemas"]["MissionPicture"][];
         };
-        /** @description Has an icon or, in picture lessons (docs#183), a pic */
+        /** @description Has an icon or, in picture lessons (docs#183), a pic; neither for words and sentences (docs#210) */
         MissionOrderItem: {
             /** @description One emoji */
             icon?: string;

@@ -9,8 +9,10 @@ import { GradeBandService } from '../../core/band/grade-band.service';
 import { SpeechService } from '../../core/speech/speech.service';
 import { subjectOfSkill, subjectPath } from '../../core/subjects';
 import { MissionPics } from './mission-pics';
-import { alsoOnScreen, captionsOf, Guess, Said, spoken, thingScale } from './mission-text';
+import { alsoOnScreen, captionsOf, cardMix, Guess, Said, spoken, thingScale } from './mission-text';
 import { StepBalance } from './step-balance';
+import { StepBuild } from './step-build';
+import { StepChange } from './step-change';
 import { StepChoose } from './step-choose';
 import { StepCut } from './step-cut';
 import { StepEggBox } from './step-egg-box';
@@ -28,6 +30,7 @@ import { StepRows } from './step-rows';
 import { StepShade } from './step-shade';
 import { StepSides } from './step-sides';
 import { StepSort } from './step-sort';
+import { StepSpot } from './step-spot';
 import { StepTry } from './step-try';
 import { StepWatch } from './step-watch';
 import { StepWhy } from './step-why';
@@ -42,8 +45,8 @@ import { StepWhy } from './step-why';
 @Component({
   selector: 'app-mission',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [MissionPics, StepBalance, StepChoose, StepCut, StepEggBox, StepGuess, StepHalves, StepHop, StepJump, StepLand, StepMeasure, StepMeet, StepOrder, StepPour, StepRace,
-    StepRows, StepShade, StepSides, StepSort, StepTry, StepWatch, StepWhy],
+  imports: [MissionPics, StepBalance, StepBuild, StepChange, StepChoose, StepCut, StepEggBox, StepGuess, StepHalves, StepHop, StepJump, StepLand, StepMeasure, StepMeet, StepOrder, StepPour, StepRace,
+    StepRows, StepShade, StepSides, StepSort, StepSpot, StepTry, StepWatch, StepWhy],
   templateUrl: './mission.html',
   styleUrls: ['../play/play.scss', './mission.scss'],
 })
@@ -66,6 +69,8 @@ export class MissionPage implements OnDestroy {
   protected readonly says = signal('');
   /** Heard after it, because it is written elsewhere on the screen. */
   private readonly also = signal('');
+  /** The word cards of the step, heard again when the voice is switched on after a reply (docs#210). */
+  private cards = '';
   /** Off when a mission opens. On, it reads the words on screen and every step and reply after them, so that a child
    *  who cannot read yet can follow an activity with both hands on it (docs#204). */
   protected readonly voice = signal(false);
@@ -82,7 +87,7 @@ export class MissionPage implements OnDestroy {
   protected readonly view = computed(() => {
     const steps = this.mission()?.steps ?? [];
     const step = steps[this.index()];
-    return step ? { index: this.index(), step, scale: thingScale(step, steps) } : null;
+    return step ? { index: this.index(), step, scale: thingScale(step, steps), mix: cardMix(step) } : null;
   });
   protected readonly isLast = computed(() => this.index() === (this.mission()?.steps.length ?? 0) - 1);
   protected readonly talks = computed(() => ['story', 'recap'].includes(this.view()?.step.kind ?? ''));
@@ -151,12 +156,12 @@ export class MissionPage implements OnDestroy {
 
   protected toggleVoice() {
     this.voice.update((on) => !on);
-    if (this.voice()) this.readAloud();
+    if (this.voice()) this.readAloud(this.solved() ? '' : this.cards);
     else this.speech.stop();
   }
 
-  private readAloud() {
-    this.speech.speak(spoken(`${this.says()} ${this.also()}`.trim()));
+  private readAloud(cards = '') {
+    this.speech.speak(spoken(`${this.says()} ${this.also() || cards}`.trim()));
   }
 
   /** The picture steps, `order` and `choose` have said their reply already; the others end with their "done" words. */
@@ -199,8 +204,10 @@ export class MissionPage implements OnDestroy {
     this.index.set(index);
     this.solved.set(false);
     if (this.talks()) this.markPlayed();
-    const step = this.view()?.step;
-    this.say(step?.say ?? '', alsoOnScreen(step));
+    const view = this.view();
+    const also = alsoOnScreen(view?.step, view?.mix);
+    this.cards = ['order', 'build', 'spot', 'change'].includes(view?.step.kind ?? '') ? also : '';
+    this.say(view?.step.say ?? '', also);
     window.scrollTo?.({ top: 0 });
   }
 }

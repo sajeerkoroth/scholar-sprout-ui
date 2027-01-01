@@ -39,8 +39,10 @@ export function captionsOf(pics: MissionPicture[] = []) {
   return pics.flatMap((p) => (p.type === 'image' && p.caption ? [p.caption] : [])).join(' ');
 }
 
-/** What is on screen when a step opens, for a child who cannot read it: captions, the first thing to sort, the card for home. */
-export function alsoOnScreen(step: MissionStep | undefined): string {
+/** What is on screen when a step opens, for a child who cannot read it: captions, the first thing to sort, the card for home,
+ *  and cards with words only, in the order shown (`mix`), unless reading them is the task (docs#210). */
+export function alsoOnScreen(step: MissionStep | undefined, mix: number[] = []): string {
+  if (step && 'readCards' in step && step.readCards === false) return '';
   switch (step?.kind) {
     case 'story':
     case 'choose': return captionsOf(step.pics);
@@ -49,9 +51,41 @@ export function alsoOnScreen(step: MissionStep | undefined): string {
     case 'watch': return captionsOf([step.frames[0]]);
     case 'try': return captionsOf(step.start ? [step.start] : []);
     case 'why': return captionsOf([step.frames[0].pic]);
-    case 'sort': return `${step.things[0].text}.`;
+    case 'sort': return ended(step.things[0].text);
+    case 'order': return step.items.some((it) => it.icon || it.pic) ? '' : mix.map((i) => ended(step.items[i].text)).join(' ');
+    case 'build': return mix.map((i) => ended(step.cards[i])).join(' ');
+    case 'spot': return step.sentences.map((s) => unmarked(s.text)).join(' ');
+    case 'change': return step.words.map((w) => ended(w.from)).join(' ');
     default: return '';
   }
+}
+
+/** With a full stop, so that a voice pauses after it; a sentence keeps its own. */
+export function ended(text: string) {
+  return /[.?!]["'”’]?$/.test(text) ? text : `${text}.`;
+}
+
+/** Without the square brackets that mark words or letters in a lesson (docs#210). */
+export function unmarked(text: string) {
+  return text.replace(/[[\]]/g, '');
+}
+
+type BuildStep = Extract<MissionStep, { kind: 'build' }>;
+
+/** Every order of the cards that makes a right sentence. */
+export function rightOrders(step: BuildStep) {
+  return [step.cards, ...(step.also ?? [])];
+}
+
+/** The order in which a step shows its cards, by their place in the step; empty for a step that does not mix them. */
+export function cardMix(step: MissionStep): number[] {
+  if (step.kind === 'order') return mixed(range(step.items.length));
+  if (step.kind !== 'build') return [];
+  const isRight = (mix: number[]) => rightOrders(step).some((order) => order.every((w, i) => w === step.cards[mix[i]]));
+  let mix = mixed(range(step.cards.length));
+  // Two cards with the same word, or a second right order, can make a mix right. The limit is for cards with no wrong order.
+  for (let tries = 0; tries < 50 && isRight(mix); tries++) mix = mixed(range(step.cards.length));
+  return mix;
 }
 
 /** The items mixed up, never already in the right order. */

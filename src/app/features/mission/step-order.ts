@@ -1,7 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { components } from '../../core/api/schema';
 import { MissionPics } from './mission-pics';
-import { mixed } from './mission-text';
 
 type Item = components['schemas']['MissionOrderItem'];
 
@@ -16,7 +15,7 @@ type Item = components['schemas']['MissionOrderItem'];
         <button type="button" class="tap" [class.tile]="pictures()" [class.on]="placeOf(it)" [disabled]="placeOf(it)" (click)="tap(it)">
           @if (it.pic; as p) {
             <app-mission-pics [pics]="[p]" />
-          } @else {
+          } @else if (it.icon) {
             <span class="icon" aria-hidden="true">{{ it.icon }}</span>
           }
           <span class="text">{{ it.text }}</span>
@@ -31,17 +30,19 @@ type Item = components['schemas']['MissionOrderItem'];
     .items .tap { display: flex; align-items: center; gap: 0.75rem; font-size: 1.2rem; text-align: start; }
     .tap.on { opacity: 1; background: var(--ss-green-soft); color: var(--ss-ink); border-color: var(--ss-green); }
     .icon { font-size: 1.8rem; line-height: 1; }
-    .items .text { flex: 1; }
+    .items .text { flex: 1; min-inline-size: 0; overflow-wrap: anywhere; }
     .place { font-size: 1.4rem; font-weight: 700; color: var(--ss-green); }
   `,
 })
 export class StepOrder {
   readonly step = input.required<components['schemas']['MissionOrderStep']>();
+  /** The items in the order shown, by their place in the step. */
+  readonly mix = input.required<number[]>();
   readonly reply = output<string>();
   readonly solved = output<void>();
 
-  protected readonly shown = linkedSignal(() => mixed(this.step().items));
-  /** Pictures stand side by side, up to eight of them (docs#183); emoji keep one row each. */
+  protected readonly shown = computed(() => this.mix().map((i) => this.step().items[i]));
+  /** Pictures stand side by side, up to eight of them (docs#183); emoji, words and sentences keep one row each. */
   protected readonly pictures = computed(() => this.step().items.some((it) => it.pic));
   private readonly placed = signal(0);
 
