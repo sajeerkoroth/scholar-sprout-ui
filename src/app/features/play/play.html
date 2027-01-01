@@ -13,11 +13,16 @@
                   (click)="goTo($index)"></button>
         }
       </nav>
+      @if (secondsLeft() !== null && phase() !== 'feedback') {
+        <p class="clock" role="timer"><span aria-hidden="true">⏱</span> {{ clockText() }}</p>
+      }
       @if (session()?.itemCount; as total) {
         <p class="count">{{ answered() }} of {{ total }} done</p>
       }
     }
-    <app-points-bar class="points" [compact]="playing()" />
+    @if (!proof()) {
+      <app-points-bar class="points" [compact]="playing()" />
+    }
   </header>
 
   <main class="body" [class.asking]="asking() && !peeking()">
@@ -59,7 +64,7 @@
               @if (it.type !== 'DICTATION') {
                 <button type="button" class="tap" [disabled]="!speech.available()" (click)="readAloud()">🔊 Read aloud</button>
               }
-              @if (!past()) {
+              @if (!past() && !proof()) {
                 <button type="button" class="tap" [disabled]="!!hint() || hintLoading() || phase() !== 'question'"
                         (click)="askHint()">💡 Hint</button>
                 @if (story() && phase() === 'question') {
@@ -81,7 +86,7 @@
             @if (past(); as p) {
               <app-look-back [past]="p" />
             } @else if (phase() === 'feedback' && result(); as r) {
-              <app-feedback [result]="r" [itemType]="it.type" [why]="why()" [auto]="!proof()" (next)="next()" />
+              <app-feedback [result]="r" [itemType]="it.type" [why]="why()" [auto]="!storyProof()" (next)="next()" />
             } @else {
               @switch (it.type) {
                 @case ('MCQ') {
@@ -102,7 +107,7 @@
                 }
               }
             }
-            @if (proof(); as p) {
+            @if (storyProof(); as p) {
               <app-story-proof [page]="p.page" [evidence]="p.evidence" />
             }
             <footer class="bar">

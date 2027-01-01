@@ -27,6 +27,8 @@ import { LessonCard, nextLessonOf } from './lesson-card';
 import { nextStoryOf, StoryCard } from './story-card';
 import { currentChapterOf, SubjectCard } from './subject-card';
 import { ParentHome } from './parent-home';
+import { MyReward, RewardService } from '../../core/api/reward.service';
+import { RewardCard } from '../reward/reward-card';
 
 /** Today's practice does not wait longer than this for the missions; the books have a limit of their own. */
 const EXTRAS_WAIT_MS = 4000;
@@ -39,6 +41,7 @@ const EXTRAS_WAIT_MS = 4000;
  * done-for-today message as the API says (docs#103), and "Learn first" above it with the next chapter mission until
  * one is done that day (docs#107); a child whose placement is not done goes to /placement first
  * (docs#38);
+ * above it, a waiting Proof Round or last week's reward (docs#159, docs#160);
  * below that, the way to the topic search (docs#190) and "My subjects" has a card for each school book, which opens its current chapter (docs#144, #171), and for the topic
  * lessons of a subject (docs#181), and for the reading stories (docs#179), and in exam mode
  * the exam chapters; from 1024px "To review" (Explorer) or both (Junior) sit at the side, and Junior has Read aloud;
@@ -48,7 +51,7 @@ const EXTRAS_WAIT_MS = 4000;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, StoryCard, ReviewList, FindLink],
+  imports: [ParentHome, ItemPreviewView, DiagramSamples, PointsBar, RouterLink, NgTemplateOutlet, ChapterList, SubjectCard, LessonCard, StoryCard, ReviewList, FindLink, RewardCard],
   templateUrl: './home.html',
   styleUrl: './home.scss',
   host: { '(document:visibilitychange)': 'refreshDoneQuest()' },
@@ -66,6 +69,7 @@ export class Home {
   private readonly missionApi = inject(MissionService);
   private readonly passageApi = inject(PassageService);
   private readonly bookApi = inject(BookService);
+  private readonly rewardApi = inject(RewardService);
   private readonly router = inject(Router);
 
   protected readonly isAuthenticated = toSignal(
@@ -99,6 +103,8 @@ export class Home {
   protected readonly books = signal<BookProgress[]>([]);
   /** Topic lessons by subject (docs#181), left out when they cannot be read. */
   protected readonly lessons = signal<SubjectLessons[]>([]);
+  /** The waiting Proof Round or last week's reward (docs#159, docs#160), left out when it cannot be read. */
+  protected readonly reward = signal<MyReward | null>(null);
   /** The reading stories (docs#179); null when there are none or they cannot be read. */
   protected readonly stories = signal<PassageOverview | null>(null);
   /** What Read aloud says for "My subjects" and for the exam quest. */
@@ -195,12 +201,13 @@ export class Home {
 
   protected loadExams() {
     this.examsFailed.set(false);
-    // Both are shown together, so "Learn first" never pushes the quest's button down under a finger.
-    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons(), stories: this.readStories() }).pipe(switchMap((read) =>
+    // All are shown together, so "Learn first" or the Proof Round never pushes the quest's button down under a finger.
+    forkJoin({ exams: this.examApi.getMine(), books: this.readBooks(), lessons: this.readLessons(), stories: this.readStories(), reward: this.readReward() }).pipe(switchMap((read) =>
       (read.exams.examMode ? this.readMissions() : of(null)).pipe(
         map((missions) => ({ ...read, missions })),
       ))).subscribe({
-      next: ({ exams, books, lessons, stories, missions }) => {
+      next: ({ exams, books, lessons, stories, reward, missions }) => {
+        this.reward.set(reward);
         this.books.set(books);
         this.lessons.set(lessons);
         this.stories.set(stories);
@@ -223,6 +230,10 @@ export class Home {
 
   private readLessons() {
     return this.missionApi.allLessons().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of([])));
+  }
+
+  private readReward() {
+    return this.rewardApi.mine().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of(null)));
   }
 
   private readStories() {
