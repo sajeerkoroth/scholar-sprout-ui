@@ -55,6 +55,13 @@ describe('Lessons by topic (#181)', () => {
     expect(el.querySelector('.aloud')).toBeNull(); // Explorer reads
   });
 
+  it.each([['science', '/'], ['english', '/english']])('goes back from the %s lessons to %s (#209)', (subject, back) => {
+    const f = open(subject);
+    http.expectOne(`/api/v1/me/lessons/${subject.toUpperCase()}`).flush(TWO);
+    f.detectChanges();
+    expect((f.nativeElement as HTMLElement).querySelector('a.back')!.getAttribute('href')).toBe(back);
+  });
+
   it('marks none when all are done, and says so when there are none', () => {
     expect(answer(open(), { topics: [TWO.topics[0]] }).querySelector('a.next')).toBeNull();
     expect(answer(open(), { topics: [] }).textContent).toContain('No lessons yet');

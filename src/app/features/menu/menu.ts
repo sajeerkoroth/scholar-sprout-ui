@@ -3,13 +3,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { MenuKey, MenuService } from '../../core/menu/menu.service';
-import { STORIES_ICON, SUBJECT_ICON } from '../../core/subjects';
+import { SUBJECT_ICON } from '../../core/subjects';
 
 /** Line icons on a 24 by 24 grid, drawn here so nothing is loaded. */
 const ICON: Record<Exclude<MenuKey, 'subject'> | 'logout', string> = {
   home: 'M4 11 12 4l8 7v9h-5v-6H9v6H4z',
   ...SUBJECT_ICON,
-  stories: STORIES_ICON,
   topics: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   book: 'M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14',
   exam: 'M4 5h16v16H4zM4 10h16M8 3v4M16 3v4M9 15l2 2 4-4',

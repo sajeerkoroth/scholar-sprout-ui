@@ -20,7 +20,11 @@ import { MissionPath } from '../mission/mission-path';
   imports: [RouterLink, FindLink, MissionPath],
   template: `
     <main class="card">
-      <a class="back" routerLink="/">‹ Home</a>
+      @if (name() === 'ENGLISH') {
+        <a class="back" routerLink="/english">‹ English</a>
+      } @else {
+        <a class="back" routerLink="/">‹ Home</a>
+      }
       @if (overview(); as o) {
         <h1>{{ label() }} lessons</h1>
         <app-find-link [subject]="name()" />

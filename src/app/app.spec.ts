@@ -45,11 +45,17 @@ describe('App shell and menu (#142)', () => {
   };
   const me = (role: string) => http.expectOne('/api/v1/me').flush({ sub: 'x', roles: [role] });
   const lessons = (topics: object[] = []) => http.expectOne('/api/v1/me/lessons/SCIENCE').flush({ topics });
+  /** The English lessons and skills (docs#209); none unless given. */
+  const english = (skills: object[] = []) => {
+    http.expectOne('/api/v1/me/lessons/ENGLISH').flush({ topics: [] });
+    http.expectOne('/api/v1/me/mastery').flush({ skills });
+  };
   /** The reading stories (docs#179); none unless given. */
   const stories = (passages: object[] = []) => http.expectOne('/api/v1/me/passages').flush({ passages });
-  const child = (grade: number, books: object[] = [{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }], topics: object[] = [], passages: object[] = []) => {
+  const child = (grade: number, books: object[] = [{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }], topics: object[] = [], passages: object[] = [], skills: object[] = []) => {
     me('STUDENT');
     lessons(topics);
+    english(skills);
     stories(passages);
     http.expectOne('/api/v1/me/books').flush(books);
     http.expectOne('/api/v1/me/skills').flush({ grade, skills: [] });
@@ -92,7 +98,7 @@ describe('App shell and menu (#142)', () => {
     child(2, ['SCIENCE', 'MATHS', 'ENGLISH'].map((subject) => ({ subject, publisher: 'NCERT', book: 'Test Book' })));
     expect(items()).toEqual(['Home', 'Maths', 'English', 'Science', 'Log out']);
     await go('/my-book/english');
-    expect(current()).toBe('English page');
+    expect(current()).toBe('English true');
     await go('/chapter/NCERT.TE2.C01');
     expect(current()).toBe('English true');
     await go('/');
@@ -104,12 +110,21 @@ describe('App shell and menu (#142)', () => {
     expect(current()).toBe('Science true');
   });
 
-  it('has an item for the stories, for a child who has one (#179)', async () => {
+  it('has English for a child with a story, a book or a skill to practise, and marks it on the stories (#209)', async () => {
     await go('/stories');
     child(2, [], [], [{ code: 'E.PASSAGE.A' }]);
-    expect(items()).toEqual(['Home', 'Stories', 'Log out']);
-    expect(current()).toBe('Stories page');
+    expect(items()).toEqual(['Home', 'English', 'Log out']);
+    expect(current()).toBe('English true');
+    await go('/english');
+    expect(current()).toBe('English page');
   });
+
+  it.each([[true, ['Home', 'English', 'All topics', 'Log out']], [false, ['Home', 'All topics', 'Log out']]])(
+    'has English without a book, a lesson or a story only when a skill can be practised: %s (#209)', async (playable, menu) => {
+      await go('/');
+      child(5, [], [], [], [{ skillCode: 'E.GRAM.ONE', playable }, { skillCode: 'M.ONE', playable: true }]);
+      expect(items()).toEqual(menu);
+    });
 
   it('hides Maths without a Maths book', async () => {
     await go('/');
@@ -126,9 +141,29 @@ describe('App shell and menu (#142)', () => {
     expect(href()).toBe('/lessons/science');
   });
 
+  it('keeps Science when the English lessons cannot be read, and asks again on the next page (#209)', async () => {
+    const answer = (status: number) => {
+      me('STUDENT');
+      lessons([{ skillCode: 'S.ONE', title: 'Water', lessons: [] }]);
+      http.expectOne('/api/v1/me/lessons/ENGLISH').flush(status === 200 ? { topics: [{ skillCode: 'E.ONE', title: 'ABC', lessons: [] }] } : null, { status, statusText: 'x' });
+      http.expectOne('/api/v1/me/mastery').flush({ skills: [] });
+      stories();
+      http.expectOne('/api/v1/me/books').flush([]);
+      http.match('/api/v1/me/skills').forEach((r) => r.flush({ grade: 2, skills: [] }));
+      f.detectChanges();
+    };
+    await go('/');
+    answer(500);
+    expect(items()).toEqual(['Home', 'Science', 'Log out']);
+    await go('/lessons/science');
+    answer(200);
+    expect(items()).toEqual(['Home', 'English', 'Science', 'Log out']);
+  });
+
   it('shows the menu without lessons when the API does not know them (#181)', async () => {
     await go('/');
     me('STUDENT');
+    english();
     http.expectOne('/api/v1/me/lessons/SCIENCE').flush(null, { status: 404, statusText: 'Not found' });
     http.expectOne('/api/v1/me/passages').flush(null, { status: 404, statusText: 'Not found' });
     http.expectOne('/api/v1/me/books').flush([{ subject: 'SCIENCE', publisher: 'NCERT', book: 'Test Book' }]);
@@ -200,6 +235,7 @@ describe('App shell and menu (#142)', () => {
     await go('/');
     me('STUDENT');
     lessons();
+    english();
     stories();
     http.expectOne('/api/v1/me/books').flush(null, { status: 500, statusText: 'Error' });
     http.expectOne('/api/v1/me/skills').flush({ grade: 5, skills: [] });
@@ -208,6 +244,7 @@ describe('App shell and menu (#142)', () => {
     await go('/topics');
     me('STUDENT');
     lessons();
+    english();
     stories();
     http.expectOne('/api/v1/me/books').flush([{ subject: 'MATHS', publisher: 'NCERT', book: 'Test Book' }]);
     f.detectChanges();

@@ -229,7 +229,7 @@ export class Home {
   }
 
   private readLessons() {
-    return this.missionApi.allLessons().pipe(timeout(EXTRAS_WAIT_MS), catchError(() => of([])));
+    return this.missionApi.allLessons().pipe(map((all) => all.lessons));
   }
 
   private readReward() {
