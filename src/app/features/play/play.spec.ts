@@ -211,6 +211,17 @@ describe('Play (S7–S9)', () => {
     expect(el().textContent).toContain('The answer is went');
   });
 
+  it('a gap in a written question is read as "blank", and the answers are read too (docs#213)', () => {
+    grade(GRADE_5);
+    http.expectOne(API).flush({ ...mix, itemCount: 1, item: {
+      slot: 0, type: 'MCQ', skillCode: 'E.GRAM.VERBS', difficulty: 2, readOptions: true,
+      stem: { text: 'Which word fits? "The cat ___ asleep."' }, options: [{ id: '0', text: 'am' }, { id: '1', text: 'is' }],
+    } });
+    f.detectChanges();
+    tap('🔊 Read aloud');
+    expect(speech.spoken).toEqual(['Which word fits? "The cat blank asleep." am. is.']);
+  });
+
   it('the points open answered questions to look at, and the question to answer now is kept as it was', () => {
     grade(GRADE_5);
     http.expectOne(API).flush({ ...mix, kind: 'EXAM', itemCount: 4, answered: 1 }); // resumed: one answered before
