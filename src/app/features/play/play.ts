@@ -334,7 +334,8 @@ export class Play implements OnInit, OnDestroy {
     if (!it) return;
     // The server says whether the answers may be heard too (docs#184): not where reading them is the task.
     const answers = it.readOptions ? (it.options ?? []).map((o) => sentence(optionWords(o))) : [];
-    this.speech.speak(it.speak ?? [it.stem.text, ...answers].join(' '));
+    // A gap in a written question is heard as "blank", as in the generated ones (docs#213).
+    this.speech.speak(it.speak ?? [it.stem.text.replace(/_{3,}/g, 'blank'), ...answers].join(' '));
   }
 
   /** Junior hears the answer they tap, so a child who cannot read yet knows which is which. */
